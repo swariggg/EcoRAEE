@@ -1,13 +1,33 @@
-import { api, catalogo } from "../api.js?v=20261103b";
-import { icono } from "../ilustraciones.js?v=20261103b";
-import { confirmar, enlazarTabla, esc, estado, fmt, formulario, mostrarError, opciones, tabla, toast, validar } from "../ui.js?v=20261103b";
+import { api, catalogo } from "../api.js?v=20261121a";
+import { icono } from "../ilustraciones.js?v=20261121a";
+import { confirmar, enlazarTabla, esc, estado, fmt, formulario, mostrarError, opciones, tabla, toast, validar } from "../ui.js?v=20261121a";
 
-const CAMPOS_DISP = (cats, marcas) => [
+// Unidades de peso: se piden a la API (GET /api/dispositivos/unidades-peso). La conversión que vale
+// es la del backend; aquí el factor solo sirve para mostrar el equivalente en kg mientras se escribe.
+const unidadesPeso = () => catalogo("/api/dispositivos/unidades-peso");
+const enKg = (peso, unidad, unidades) => Math.round(Number(peso) * (unidades.find((u) => u.unidad === unidad)?.factor_kg ?? 1) * 100) / 100;
+const textoKg = (peso, unidad, unidades) => {
+  if (!peso || Number(peso) <= 0) return "Se guarda en kilogramos.";
+  const kg = enKg(peso, unidad, unidades);
+  if (kg < 0.01 || kg > 500) return `Equivale a ${fmt.kg(kg)}: debe estar entre 0,01 y 500 kg.`;
+  return unidad === "kg" ? "Se guarda en kilogramos." : `Se guardará como ${fmt.kg(kg)}.`;
+};
+/** Muestra el equivalente en kg debajo del campo de peso de un formulario o de una fila. */
+function enlazarPeso(raiz, unidades) {
+  const peso = raiz.querySelector("[name=peso]"), unidad = raiz.querySelector("[name=unidad]");
+  const nota = raiz.querySelector("[data-equivale]") || peso?.closest(".campo")?.querySelector(".ayuda");
+  if (!peso || !unidad || !nota) return;
+  const pintar = () => { nota.textContent = textoKg(peso.value, unidad.value, unidades); };
+  peso.addEventListener("input", pintar); unidad.addEventListener("change", pintar); pintar();
+}
+
+const CAMPOS_DISP = (cats, marcas, unidades) => [
   { n: "id_categoria", l: "Categoría", tipo: "select", req: true, opciones: opciones(cats, "id_categoria", "nombre_categoria") },
   { n: "id_marca", l: "Marca", tipo: "select", req: true, opciones: opciones(marcas, "id_marca", "nombre_marca") },
   { n: "numero_serie", l: "Número de serie", maxlength: 100, patron: "[A-Za-z0-9\\-_/\\.]*", msgPatron: "Solo letras, números, - _ / .", ayuda: "Opcional. No se puede repetir." },
   { n: "modelo", l: "Modelo", maxlength: 100 },
-  { n: "peso_kg", l: "Peso (kg)", tipo: "number", req: true, min: 0.01, max: 500, step: 0.01, ayuda: "Se usa en el modelo de flujo (kg)." },
+  { n: "peso", l: "Peso", tipo: "number", req: true, min: 0.01, step: "any", ayuda: "Se guarda en kilogramos." },
+  { n: "unidad", l: "Unidad de peso", tipo: "select", req: true, valor: "kg", opciones: opciones(unidades, "unidad", "nombre") },
 ];
 
 export async function render(v, ctx) {
@@ -34,16 +54,18 @@ export async function render(v, ctx) {
 }
 
 async function nueva(ctx) {
-  const [centros, cats, marcas, gens] = await Promise.all([
+  const [centros, cats, marcas, gens, unidades] = await Promise.all([
     catalogo("/api/centros"), catalogo("/api/catalogos/categorias"), catalogo("/api/catalogos/marcas"),
-    ctx.rol === "GEN" ? [] : api.get("/api/usuarios?rol=GEN"),
+    ctx.rol === "GEN" ? [] : api.get("/api/usuarios?rol=GEN"), unidadesPeso(),
   ]);
   const filaHtml = () => `<div class="fila-disp">
       <div class="campo"><select name="id_categoria" required aria-label="Categoría"><option value="">Categoría…</option>${cats.map((c) => `<option value="${esc(c.id_categoria)}">${esc(c.nombre_categoria)}</option>`).join("")}</select><span class="msg"></span></div>
       <div class="campo"><select name="id_marca" required aria-label="Marca"><option value="">Marca…</option>${marcas.map((c) => `<option value="${esc(c.id_marca)}">${esc(c.nombre_marca)}</option>`).join("")}</select><span class="msg"></span></div>
       <div class="campo"><input name="numero_serie" maxlength="100" pattern="[A-Za-z0-9\\-_/\\.]*" data-msg-patron="Solo letras, números, - _ / ." placeholder="N.º de serie" aria-label="Número de serie"><span class="msg"></span></div>
       <div class="campo"><input name="modelo" maxlength="100" placeholder="Modelo" aria-label="Modelo"><span class="msg"></span></div>
-      <div class="campo"><input name="peso_kg" type="number" min="0.01" max="500" step="0.01" required placeholder="kg" aria-label="Peso en kg"><span class="msg"></span></div>
+      <div class="campo peso-unidad"><div class="par"><input name="peso" type="number" min="0.01" step="any" required placeholder="Peso" aria-label="Peso">
+        <select name="unidad" aria-label="Unidad de peso">${unidades.map((u) => `<option value="${esc(u.unidad)}">${esc(u.unidad)}</option>`).join("")}</select></div>
+        <span class="ayuda" data-equivale></span><span class="msg"></span></div>
       <button type="button" class="btn-icono" data-quitar aria-label="Quitar equipo">${icono("borrar")}</button></div>`;
   const campos = [
     { n: "id_centro_destino", l: "Centro de acopio", tipo: "select", req: true, opciones: opciones(centros, "id_centro", (c) => `${c.nombre_centro} (${c.capacidad_unidades - c.ocupacion_actual_unidades} libres)`) },
@@ -60,7 +82,7 @@ async function nueva(ctx) {
       const dispositivos = filas.map((f) => ({
         id_categoria: f.querySelector("[name=id_categoria]").value, id_marca: f.querySelector("[name=id_marca]").value,
         numero_serie: f.querySelector("[name=numero_serie]").value.trim() || null, modelo: f.querySelector("[name=modelo]").value.trim() || null,
-        peso_kg: Number(f.querySelector("[name=peso_kg]").value),
+        peso: Number(f.querySelector("[name=peso]").value), unidad: f.querySelector("[name=unidad]").value,
       }));
       const r = await api.post("/api/solicitudes", { ...datos, dispositivos });
       toast(`Solicitud ${r.id_solicitud} registrada con ${r.n_dispositivos} equipos.`);
@@ -69,7 +91,8 @@ async function nueva(ctx) {
     },
   });
   const filas = m.raiz.querySelector("#filas");
-  m.raiz.querySelector("#otra").onclick = () => filas.insertAdjacentHTML("beforeend", filaHtml());
+  enlazarPeso(filas.lastElementChild, unidades);
+  m.raiz.querySelector("#otra").onclick = () => { filas.insertAdjacentHTML("beforeend", filaHtml()); enlazarPeso(filas.lastElementChild, unidades); };
   filas.addEventListener("click", (e) => {
     if (e.target.closest("[data-quitar]") && filas.children.length > 1) e.target.closest(".fila-disp").remove();
   });
@@ -115,14 +138,15 @@ async function detalle(v, ctx) {
   const id = encodeURIComponent(s.id_solicitud);
   const acciones = {
     agregar: async () => {
-      const [cats, marcas] = await Promise.all([catalogo("/api/catalogos/categorias"), catalogo("/api/catalogos/marcas")]);
-      const campos = [...CAMPOS_DISP(cats, marcas), { n: "id_lote", l: "Lote", tipo: "select", opciones: opciones(s.lotes, "id_lote", "codigo_lote"), ayuda: "Vacío = último lote" }];
-      formulario({ titulo: "Agregar equipo", subtitulo: `A la solicitud ${s.id_solicitud}`, campos, boton: "Agregar",
+      const [cats, marcas, unidades] = await Promise.all([catalogo("/api/catalogos/categorias"), catalogo("/api/catalogos/marcas"), unidadesPeso()]);
+      const campos = [...CAMPOS_DISP(cats, marcas, unidades), { n: "id_lote", l: "Lote", tipo: "select", opciones: opciones(s.lotes, "id_lote", "codigo_lote"), ayuda: "Vacío = último lote" }];
+      const m = formulario({ titulo: "Agregar equipo", subtitulo: `A la solicitud ${s.id_solicitud}`, campos, boton: "Agregar",
         enviar: async (d) => {
           const lote = d.id_lote; delete d.id_lote;
           const r = await api.post(`/api/solicitudes/${id}/dispositivos${lote ? `?id_lote=${encodeURIComponent(lote)}` : ""}`, d);
           toast(`Equipo ${r.id_dispositivo} registrado.`); ctx.refrescar();
         } });
+      enlazarPeso(m.raiz, unidades);
     },
     editar: async () => {
       const centros = await catalogo("/api/centros");
@@ -157,4 +181,4 @@ async function detalle(v, ctx) {
   }));
 }
 
-export { CAMPOS_DISP };
+export { CAMPOS_DISP, enlazarPeso, unidadesPeso };

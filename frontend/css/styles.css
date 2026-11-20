@@ -299,8 +299,11 @@ table.tabla { width: 100%; border-collapse: collapse; font-size: 13.5px; }
 .aviso.info { background: var(--g50); color: var(--ink); }
 .aviso.alerta { background: var(--warn-bg); color: var(--warn); }
 .filas-disp { display: flex; flex-direction: column; gap: 10px; grid-column: 1 / -1; }
-.fila-disp { display: grid; grid-template-columns: 1.1fr 1fr 1fr 1fr 90px 40px; gap: 8px; align-items: start; padding: 10px; border-radius: 14px; background: var(--surface-2); }
+.fila-disp { display: grid; grid-template-columns: 1.1fr 1fr 1fr 1fr 170px 40px; gap: 8px; align-items: start; padding: 10px; border-radius: 14px; background: var(--surface-2); }
 .fila-disp .campo input, .fila-disp .campo select { padding: 9px 10px; background: #fff; }
+/* Peso + unidad en la misma celda (la base guarda kg; la API convierte). */
+.peso-unidad .par { display: grid; grid-template-columns: 1fr 64px; gap: 6px; }
+.peso-unidad .ayuda { font-size: 11px; }
 
 /* ---------------------------------------------------------------- notificaciones */
 .toasts { position: fixed; right: 22px; bottom: 22px; display: flex; flex-direction: column; gap: 10px; z-index: 60; }

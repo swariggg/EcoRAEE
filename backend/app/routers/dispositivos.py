@@ -1,9 +1,9 @@
 """Dispositivos: registro, consulta, edición, trazabilidad completa y cierre."""
-from decimal import Decimal
-from typing import Optional
+from decimal import ROUND_HALF_UP, Decimal
+from typing import Literal, Optional
 
 from fastapi import APIRouter, Depends, HTTPException
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, model_validator
 
 from ..db import ejecutar, get_db, siguiente_id, todos, uno
 from ..seguridad import requiere, usuario_actual
@@ -14,12 +14,42 @@ ESTADOS = ["Registrado", "Recolectado", "Evaluado", "Reacondicionamiento", "Asig
            "Reciclaje", "Valorizado", "Disposicion", "Cerrado"]
 
 
+# Unidades de peso que acepta la app. La base SIEMPRE guarda kilogramos (peso_kg):
+# el flujo máximo, la capacidad de los centros y los indicadores trabajan en kg.
+UNIDADES_PESO = {
+    "kg": {"nombre": "Kilogramos (kg)", "factor_kg": Decimal("1")},
+    "g": {"nombre": "Gramos (g)", "factor_kg": Decimal("0.001")},
+    "lb": {"nombre": "Libras (lb)", "factor_kg": Decimal("0.45359237")},
+    "oz": {"nombre": "Onzas (oz)", "factor_kg": Decimal("0.028349523125")},
+}
+PESO_MIN_KG, PESO_MAX_KG = Decimal("0.01"), Decimal("500")
+
+
+def a_kilogramos(peso: Decimal, unidad: str) -> Decimal:
+    """Convierte un peso a kg y lo redondea a 2 decimales (como la columna peso_kg)."""
+    return (peso * UNIDADES_PESO[unidad]["factor_kg"]).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+
+
 class DispositivoNuevo(BaseModel):
     id_categoria: str = Field(min_length=1, max_length=20)
     id_marca: str = Field(min_length=1, max_length=20)
     numero_serie: Optional[str] = Field(None, max_length=100, pattern=r"^[A-Za-z0-9\-_/\.]*$")
     modelo: Optional[str] = Field(None, max_length=100)
-    peso_kg: Decimal = Field(gt=0, le=500, max_digits=8, decimal_places=2)
+    # Forma nueva: peso + unidad (kg, g, lb, oz). Forma anterior (sigue funcionando): peso_kg.
+    peso: Optional[Decimal] = Field(None, gt=0, description="Peso en la unidad indicada")
+    unidad: Literal["kg", "g", "lb", "oz"] = Field("kg", description="Unidad del campo peso")
+    peso_kg: Optional[Decimal] = Field(None, gt=0, le=500, max_digits=8, decimal_places=2)
+
+    @model_validator(mode="after")
+    def _convertir_a_kg(self):
+        if self.peso is not None:
+            kg = a_kilogramos(self.peso, self.unidad)
+            if not PESO_MIN_KG <= kg <= PESO_MAX_KG:
+                raise ValueError(f"El peso equivale a {kg} kg y debe estar entre 0,01 y 500 kg.")
+            self.peso_kg = kg
+        elif self.peso_kg is None:
+            raise ValueError("Indique el peso del equipo.")
+        return self
 
 
 class DispositivoEditar(DispositivoNuevo):
@@ -84,6 +114,12 @@ def listar(estado: Optional[str] = None, centro: Optional[str] = None, categoria
     filas = todos(cn, f"SELECT * FROM ({sql}) x" + (" WHERE x.clasificacion = ?" if clasificacion else "")
                   + " ORDER BY x.id_dispositivo", *p, *([clasificacion] if clasificacion else []))
     return filas
+
+
+@router.get("/unidades-peso")
+def unidades_peso(_: dict = Depends(usuario_actual)):
+    """Unidades que la app acepta y su equivalencia en kg (el frontend las consume de aquí)."""
+    return [{"unidad": k, "nombre": v["nombre"], "factor_kg": float(v["factor_kg"])} for k, v in UNIDADES_PESO.items()]
 
 
 @router.get("/estados")

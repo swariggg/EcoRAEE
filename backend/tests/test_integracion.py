@@ -105,6 +105,30 @@ def test_validaciones():
     assert r.status_code == 400                       # FK inválida
 
 
+# ------------------------------------------------------------------ 3b. peso en otras unidades (se guarda en kg)
+def test_peso_en_otras_unidades_se_guarda_en_kg():
+    r = c.get("/api/dispositivos/unidades-peso", headers=h(GEN))
+    assert r.status_code == 200 and {u["unidad"] for u in r.json()} == {"kg", "g", "lb", "oz"}
+    r = c.post("/api/solicitudes", headers=h(GEN), json={"id_centro_destino": "C-NOR", "dispositivos": [
+        {"id_categoria": "CAT-LAP", "id_marca": "M-HP", "peso": 5, "unidad": "lb"},       # 5 lb  = 2,27 kg
+        {"id_categoria": "CAT-CEL", "id_marca": "M-SAM", "peso": 180, "unidad": "g"},     # 180 g = 0,18 kg
+        {"id_categoria": "CAT-CEL", "id_marca": "M-SAM", "peso": 8, "unidad": "oz"},      # 8 oz  = 0,23 kg
+        {"id_categoria": "CAT-LAP", "id_marca": "M-HP", "peso": 2.5}]})                   # sin unidad = kg
+    assert r.status_code == 201, r.text
+    sol = c.get(f"/api/solicitudes/{r.json()['id_solicitud']}", headers=h(GEN)).json()
+    assert sorted(float(d["peso_kg"]) for d in sol["dispositivos"]) == [0.18, 0.23, 2.27, 2.5]
+    # editar en libras también convierte
+    uno = next(d for d in sol["dispositivos"] if float(d["peso_kg"]) == 2.5)
+    r = c.put(f"/api/dispositivos/{uno['id_dispositivo']}", headers=h(GEN),
+              json={"id_categoria": "CAT-LAP", "id_marca": "M-HP", "peso": 10, "unidad": "lb"})
+    assert r.status_code == 200 and float(r.json()["peso_kg"]) == 4.54
+    # fuera de rango después de convertir (2000 lb = 907 kg), unidad desconocida y sin peso
+    for malo in ({"peso": 2000, "unidad": "lb"}, {"peso": 3, "unidad": "arrobas"}, {}):
+        r = c.post("/api/solicitudes", headers=h(GEN), json={"id_centro_destino": "C-NOR",
+                   "dispositivos": [{"id_categoria": "CAT-LAP", "id_marca": "M-HP", **malo}]})
+        assert r.status_code == 422, r.text
+
+
 # ------------------------------------------------------------------ 4. ciclo completo (CP-14)
 def test_ciclo_completo_de_trazabilidad():
     serie = "SN-T" + uuid.uuid4().hex[:8].upper()

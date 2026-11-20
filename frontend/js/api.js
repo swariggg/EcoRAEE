@@ -1,8 +1,10 @@
 // Cliente de la API: agrega el token, convierte errores en mensajes claras y
 // manda al login si la sesión expiró.
 
-// Si el frontend se abre desde otro puerto (p. ej. Live Server :5500), apunta a la API en :8000.
-export const API_BASE = location.port === "8000" ? "" : "http://localhost:8000";
+// En AWS (CloudFront) y con uvicorn en :8000 la API está en el mismo origen: /api/...
+// Solo si la página se abre con Live Server (:5500) o como archivo, apunta a la API local en :8000.
+const DESARROLLO = location.protocol === "file:" || location.port === "5500";
+export const API_BASE = DESARROLLO ? "http://localhost:8000" : "";
 
 const CLAVE = "ecoraee.sesion";
 

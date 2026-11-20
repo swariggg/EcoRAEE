@@ -1,8 +1,8 @@
-import { api, catalogo } from "../api.js?v=20261103b";
-import { asignarDestino, evaluar, mover, subirEvidencia, verEvidencia } from "../acciones.js?v=20261103b";
-import { icono, iconoCategoria } from "../ilustraciones.js?v=20261103b";
-import { confirmar, enlazarTabla, esc, estado, fmt, formulario, mostrarError, tabla, toast } from "../ui.js?v=20261103b";
-import { CAMPOS_DISP } from "./solicitudes.js?v=20261103b";
+import { api, catalogo } from "../api.js?v=20261121a";
+import { asignarDestino, evaluar, mover, subirEvidencia, verEvidencia } from "../acciones.js?v=20261121a";
+import { icono, iconoCategoria } from "../ilustraciones.js?v=20261121a";
+import { confirmar, enlazarTabla, esc, estado, fmt, formulario, mostrarError, tabla, toast } from "../ui.js?v=20261121a";
+import { CAMPOS_DISP, enlazarPeso, unidadesPeso } from "./solicitudes.js?v=20261121a";
 
 const ESTADOS = ["Registrado", "Recolectado", "Evaluado", "Reacondicionamiento", "Asignado", "Reciclaje", "Valorizado", "Disposicion", "Cerrado"];
 const RUTAS = {   // ciclo de vida (Apéndice A.4) según el destino
@@ -118,9 +118,12 @@ async function detalle(v, ctx) {
   const recargar = () => ctx.refrescar();
   const acciones = {
     editar: async () => {
-      const [cats, marcas] = await Promise.all([catalogo("/api/catalogos/categorias"), catalogo("/api/catalogos/marcas")]);
-      formulario({ titulo: `Editar ${id}`, subtitulo: "Solo mientras está Registrado (antes de recolectarlo).", campos: CAMPOS_DISP(cats, marcas), valores: d,
+      const [cats, marcas, unidades] = await Promise.all([catalogo("/api/catalogos/categorias"), catalogo("/api/catalogos/marcas"), unidadesPeso()]);
+      // La base guarda kg: el formulario abre con ese valor en kg y se puede corregir en otra unidad.
+      const m = formulario({ titulo: `Editar ${id}`, subtitulo: "Solo mientras está Registrado (antes de recolectarlo).", campos: CAMPOS_DISP(cats, marcas, unidades),
+        valores: { ...d, peso: d.peso_kg, unidad: "kg" },
         enviar: async (x) => { await api.put(`/api/dispositivos/${id}`, x); toast("Datos actualizados."); recargar(); } });
+      enlazarPeso(m.raiz, unidades);
     },
     ubicacion: () => formulario({ titulo: "Cambiar ubicación", subtitulo: `Dentro de ${d.nombre_centro}`, campos: [{ n: "ubicacion_centro", l: "Ubicación", req: true, maxlength: 30 }],
       valores: d, enviar: async (x) => { await api.patch(`/api/dispositivos/${id}/ubicacion`, x); toast("Ubicación actualizada."); recargar(); } }),

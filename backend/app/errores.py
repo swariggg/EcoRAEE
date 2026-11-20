@@ -73,11 +73,17 @@ def registrar_manejadores(app: FastAPI) -> None:
 
     @app.exception_handler(RequestValidationError)
     async def _validacion(_: Request, exc: RequestValidationError):
-        campos = []
+        campos, detalle = [], "Datos inválidos."
         for e in exc.errors():
             loc = ".".join(str(x) for x in e.get("loc", []) if x not in ("body", "query", "path"))
-            campos.append({"campo": loc, "mensaje": e.get("msg", "")})
-        return JSONResponse(status_code=422, content={"detalle": "Datos inválidos.", "campos": campos})
+            msg = e.get("msg", "")
+            if e.get("type") == "value_error":            # validación propia (p. ej. peso fuera de rango tras convertir)
+                msg = msg.removeprefix("Value error, ")
+                detalle = msg
+                if "peso" in msg.lower():
+                    loc = f"{loc}.peso" if loc else "peso"
+            campos.append({"campo": loc, "mensaje": msg})
+        return JSONResponse(status_code=422, content={"detalle": detalle, "campos": campos})
 
     @app.exception_handler(Exception)
     async def _otro(_: Request, exc: Exception):
