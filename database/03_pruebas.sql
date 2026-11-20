@@ -223,6 +223,17 @@ BEGIN CATCH
 END CATCH;
 GO
 
+/* INT-MARCA: la marca no corresponde a la categoría (Epson no fabrica celulares). */
+BEGIN TRY
+    INSERT INTO dispositivo (id_dispositivo, id_categoria, id_marca, id_lote, codigo_qr, peso_kg)
+    VALUES ('DSP-996', 'CAT-CEL', 'M-EPS', 'L-004', 'QR-ECO-996', 0.2);
+    INSERT INTO #resultado_pruebas VALUES ('INT-MARCA', 'Marca fuera de su categoría', 'FALLA', 'Se aceptó un celular Epson');
+END TRY
+BEGIN CATCH
+    INSERT INTO #resultado_pruebas VALUES ('INT-MARCA', 'Marca fuera de su categoría', 'OK', ERROR_MESSAGE());
+END CATCH;
+GO
+
 /* INT-CHECK: CHECK incumplido (el peso debe ser mayor que 0). */
 BEGIN TRY
     INSERT INTO dispositivo (id_dispositivo, id_categoria, id_marca, id_lote, codigo_qr, peso_kg)

@@ -50,7 +50,16 @@ INSERT INTO categoria (id_categoria, nombre_categoria) VALUES
 ('CAT-CEL', 'Celular'), ('CAT-IMP', 'Impresora'), ('CAT-PER', 'Periférico');
 
 INSERT INTO marca (id_marca, nombre_marca) VALUES
-('M-DEL', 'Dell'), ('M-HP', 'HP'), ('M-LEN', 'Lenovo'), ('M-SAM', 'Samsung'), ('M-EPS', 'Epson'), ('M-GEN', 'Genérica');
+('M-DEL', 'Dell'), ('M-HP', 'HP'), ('M-LEN', 'Lenovo'), ('M-SAM', 'Samsung'), ('M-EPS', 'Epson'), ('M-GEN', 'Genérica'),
+('M-APL', 'Apple'), ('M-XIA', 'Xiaomi'), ('M-CAN', 'Canon'), ('M-LOG', 'Logitech'), ('M-ASU', 'Asus');
+
+INSERT INTO categoria_marca (id_categoria, id_marca) VALUES
+('CAT-LAP', 'M-DEL'), ('CAT-LAP', 'M-HP'), ('CAT-LAP', 'M-LEN'), ('CAT-LAP', 'M-APL'), ('CAT-LAP', 'M-ASU'), ('CAT-LAP', 'M-GEN'),
+('CAT-PC', 'M-DEL'), ('CAT-PC', 'M-HP'), ('CAT-PC', 'M-LEN'), ('CAT-PC', 'M-APL'), ('CAT-PC', 'M-ASU'), ('CAT-PC', 'M-GEN'),
+('CAT-MON', 'M-DEL'), ('CAT-MON', 'M-HP'), ('CAT-MON', 'M-LEN'), ('CAT-MON', 'M-SAM'), ('CAT-MON', 'M-ASU'), ('CAT-MON', 'M-GEN'),
+('CAT-CEL', 'M-SAM'), ('CAT-CEL', 'M-APL'), ('CAT-CEL', 'M-XIA'), ('CAT-CEL', 'M-GEN'),
+('CAT-IMP', 'M-HP'), ('CAT-IMP', 'M-EPS'), ('CAT-IMP', 'M-CAN'), ('CAT-IMP', 'M-GEN'),
+('CAT-PER', 'M-DEL'), ('CAT-PER', 'M-HP'), ('CAT-PER', 'M-LEN'), ('CAT-PER', 'M-LOG'), ('CAT-PER', 'M-GEN');
 
 INSERT INTO condicion (id_condicion, nombre_condicion, descripcion) VALUES
 ('CON-FUN', 'Funcional', 'Enciende y opera sin fallas'),
@@ -82,11 +91,11 @@ INSERT INTO destino (id_destino, id_tipo_destino, id_organizacion, nombre_entida
 GO
 
 /* ---------- Solicitudes y dispositivos (generados) ---------- */
-INSERT INTO solicitud (id_solicitud, id_usuario_generador, id_centro_destino) VALUES
-('S-001', 'U-GEN1', 'C-NOR'),
-('S-002', 'U-GEN2', 'C-NOR'),
-('S-003', 'U-GEN1', 'C-SUR'),
-('S-004', 'U-GEN2', 'C-SUR');   -- queda Pendiente
+INSERT INTO solicitud (id_solicitud, id_usuario_generador, id_centro_destino, modalidad) VALUES
+('S-001', 'U-GEN1', 'C-NOR', 'Recoleccion'),
+('S-002', 'U-GEN2', 'C-NOR', 'Recoleccion'),
+('S-003', 'U-GEN1', 'C-SUR', 'Recoleccion'),
+('S-004', 'U-GEN2', 'C-SUR', 'Entrega');   -- queda Pendiente
 
 INSERT INTO lote (id_lote, id_solicitud, codigo_lote) VALUES
 ('L-001', 'S-001', 'LOTE-2026-001'), ('L-002', 'S-002', 'LOTE-2026-002'), ('L-003', 'S-003', 'LOTE-2026-003'),
@@ -105,7 +114,10 @@ BEGIN
     DECLARE @sol VARCHAR(20) = 'S-00' + CAST(((@i - 1) / 12) + 1 AS VARCHAR(1));
     INSERT INTO dispositivo (id_dispositivo, id_categoria, id_marca, id_lote, numero_serie, modelo, codigo_qr, peso_kg)
     VALUES ('DSP-' + RIGHT('000' + CAST(@i AS VARCHAR(3)), 3), @cat,
-            CHOOSE(((@i - 1) % 5) + 1, 'M-DEL', 'M-HP', 'M-LEN', 'M-SAM', 'M-EPS'),
+            CHOOSE(((@i - 1) % 6) + 1,
+                   CHOOSE(((@i - 1) / 6) % 2 + 1, 'M-DEL', 'M-LEN'), CHOOSE(((@i - 1) / 6) % 2 + 1, 'M-HP', 'M-DEL'),
+                   CHOOSE(((@i - 1) / 6) % 2 + 1, 'M-SAM', 'M-LEN'), CHOOSE(((@i - 1) / 6) % 2 + 1, 'M-SAM', 'M-XIA'),
+                   CHOOSE(((@i - 1) / 6) % 2 + 1, 'M-EPS', 'M-HP'), CHOOSE(((@i - 1) / 6) % 2 + 1, 'M-LOG', 'M-HP')),
             'L-00' + RIGHT(@sol, 1),
             'SN-' + RIGHT('00000' + CAST(@i * 7919 AS VARCHAR(6)), 6), 'Modelo ' + CAST(@i AS VARCHAR(3)),
             'QR-ECO-' + RIGHT('000' + CAST(@i AS VARCHAR(3)), 3), @peso);

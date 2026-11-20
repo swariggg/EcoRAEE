@@ -1,6 +1,6 @@
-import { api, catalogo } from "../api.js?v=20261121a";
-import { icono } from "../ilustraciones.js?v=20261121a";
-import { confirmar, enlazarTabla, esc, estado, fmt, formulario, mostrarError, opciones, tabla, toast, validar } from "../ui.js?v=20261121a";
+import { api, catalogo } from "../api.js?v=20261121c";
+import { icono } from "../ilustraciones.js?v=20261121c";
+import { confirmar, enlazarTabla, esc, estado, fmt, formulario, mostrarError, opciones, tabla, toast, validar } from "../ui.js?v=20261121c";
 
 // Unidades de peso: se piden a la API (GET /api/dispositivos/unidades-peso). La conversión que vale
 // es la del backend; aquí el factor solo sirve para mostrar el equivalente en kg mientras se escribe.
@@ -21,6 +21,21 @@ function enlazarPeso(raiz, unidades) {
   peso.addEventListener("input", pintar); unidad.addEventListener("change", pintar); pintar();
 }
 
+// Marcas por categoría (tabla categoria_marca): al elegir la categoría solo quedan sus marcas.
+const MODALIDADES = [{ v: "Entrega", t: "Llevaré los equipos al centro de acopio" }, { v: "Recoleccion", t: "Necesito que los recojan" }];
+const textoModalidad = (m) => (m === "Recoleccion" ? "Recolección" : "Entrega en el centro");
+function opcionesMarca(marcas, categoria, elegida = "") {
+  if (!categoria) return '<option value="">Elija primero la categoría</option>';
+  const lista = marcas.filter((m) => (m.categorias || []).includes(categoria));
+  return `<option value="">Marca…</option>${lista.map((m) => `<option value="${esc(m.id_marca)}" ${m.id_marca === elegida ? "selected" : ""}>${esc(m.nombre_marca)}</option>`).join("")}`;
+}
+function enlazarMarcas(raiz, marcas) {
+  const cat = raiz.querySelector("[name=id_categoria]"), marca = raiz.querySelector("[name=id_marca]");
+  if (!cat || !marca) return;
+  const pintar = () => { marca.innerHTML = opcionesMarca(marcas, cat.value, marca.value); marca.disabled = !cat.value; };
+  cat.addEventListener("change", pintar); pintar();
+}
+
 const CAMPOS_DISP = (cats, marcas, unidades) => [
   { n: "id_categoria", l: "Categoría", tipo: "select", req: true, opciones: opciones(cats, "id_categoria", "nombre_categoria") },
   { n: "id_marca", l: "Marca", tipo: "select", req: true, opciones: opciones(marcas, "id_marca", "nombre_marca") },
@@ -35,8 +50,8 @@ export async function render(v, ctx) {
   const filtro = ctx.params.get("estado") || "";
   const filas = await api.get(`/api/solicitudes${filtro ? `?estado=${filtro}` : ""}`);
   const puedeCrear = ["GEN", "OPE", "ADM"].includes(ctx.rol);
-  v.innerHTML = `<div class="cabecera"><div><h1>Solicitudes de entrega</h1>
-      <p>${ctx.rol === "GEN" ? "Sus entregas de equipos en desuso." : "Entregas de equipos que llegan a los centros de acopio."}</p></div>
+  v.innerHTML = `<div class="cabecera"><div><h1>Solicitudes</h1>
+      <p>${ctx.rol === "GEN" ? "Sus equipos en desuso: los lleva al centro o pide que los recojan." : "Equipos que llegan a los centros de acopio, por entrega o recolección."}</p></div>
       <div class="acciones">${puedeCrear ? `<button class="btn" id="nueva">${icono("mas")}Nueva solicitud</button>` : ""}</div></div>
     <div class="chips">${["", "Pendiente", "Recibida", "Cancelada"].map((e) =>
       `<a class="chip ${e === filtro ? "activo" : ""}" href="#/solicitudes${e ? `?estado=${e}` : ""}">${e || "Todas"}</a>`).join("")}</div>
@@ -45,7 +60,7 @@ export async function render(v, ctx) {
       { t: "Generador", v: (f) => `${esc(f.generador)}<div class="small muted">${esc(f.organizacion)}</div>` },
       { t: "Centro", v: (f) => esc(f.nombre_centro) },
       { t: "Equipos", v: (f) => `${f.n_dispositivos} <span class="muted small">· ${fmt.kg(f.peso_total_kg)}</span>`, clase: "nowrap" },
-      { t: "Recolección", v: (f) => (f.fecha_realizada ? `Realizada ${fmt.fecha(f.fecha_realizada)}` : f.fecha_programada ? `Programada ${fmt.fecha(f.fecha_programada)}` : '<span class="muted">Sin programar</span>') },
+      { t: "Modalidad", v: (f) => (f.modalidad !== "Recoleccion" ? "Entrega en el centro" : f.fecha_realizada ? `Realizada ${fmt.fecha(f.fecha_realizada)}` : f.fecha_programada ? `Recolección ${fmt.fecha(f.fecha_programada)}` : '<span class="muted">Recolección sin programar</span>') },
       { t: "Fecha", v: (f) => fmt.fecha(f.fecha_solicitud), clase: "nowrap" },
       { t: "Estado", v: (f) => estado(f.estado_solicitud) },
     ], { alClic: true, vacioTexto: "No hay solicitudes con este filtro." })}</div>`;
@@ -55,12 +70,18 @@ export async function render(v, ctx) {
 
 async function nueva(ctx) {
   const [centros, cats, marcas, gens, unidades] = await Promise.all([
-    catalogo("/api/centros"), catalogo("/api/catalogos/categorias"), catalogo("/api/catalogos/marcas"),
+    api.get("/api/centros"), catalogo("/api/catalogos/categorias"), catalogo("/api/catalogos/marcas"),
     ctx.rol === "GEN" ? [] : api.get("/api/usuarios?rol=GEN"), unidadesPeso(),
   ]);
+  // Solo se ofrecen centros con lugares libres (la API vuelve a validarlo al guardar).
+  const disponibles = centros.filter((c) => c.libres > 0);
+  if (!disponibles.length) {
+    toast("Ningún centro de acopio tiene espacio libre en este momento. No se puede registrar la solicitud.", "error");
+    return;
+  }
   const filaHtml = () => `<div class="fila-disp">
       <div class="campo"><select name="id_categoria" required aria-label="Categoría"><option value="">Categoría…</option>${cats.map((c) => `<option value="${esc(c.id_categoria)}">${esc(c.nombre_categoria)}</option>`).join("")}</select><span class="msg"></span></div>
-      <div class="campo"><select name="id_marca" required aria-label="Marca"><option value="">Marca…</option>${marcas.map((c) => `<option value="${esc(c.id_marca)}">${esc(c.nombre_marca)}</option>`).join("")}</select><span class="msg"></span></div>
+      <div class="campo"><select name="id_marca" required aria-label="Marca" disabled>${opcionesMarca(marcas, "")}</select><span class="msg"></span></div>
       <div class="campo"><input name="numero_serie" maxlength="100" pattern="[A-Za-z0-9\\-_/\\.]*" data-msg-patron="Solo letras, números, - _ / ." placeholder="N.º de serie" aria-label="Número de serie"><span class="msg"></span></div>
       <div class="campo"><input name="modelo" maxlength="100" placeholder="Modelo" aria-label="Modelo"><span class="msg"></span></div>
       <div class="campo peso-unidad"><div class="par"><input name="peso" type="number" min="0.01" step="any" required placeholder="Peso" aria-label="Peso">
@@ -68,11 +89,12 @@ async function nueva(ctx) {
         <span class="ayuda" data-equivale></span><span class="msg"></span></div>
       <button type="button" class="btn-icono" data-quitar aria-label="Quitar equipo">${icono("borrar")}</button></div>`;
   const campos = [
-    { n: "id_centro_destino", l: "Centro de acopio", tipo: "select", req: true, opciones: opciones(centros, "id_centro", (c) => `${c.nombre_centro} (${c.capacidad_unidades - c.ocupacion_actual_unidades} libres)`) },
+    { n: "id_centro_destino", l: "Centro de acopio", tipo: "select", req: true, opciones: opciones(disponibles, "id_centro", (c) => `${c.nombre_centro} (${c.libres} libres)`) },
   ];
+  campos.push({ n: "modalidad", l: "¿Cómo llegan los equipos?", tipo: "select", req: true, valor: "Entrega", opciones: MODALIDADES });
   if (ctx.rol !== "GEN") campos.push({ n: "id_usuario_generador", l: "Generador", tipo: "select", req: true, opciones: opciones(gens, "id_usuario", (u) => `${u.nombres} ${u.apellidos}`) });
   const m = formulario({
-    titulo: "Nueva solicitud de entrega", subtitulo: "Se crea con un lote y los equipos que agregue. Todos empiezan en estado Registrado (RN-01).",
+    titulo: "Nueva solicitud",
     ancho: true, campos, boton: "Registrar solicitud",
     extra: `<div class="campo completo"><label>Equipos a entregar</label><div class="filas-disp" id="filas">${filaHtml()}</div>
       <button type="button" class="btn suave chico" id="otra" style="justify-self:start;margin-top:4px">${icono("mas")}Agregar otro equipo</button></div>`,
@@ -91,8 +113,9 @@ async function nueva(ctx) {
     },
   });
   const filas = m.raiz.querySelector("#filas");
-  enlazarPeso(filas.lastElementChild, unidades);
-  m.raiz.querySelector("#otra").onclick = () => { filas.insertAdjacentHTML("beforeend", filaHtml()); enlazarPeso(filas.lastElementChild, unidades); };
+  const enlazarFila = (f) => { enlazarPeso(f, unidades); enlazarMarcas(f, marcas); };
+  enlazarFila(filas.lastElementChild);
+  m.raiz.querySelector("#otra").onclick = () => { filas.insertAdjacentHTML("beforeend", filaHtml()); enlazarFila(filas.lastElementChild); };
   filas.addEventListener("click", (e) => {
     if (e.target.closest("[data-quitar]") && filas.children.length > 1) e.target.closest(".fila-disp").remove();
   });
@@ -105,9 +128,9 @@ async function detalle(v, ctx) {
   const b = [];
   if (pendiente && dueno) {
     b.push(`<button class="btn secundario" data-a="agregar">${icono("mas")}Agregar equipo</button>`);
-    b.push(`<button class="btn secundario" data-a="editar">${icono("editar")}Cambiar centro</button>`);
+    b.push(`<button class="btn secundario" data-a="editar">${icono("editar")}Cambiar centro o modalidad</button>`);
   }
-  if (pendiente && ["OPE", "COO", "ADM"].includes(ctx.rol)) b.push(`<button class="btn secundario" data-a="recoleccion">${icono("movimiento")}${s.fecha_programada ? "Reprogramar" : "Programar"} recolección</button>`);
+  if (pendiente && s.modalidad === "Recoleccion" && ["OPE", "COO", "ADM"].includes(ctx.rol)) b.push(`<button class="btn secundario" data-a="recoleccion">${icono("movimiento")}${s.fecha_programada ? "Reprogramar" : "Programar"} recolección</button>`);
   if (pendiente && ["OPE", "ADM"].includes(ctx.rol)) b.push(`<button class="btn" data-a="recibir">${icono("check")}Recibir en el centro</button>`);
   if (pendiente && dueno) b.push(`<button class="btn peligro" data-a="cancelar">${icono("borrar")}Cancelar solicitud</button>`);
 
@@ -118,7 +141,7 @@ async function detalle(v, ctx) {
       <div class="kpi t1"><span class="et">Centro de acopio</span><span class="val" style="font-size:20px">${esc(s.nombre_centro)}</span></div>
       <div class="kpi t2"><span class="et">Equipos</span><span class="val">${s.n_dispositivos}</span></div>
       <div class="kpi t3"><span class="et">Peso total</span><span class="val">${fmt.num(s.peso_total_kg, 2)}<small>kg</small></span></div>
-      <div class="kpi t4"><span class="et">Recolección</span><span class="val" style="font-size:18px">${s.fecha_realizada ? `Realizada ${fmt.fecha(s.fecha_realizada)}` : s.fecha_programada ? `Programada ${fmt.fechaHora(s.fecha_programada)}` : "Sin programar"}</span></div>
+      <div class="kpi t4"><span class="et">${textoModalidad(s.modalidad)}</span><span class="val" style="font-size:18px">${s.modalidad !== "Recoleccion" ? "La trae el generador" : s.fecha_realizada ? `Realizada ${fmt.fecha(s.fecha_realizada)}` : s.fecha_programada ? `Programada ${fmt.fechaHora(s.fecha_programada)}` : "Sin programar"}</span></div>
     </div>
     ${s.recepcion ? `<div class="aviso info">${icono("check")}<span>Recibida el ${fmt.fechaHora(s.recepcion.fecha_recepcion)} por ${esc(s.recepcion.operador)}: ${s.recepcion.cantidad_recibida} equipos.</span></div>` : ""}
     <div class="tarjeta"><div class="tarjeta-cab"><div><h3>Lotes</h3><div class="sub">Una entrega puede llegar en uno o varios lotes</div></div>
@@ -146,11 +169,12 @@ async function detalle(v, ctx) {
           const r = await api.post(`/api/solicitudes/${id}/dispositivos${lote ? `?id_lote=${encodeURIComponent(lote)}` : ""}`, d);
           toast(`Equipo ${r.id_dispositivo} registrado.`); ctx.refrescar();
         } });
-      enlazarPeso(m.raiz, unidades);
+      enlazarPeso(m.raiz, unidades); enlazarMarcas(m.raiz, marcas);
     },
     editar: async () => {
-      const centros = await catalogo("/api/centros");
-      formulario({ titulo: "Cambiar centro de acopio", campos: [{ n: "id_centro_destino", l: "Centro", tipo: "select", req: true, opciones: opciones(centros, "id_centro", "nombre_centro") }],
+      const centros = (await api.get("/api/centros")).filter((c) => c.id_centro === s.id_centro_destino || c.libres >= s.n_dispositivos);
+      formulario({ titulo: "Cambiar centro o modalidad", campos: [{ n: "id_centro_destino", l: "Centro", tipo: "select", req: true, opciones: opciones(centros, "id_centro", (c) => (c.id_centro === s.id_centro_destino ? `${c.nombre_centro} (actual)` : `${c.nombre_centro} (${c.libres} libres)`)) },
+        { n: "modalidad", l: "¿Cómo llegan los equipos?", tipo: "select", req: true, opciones: MODALIDADES }],
         valores: s, enviar: async (d) => { await api.put(`/api/solicitudes/${id}`, d); toast("Solicitud actualizada."); ctx.refrescar(); } });
     },
     recoleccion: async () => {
@@ -181,4 +205,4 @@ async function detalle(v, ctx) {
   }));
 }
 
-export { CAMPOS_DISP, enlazarPeso, unidadesPeso };
+export { CAMPOS_DISP, enlazarMarcas, enlazarPeso, unidadesPeso };

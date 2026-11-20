@@ -21,7 +21,11 @@ class Centro(BaseModel):
 
 SQL_CENTROS = """SELECT c.*, tc.nombre_tipo,
        CAST(100.0 * c.ocupacion_actual_unidades / c.capacidad_unidades AS DECIMAL(5,1)) AS ocupacion_pct,
-       (SELECT ISNULL(SUM(d.peso_kg), 0) FROM dispositivo d WHERE d.id_centro_actual = c.id_centro) AS kg_en_centro
+       (SELECT ISNULL(SUM(d.peso_kg), 0) FROM dispositivo d WHERE d.id_centro_actual = c.id_centro) AS kg_en_centro,
+       c.capacidad_unidades - c.ocupacion_actual_unidades
+         - (SELECT COUNT(*) FROM dispositivo d JOIN lote l ON l.id_lote = d.id_lote
+            JOIN solicitud s ON s.id_solicitud = l.id_solicitud
+            WHERE s.id_centro_destino = c.id_centro AND s.estado_solicitud = 'Pendiente') AS libres
 FROM centro c JOIN tipo_centro tc ON tc.id_tipo_centro = c.id_tipo_centro"""
 
 

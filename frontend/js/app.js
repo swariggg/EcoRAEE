@@ -1,7 +1,7 @@
 // Aplicación de una sola página: menú por rol, barra superior y rutas (#/ruta/id).
-import { api, cerrarSesion, sesion } from "./api.js?v=20261121a";
-import { icono, LOGO } from "./ilustraciones.js?v=20261121a";
-import { cargando, esc, mostrarError } from "./ui.js?v=20261121a";
+import { api, cerrarSesion, sesion } from "./api.js?v=20261121c";
+import { icono, LOGO } from "./ilustraciones.js?v=20261121c";
+import { cargando, esc, mostrarError } from "./ui.js?v=20261121c";
 
 const s = sesion();
 if (!s?.token) location.href = "login.html";
@@ -26,20 +26,20 @@ const MENU = [
   ["auditoria", "Auditoría", "auditoria", ["ADM"], "Administración"],
 ];
 const VISTAS = {
-  panel: () => import("./views/panel.js?v=20261121a"),
-  solicitudes: () => import("./views/solicitudes.js?v=20261121a"),
-  dispositivos: () => import("./views/dispositivos.js?v=20261121a"),
-  evaluaciones: () => import("./views/evaluaciones.js?v=20261121a"),
-  movimientos: () => import("./views/movimientos.js?v=20261121a"),
-  transferencias: () => import("./views/transferencias.js?v=20261121a"),
-  evidencias: () => import("./views/evidencias.js?v=20261121a"),
-  red: () => import("./views/red.js?v=20261121a"),
-  centros: () => import("./views/centros.js?v=20261121a"),
-  destinos: () => import("./views/destinos.js?v=20261121a"),
-  catalogos: () => import("./views/catalogos.js?v=20261121a"),
-  usuarios: () => import("./views/usuarios.js?v=20261121a"),
-  auditoria: () => import("./views/auditoria.js?v=20261121a"),
-  alertas: () => import("./views/alertas.js?v=20261121a"),
+  panel: () => import("./views/panel.js?v=20261121c"),
+  solicitudes: () => import("./views/solicitudes.js?v=20261121c"),
+  dispositivos: () => import("./views/dispositivos.js?v=20261121c"),
+  evaluaciones: () => import("./views/evaluaciones.js?v=20261121c"),
+  movimientos: () => import("./views/movimientos.js?v=20261121c"),
+  transferencias: () => import("./views/transferencias.js?v=20261121c"),
+  evidencias: () => import("./views/evidencias.js?v=20261121c"),
+  red: () => import("./views/red.js?v=20261121c"),
+  centros: () => import("./views/centros.js?v=20261121c"),
+  destinos: () => import("./views/destinos.js?v=20261121c"),
+  catalogos: () => import("./views/catalogos.js?v=20261121c"),
+  usuarios: () => import("./views/usuarios.js?v=20261121c"),
+  auditoria: () => import("./views/auditoria.js?v=20261121c"),
+  alertas: () => import("./views/alertas.js?v=20261121c"),
 };
 const puede = (roles) => !roles || roles.includes(rol);
 

@@ -6,7 +6,7 @@ from typing import Literal, Optional
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field, create_model
 
-from ..db import ejecutar, get_db, siguiente_id, todos, uno
+from ..db import ejecutar, get_db, siguiente_id, todos, transaccion, uno
 from ..seguridad import requiere, usuario_actual
 
 router = APIRouter(prefix="/api/catalogos", tags=["Catálogos"])
@@ -16,8 +16,11 @@ TEXTO = lambda n, req=True: (str if req else Optional[str], Field(... if req els
 CATALOGOS = {
     "categorias": dict(tabla="categoria", pk="id_categoria", prefijo="CAT-", orden="nombre_categoria",
                        campos={"nombre_categoria": TEXTO(50)}),
+    # Una marca fabrica equipos de una o varias categorías (tabla categoria_marca).
     "marcas": dict(tabla="marca", pk="id_marca", prefijo="M-", orden="nombre_marca",
-                   campos={"nombre_marca": TEXTO(50)}),
+                   campos={"nombre_marca": TEXTO(50),
+                           "categorias": (Optional[list[str]], Field(None, max_length=50,
+                                          description="Categorías en las que se ofrece la marca"))}),
     "condiciones": dict(tabla="condicion", pk="id_condicion", prefijo="CON-", orden="nombre_condicion",
                         campos={"nombre_condicion": TEXTO(50), "descripcion": TEXTO(200, False)}),
     "tipos-centro": dict(tabla="tipo_centro", pk="id_tipo_centro", prefijo="TC-", orden="nombre_tipo",
@@ -60,7 +63,25 @@ def listar(nombre: str, cn=Depends(get_db), _: dict = Depends(usuario_actual)):
     if nombre in SOLO_LECTURA:
         return todos(cn, SOLO_LECTURA[nombre])
     c = _conf(nombre)
-    return todos(cn, f"SELECT * FROM {c['tabla']} ORDER BY {c['orden']}")
+    filas = todos(cn, f"SELECT * FROM {c['tabla']} ORDER BY {c['orden']}")
+    if nombre == "marcas":
+        rel = todos(cn, "SELECT id_marca, id_categoria FROM categoria_marca ORDER BY id_categoria")
+        for f in filas:
+            f["categorias"] = [r["id_categoria"] for r in rel if r["id_marca"] == f["id_marca"]]
+    return filas
+
+
+def _marca(cn, id: str) -> dict:
+    m = uno(cn, "SELECT * FROM marca WHERE id_marca = ?", id)
+    m["categorias"] = [r["id_categoria"] for r in todos(cn, "SELECT id_categoria FROM categoria_marca WHERE id_marca = ? ORDER BY id_categoria", id)]
+    return m
+
+
+def _guardar_categorias(cn, id_marca: str, categorias: list[str]):
+    # Si se quita una categoría que ya usan dispositivos, la FK compuesta lo impide (409).
+    ejecutar(cn, "DELETE FROM categoria_marca WHERE id_marca = ?", id_marca)
+    for cat in dict.fromkeys(categorias):
+        ejecutar(cn, "INSERT INTO categoria_marca (id_categoria, id_marca) VALUES (?, ?)", cat, id_marca)
 
 
 def _crear(nombre: str):
@@ -68,18 +89,28 @@ def _crear(nombre: str):
 
     def crear(datos: Modelo, cn=Depends(get_db), _: dict = Depends(requiere("ADM"))):  # type: ignore[valid-type]
         valores = _limpio(datos)
+        categorias = datos.model_dump().get("categorias") if nombre == "marcas" else None
+        valores.pop("categorias", None)
         nuevo = siguiente_id(cn, c["tabla"], c["pk"], c["prefijo"])
         cols = [c["pk"], *valores]
-        ejecutar(cn, f"INSERT INTO {c['tabla']} ({', '.join(cols)}) VALUES ({', '.join('?' * len(cols))})",
-                 nuevo, *valores.values())
-        return uno(cn, f"SELECT * FROM {c['tabla']} WHERE {c['pk']} = ?", nuevo)
+        with transaccion(cn):
+            ejecutar(cn, f"INSERT INTO {c['tabla']} ({', '.join(cols)}) VALUES ({', '.join('?' * len(cols))})",
+                     nuevo, *valores.values())
+            if categorias:
+                _guardar_categorias(cn, nuevo, categorias)
+        return _marca(cn, nuevo) if nombre == "marcas" else uno(cn, f"SELECT * FROM {c['tabla']} WHERE {c['pk']} = ?", nuevo)
 
     def actualizar(id: str, datos: Modelo, cn=Depends(get_db), _: dict = Depends(requiere("ADM"))):  # type: ignore[valid-type]
         valores = _limpio(datos)
+        categorias = datos.model_dump().get("categorias") if nombre == "marcas" else None
+        valores.pop("categorias", None)
         sets = ", ".join(f"{k} = ?" for k in valores)
-        if ejecutar(cn, f"UPDATE {c['tabla']} SET {sets} WHERE {c['pk']} = ?", *valores.values(), id) == 0:
-            raise HTTPException(404, "Registro no encontrado.")
-        return uno(cn, f"SELECT * FROM {c['tabla']} WHERE {c['pk']} = ?", id)
+        with transaccion(cn):
+            if ejecutar(cn, f"UPDATE {c['tabla']} SET {sets} WHERE {c['pk']} = ?", *valores.values(), id) == 0:
+                raise HTTPException(404, "Registro no encontrado.")
+            if categorias is not None:
+                _guardar_categorias(cn, id, categorias)
+        return _marca(cn, id) if nombre == "marcas" else uno(cn, f"SELECT * FROM {c['tabla']} WHERE {c['pk']} = ?", id)
 
     return crear, actualizar
 
@@ -94,5 +125,8 @@ for _n in CATALOGOS:
 def eliminar(nombre: str, id: str, cn=Depends(get_db), _: dict = Depends(requiere("ADM"))):
     c = _conf(nombre)
     # Si otro registro lo usa, SQL Server rechaza el DELETE (FK) y se responde 409.
-    if ejecutar(cn, f"DELETE FROM {c['tabla']} WHERE {c['pk']} = ?", id) == 0:
-        raise HTTPException(404, "Registro no encontrado.")
+    with transaccion(cn):
+        if nombre == "marcas":      # sus categorías se van con ella; si hay equipos de la marca, la FK lo impide
+            ejecutar(cn, "DELETE FROM categoria_marca WHERE id_marca = ?", id)
+        if ejecutar(cn, f"DELETE FROM {c['tabla']} WHERE {c['pk']} = ?", id) == 0:
+            raise HTTPException(404, "Registro no encontrado.")

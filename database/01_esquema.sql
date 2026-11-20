@@ -85,6 +85,14 @@ CREATE TABLE marca (
     nombre_marca VARCHAR(50) NOT NULL UNIQUE
 );
 
+CREATE TABLE categoria_marca (
+    id_categoria VARCHAR(20) NOT NULL,
+    id_marca VARCHAR(20) NOT NULL,
+    PRIMARY KEY (id_categoria, id_marca),
+    FOREIGN KEY (id_categoria) REFERENCES categoria(id_categoria),
+    FOREIGN KEY (id_marca) REFERENCES marca(id_marca)
+);
+
 CREATE TABLE condicion (
     id_condicion VARCHAR(20) PRIMARY KEY,
     nombre_condicion VARCHAR(50) NOT NULL UNIQUE,
@@ -127,6 +135,9 @@ CREATE TABLE solicitud (
     fecha_solicitud DATETIME2 DEFAULT SYSDATETIME() NOT NULL,
     estado_solicitud VARCHAR(20) DEFAULT 'Pendiente' NOT NULL CHECK (
         estado_solicitud IN ('Pendiente', 'Recibida', 'Cancelada')
+    ),
+    modalidad VARCHAR(20) DEFAULT 'Entrega' NOT NULL CHECK (
+        modalidad IN ('Entrega', 'Recoleccion')
     ),
     FOREIGN KEY (id_usuario_generador) REFERENCES usuario(id_usuario),
     FOREIGN KEY (id_centro_destino) REFERENCES centro(id_centro)
@@ -171,6 +182,7 @@ CREATE TABLE dispositivo (
     fecha_registro DATETIME2 DEFAULT SYSDATETIME() NOT NULL,
     FOREIGN KEY (id_categoria) REFERENCES categoria(id_categoria),
     FOREIGN KEY (id_marca) REFERENCES marca(id_marca),
+    FOREIGN KEY (id_categoria, id_marca) REFERENCES categoria_marca(id_categoria, id_marca),
     FOREIGN KEY (id_lote) REFERENCES lote(id_lote),
     FOREIGN KEY (id_centro_actual) REFERENCES centro(id_centro)
 );

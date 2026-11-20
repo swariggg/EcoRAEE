@@ -85,9 +85,12 @@ def test_acceso_por_rol():
 
 # ------------------------------------------------------------------ 3. CRUD de catálogos
 def test_crud_marca():
-    r = c.post("/api/catalogos/marcas", headers=h(ADM), json={"nombre_marca": f"Marca {uuid.uuid4().hex[:6]}"})
-    assert r.status_code == 201
+    r = c.post("/api/catalogos/marcas", headers=h(ADM), json={"nombre_marca": f"Marca {uuid.uuid4().hex[:6]}",
+                                                              "categorias": ["CAT-CEL", "CAT-LAP"]})
+    assert r.status_code == 201 and r.json()["categorias"] == ["CAT-CEL", "CAT-LAP"]
     id_marca = r.json()["id_marca"]
+    marcas = c.get("/api/catalogos/marcas", headers=h(GEN)).json()
+    assert next(m for m in marcas if m["id_marca"] == id_marca)["categorias"] == ["CAT-CEL", "CAT-LAP"]
     r = c.put(f"/api/catalogos/marcas/{id_marca}", headers=h(ADM), json={"nombre_marca": f"Editada {uuid.uuid4().hex[:6]}"})
     assert r.status_code == 200 and r.json()["nombre_marca"].startswith("Editada")
     assert c.delete(f"/api/catalogos/marcas/{id_marca}", headers=h(ADM)).status_code == 204
@@ -101,18 +104,19 @@ def test_validaciones():
                "dispositivos": [{"id_categoria": "CAT-LAP", "id_marca": "M-HP", "peso_kg": -2}]})
     assert r.status_code == 422
     assert r.json()["campos"][0]["campo"].endswith("peso_kg")
-    r = c.post("/api/solicitudes", headers=h(GEN), json={"id_centro_destino": "C-NO-EXISTE"})
+    r = c.post("/api/solicitudes", headers=h(GEN), json={"id_centro_destino": "C-NO-EXISTE",
+               "dispositivos": [{"id_categoria": "CAT-LAP", "id_marca": "M-HP", "peso_kg": 2}]})
     assert r.status_code == 400                       # FK inválida
 
 
 # ------------------------------------------------------------------ 3b. peso en otras unidades (se guarda en kg)
 def test_peso_en_otras_unidades_se_guarda_en_kg():
     r = c.get("/api/dispositivos/unidades-peso", headers=h(GEN))
-    assert r.status_code == 200 and {u["unidad"] for u in r.json()} == {"kg", "g", "lb", "oz"}
+    assert r.status_code == 200 and {u["unidad"] for u in r.json()} == {"kg", "g", "lb"}
     r = c.post("/api/solicitudes", headers=h(GEN), json={"id_centro_destino": "C-NOR", "dispositivos": [
         {"id_categoria": "CAT-LAP", "id_marca": "M-HP", "peso": 5, "unidad": "lb"},       # 5 lb  = 2,27 kg
         {"id_categoria": "CAT-CEL", "id_marca": "M-SAM", "peso": 180, "unidad": "g"},     # 180 g = 0,18 kg
-        {"id_categoria": "CAT-CEL", "id_marca": "M-SAM", "peso": 8, "unidad": "oz"},      # 8 oz  = 0,23 kg
+        {"id_categoria": "CAT-CEL", "id_marca": "M-SAM", "peso": 230, "unidad": "g"},     # 230 g = 0,23 kg
         {"id_categoria": "CAT-LAP", "id_marca": "M-HP", "peso": 2.5}]})                   # sin unidad = kg
     assert r.status_code == 201, r.text
     sol = c.get(f"/api/solicitudes/{r.json()['id_solicitud']}", headers=h(GEN)).json()
@@ -123,17 +127,60 @@ def test_peso_en_otras_unidades_se_guarda_en_kg():
               json={"id_categoria": "CAT-LAP", "id_marca": "M-HP", "peso": 10, "unidad": "lb"})
     assert r.status_code == 200 and float(r.json()["peso_kg"]) == 4.54
     # fuera de rango después de convertir (2000 lb = 907 kg), unidad desconocida y sin peso
-    for malo in ({"peso": 2000, "unidad": "lb"}, {"peso": 3, "unidad": "arrobas"}, {}):
+    for malo in ({"peso": 2000, "unidad": "lb"}, {"peso": 3, "unidad": "oz"}, {}):
         r = c.post("/api/solicitudes", headers=h(GEN), json={"id_centro_destino": "C-NOR",
                    "dispositivos": [{"id_categoria": "CAT-LAP", "id_marca": "M-HP", **malo}]})
         assert r.status_code == 422, r.text
+
+
+# ------------------------------------------------------------------ 3c. no se crea una solicitud si el centro no tiene espacio
+def test_solicitud_exige_centro_con_espacio():
+    r = c.post("/api/centros", headers=h(ADM), json={"id_tipo_centro": "TC-ACO", "nombre_centro": f"Acopio {uuid.uuid4().hex[:5]}",
+                                                    "capacidad_unidades": 1, "capacidad_volumetrica_m3": 1})
+    assert r.status_code == 201, r.text
+    centro = r.json()["id_centro"]
+    equipo = {"id_categoria": "CAT-CEL", "id_marca": "M-SAM", "peso": 180, "unidad": "g"}
+    r = c.post("/api/solicitudes", headers=h(GEN), json={"id_centro_destino": centro, "dispositivos": [equipo, equipo]})
+    assert r.status_code == 409                       # 2 equipos, 1 lugar
+    r = c.post("/api/solicitudes", headers=h(GEN), json={"id_centro_destino": centro, "dispositivos": []})
+    assert r.status_code == 422                       # al menos un equipo
+    r = c.post("/api/solicitudes", headers=h(GEN), json={"id_centro_destino": centro, "dispositivos": [equipo]})
+    assert r.status_code == 201, r.text
+    sol = r.json()["id_solicitud"]
+    libres = next(x for x in c.get("/api/centros", headers=h(GEN)).json() if x["id_centro"] == centro)["libres"]
+    assert libres == 0                                # el equipo pendiente ya reserva el lugar
+    r = c.post("/api/solicitudes", headers=h(GEN), json={"id_centro_destino": centro, "dispositivos": [equipo]})
+    assert r.status_code == 409                       # centro con 0 libres
+    r = c.post(f"/api/solicitudes/{sol}/dispositivos", headers=h(GEN), json=equipo)
+    assert r.status_code == 409                       # tampoco se puede agregar otro equipo
+    c.delete(f"/api/solicitudes/{sol}", headers=h(GEN))
+
+
+# ------------------------------------------------------------------ 3d. marca según categoría y modalidad de entrega
+def test_marca_de_la_categoria_y_modalidad():
+    r = c.post("/api/solicitudes", headers=h(GEN), json={"id_centro_destino": "C-NOR", "dispositivos": [
+        {"id_categoria": "CAT-CEL", "id_marca": "M-EPS", "peso_kg": 0.2}]})     # Epson no fabrica celulares
+    assert r.status_code == 422 and "no corresponde" in r.json()["detalle"]
+    r = c.post("/api/solicitudes", headers=h(GEN), json={"id_centro_destino": "C-NOR", "dispositivos": [
+        {"id_categoria": "CAT-CEL", "id_marca": "M-SAM", "peso_kg": 0.2}]})     # sin modalidad = Entrega
+    assert r.status_code == 201 and r.json()["modalidad"] == "Entrega"
+    sol = r.json()["id_solicitud"]
+    r = c.put(f"/api/solicitudes/{sol}/recoleccion", headers=h(OPE),
+              json={"id_usuario_operador": "U-OPE1", "fecha_programada": "2030-01-15T09:00:00"})
+    assert r.status_code == 409                       # una entrega en el centro no lleva recolección
+    r = c.put(f"/api/solicitudes/{sol}", headers=h(GEN), json={"id_centro_destino": "C-NOR", "modalidad": "Recoleccion"})
+    assert r.status_code == 200 and r.json()["modalidad"] == "Recoleccion"
+    r = c.put(f"/api/solicitudes/{sol}/recoleccion", headers=h(OPE),
+              json={"id_usuario_operador": "U-OPE1", "fecha_programada": "2030-01-15T09:00:00"})
+    assert r.status_code == 200
+    c.delete(f"/api/solicitudes/{sol}", headers=h(GEN))
 
 
 # ------------------------------------------------------------------ 4. ciclo completo (CP-14)
 def test_ciclo_completo_de_trazabilidad():
     serie = "SN-T" + uuid.uuid4().hex[:8].upper()
     # Generador registra la solicitud con 2 equipos (create)
-    r = c.post("/api/solicitudes", headers=h(GEN), json={"id_centro_destino": "C-NOR", "dispositivos": [
+    r = c.post("/api/solicitudes", headers=h(GEN), json={"id_centro_destino": "C-NOR", "modalidad": "Recoleccion", "dispositivos": [
         {"id_categoria": "CAT-IMP", "id_marca": "M-EPS", "numero_serie": serie, "modelo": "L3150", "peso_kg": 6.1},
         {"id_categoria": "CAT-CEL", "id_marca": "M-SAM", "modelo": "A10", "peso_kg": 0.2}]})
     assert r.status_code == 201, r.text

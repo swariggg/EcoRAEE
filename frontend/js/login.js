@@ -1,5 +1,5 @@
-import { api, ErrorApi, guardarSesion, sesion } from "./api.js?v=20261121a";
-import { icono, LOGO } from "./ilustraciones.js?v=20261121a";
+import { api, ErrorApi, guardarSesion, sesion } from "./api.js?v=20261121c";
+import { icono, LOGO } from "./ilustraciones.js?v=20261121c";
 
 if (sesion()?.token) location.href = "index.html";
 

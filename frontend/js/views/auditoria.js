@@ -1,5 +1,5 @@
-import { api } from "../api.js?v=20261121a";
-import { esc, fmt, tabla } from "../ui.js?v=20261121a";
+import { api } from "../api.js?v=20261121c";
+import { esc, fmt, tabla } from "../ui.js?v=20261121c";
 
 export async function render(v, ctx) {
   const t = ctx.params.get("tabla") || "";

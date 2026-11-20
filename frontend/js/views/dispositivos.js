@@ -1,8 +1,8 @@
-import { api, catalogo } from "../api.js?v=20261121a";
-import { asignarDestino, evaluar, mover, subirEvidencia, verEvidencia } from "../acciones.js?v=20261121a";
-import { icono, iconoCategoria } from "../ilustraciones.js?v=20261121a";
-import { confirmar, enlazarTabla, esc, estado, fmt, formulario, mostrarError, tabla, toast } from "../ui.js?v=20261121a";
-import { CAMPOS_DISP, enlazarPeso, unidadesPeso } from "./solicitudes.js?v=20261121a";
+import { api, catalogo } from "../api.js?v=20261121c";
+import { asignarDestino, evaluar, mover, subirEvidencia, verEvidencia } from "../acciones.js?v=20261121c";
+import { icono, iconoCategoria } from "../ilustraciones.js?v=20261121c";
+import { confirmar, enlazarTabla, esc, estado, fmt, formulario, mostrarError, tabla, toast } from "../ui.js?v=20261121c";
+import { CAMPOS_DISP, enlazarMarcas, enlazarPeso, unidadesPeso } from "./solicitudes.js?v=20261121c";
 
 const ESTADOS = ["Registrado", "Recolectado", "Evaluado", "Reacondicionamiento", "Asignado", "Reciclaje", "Valorizado", "Disposicion", "Cerrado"];
 const RUTAS = {   // ciclo de vida (Apéndice A.4) según el destino
@@ -123,7 +123,7 @@ async function detalle(v, ctx) {
       const m = formulario({ titulo: `Editar ${id}`, subtitulo: "Solo mientras está Registrado (antes de recolectarlo).", campos: CAMPOS_DISP(cats, marcas, unidades),
         valores: { ...d, peso: d.peso_kg, unidad: "kg" },
         enviar: async (x) => { await api.put(`/api/dispositivos/${id}`, x); toast("Datos actualizados."); recargar(); } });
-      enlazarPeso(m.raiz, unidades);
+      enlazarPeso(m.raiz, unidades); enlazarMarcas(m.raiz, marcas);
     },
     ubicacion: () => formulario({ titulo: "Cambiar ubicación", subtitulo: `Dentro de ${d.nombre_centro}`, campos: [{ n: "ubicacion_centro", l: "Ubicación", req: true, maxlength: 30 }],
       valores: d, enviar: async (x) => { await api.patch(`/api/dispositivos/${id}/ubicacion`, x); toast("Ubicación actualizada."); recargar(); } }),

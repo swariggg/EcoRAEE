@@ -1,7 +1,7 @@
 """Solicitudes de entrega, lotes, recolección y recepción en el centro."""
 from datetime import date, datetime
 from decimal import Decimal
-from typing import Optional
+from typing import Literal, Optional
 
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
@@ -14,7 +14,7 @@ router = APIRouter(prefix="/api/solicitudes", tags=["Solicitudes, lotes y recepc
 
 SQL_SOL = """SELECT s.id_solicitud, s.fecha_solicitud, s.estado_solicitud, s.id_usuario_generador,
        u.nombres + ' ' + u.apellidos AS generador, o.nombre AS organizacion,
-       s.id_centro_destino, c.nombre_centro,
+       s.id_centro_destino, c.nombre_centro, s.modalidad,
        (SELECT COUNT(*) FROM dispositivo d JOIN lote l ON l.id_lote = d.id_lote WHERE l.id_solicitud = s.id_solicitud) AS n_dispositivos,
        (SELECT ISNULL(SUM(d.peso_kg), 0) FROM dispositivo d JOIN lote l ON l.id_lote = d.id_lote WHERE l.id_solicitud = s.id_solicitud) AS peso_total_kg,
        rc.fecha_programada, rc.fecha_realizada, rc.id_usuario_operador AS operador_recoleccion
@@ -27,12 +27,15 @@ LEFT JOIN recoleccion rc ON rc.id_solicitud = s.id_solicitud"""
 
 class SolicitudNueva(BaseModel):
     id_centro_destino: str = Field(min_length=1, max_length=20)
-    id_usuario_generador: Optional[str] = Field(None, max_length=20, description="Solo el administrador lo indica")
-    dispositivos: list[DispositivoNuevo] = Field(default_factory=list, max_length=200)
+    id_usuario_generador: Optional[str] = Field(None, max_length=20, description="Solo el operador lo indica")
+    # PDF 6.2: el generador solicita la recolección o informa que entrega él mismo en el centro.
+    modalidad: Literal["Entrega", "Recoleccion"] = "Entrega"
+    dispositivos: list[DispositivoNuevo] = Field(min_length=1, max_length=200)
 
 
 class SolicitudEditar(BaseModel):
     id_centro_destino: str = Field(min_length=1, max_length=20)
+    modalidad: Optional[Literal["Entrega", "Recoleccion"]] = None
 
 
 class Recoleccion(BaseModel):
@@ -58,6 +61,30 @@ def _pendiente_y_propia(s: dict, u: dict):
         raise HTTPException(409, "Solo se puede modificar una solicitud Pendiente.")
     if u["id_rol"] not in ("ADM", "OPE") and s["id_usuario_generador"] != u["id_usuario"]:
         raise HTTPException(403, "Solo el generador de la solicitud puede modificarla.")
+
+
+# ---------------------------------------------------------------- capacidad del centro
+# Lugares libres = capacidad - ocupación - equipos ya comprometidos en otras solicitudes Pendientes
+# del mismo centro (todavía no ocupan espacio, pero llegarán). Así no se sobrevende un centro.
+SQL_COMPROMETIDOS = """SELECT COUNT(*) AS n FROM dispositivo d
+    JOIN lote l ON l.id_lote = d.id_lote JOIN solicitud s ON s.id_solicitud = l.id_solicitud
+    WHERE s.id_centro_destino = ? AND s.estado_solicitud = 'Pendiente' AND s.id_solicitud <> ?"""
+
+
+def exigir_espacio(cn, id_centro: str, equipos: int, excluir_solicitud: str = ""):
+    c = uno(cn, "SELECT capacidad_unidades, ocupacion_actual_unidades FROM centro WHERE id_centro = ?", id_centro)
+    if not c:
+        raise HTTPException(400, "El centro de acopio no existe.")
+    libres = c["capacidad_unidades"] - c["ocupacion_actual_unidades"] - uno(cn, SQL_COMPROMETIDOS, id_centro, excluir_solicitud)["n"]
+    if libres <= 0:
+        raise HTTPException(409, "El centro de acopio no tiene espacio libre. Elija otro centro.")
+    if equipos > libres:
+        raise HTTPException(409, f"El centro solo tiene {libres} lugares libres y la solicitud trae {equipos} equipos.")
+
+
+def equipos_de(cn, id_solicitud: str) -> int:
+    return uno(cn, """SELECT COUNT(*) AS n FROM dispositivo d JOIN lote l ON l.id_lote = d.id_lote
+                      WHERE l.id_solicitud = ?""", id_solicitud)["n"]
 
 
 @router.get("")
@@ -96,10 +123,11 @@ def crear(d: SolicitudNueva, cn=Depends(get_db), u: dict = Depends(requiere("GEN
     g = uno(cn, "SELECT id_rol, activo FROM usuario WHERE id_usuario = ?", generador)
     if not g or not g["activo"]:
         raise HTTPException(400, "El generador no existe o está inactivo.")
+    exigir_espacio(cn, d.id_centro_destino, len(d.dispositivos))
     with transaccion(cn):
         id_sol = siguiente_id(cn, "solicitud", "id_solicitud", "S-")
-        ejecutar(cn, "INSERT INTO solicitud (id_solicitud, id_usuario_generador, id_centro_destino) VALUES (?, ?, ?)",
-                 id_sol, generador, d.id_centro_destino)
+        ejecutar(cn, "INSERT INTO solicitud (id_solicitud, id_usuario_generador, id_centro_destino, modalidad) VALUES (?, ?, ?, ?)",
+                 id_sol, generador, d.id_centro_destino, d.modalidad)
         id_lote = crear_lote(cn, id_sol)
         for disp in d.dispositivos:
             insertar_dispositivo(cn, id_lote, disp)
@@ -117,8 +145,13 @@ def crear_lote(cn, id_solicitud: str) -> str:
 def actualizar(id: str, d: SolicitudEditar, cn=Depends(get_db), u: dict = Depends(requiere("GEN", "OPE"))):
     s = obtener_solicitud(cn, id, u)
     _pendiente_y_propia(s, u)
-    ejecutar(cn, "UPDATE solicitud SET id_centro_destino = ? WHERE id_solicitud = ? AND estado_solicitud = 'Pendiente'",
-             d.id_centro_destino, id)
+    if d.id_centro_destino != s["id_centro_destino"]:
+        exigir_espacio(cn, d.id_centro_destino, equipos_de(cn, id), id)
+    modalidad = d.modalidad or s["modalidad"]
+    if modalidad == "Entrega" and s["fecha_programada"]:
+        raise HTTPException(409, "La solicitud ya tiene una recolección programada. Cancélela antes de cambiar a entrega en el centro.")
+    ejecutar(cn, "UPDATE solicitud SET id_centro_destino = ?, modalidad = ? WHERE id_solicitud = ? AND estado_solicitud = 'Pendiente'",
+             d.id_centro_destino, modalidad, id)
     return ver(id, cn, u)
 
 
@@ -162,6 +195,7 @@ def agregar_dispositivo(id: str, d: DispositivoNuevo, id_lote: Optional[str] = N
         id_lote = ultimo["id_lote"] if ultimo else crear_lote(cn, id)
     elif not uno(cn, "SELECT 1 AS x FROM lote WHERE id_lote = ? AND id_solicitud = ?", id_lote, id):
         raise HTTPException(400, "El lote no pertenece a la solicitud.")
+    exigir_espacio(cn, s["id_centro_destino"], equipos_de(cn, id) + 1, id)
     with transaccion(cn):
         nuevo = insertar_dispositivo(cn, id_lote, d)
     return uno(cn, "SELECT * FROM dispositivo WHERE id_dispositivo = ?", nuevo)
@@ -173,6 +207,8 @@ def programar_recoleccion(id: str, d: Recoleccion, cn=Depends(get_db), u: dict =
     s = obtener_solicitud(cn, id, u)
     if s["estado_solicitud"] != "Pendiente":
         raise HTTPException(409, "Solo se programa la recolección de solicitudes Pendientes.")
+    if s["modalidad"] != "Recoleccion":
+        raise HTTPException(409, "El generador eligió entregar los equipos en el centro; esta solicitud no lleva recolección.")
     op = uno(cn, "SELECT id_rol, activo FROM usuario WHERE id_usuario = ?", d.id_usuario_operador)
     if not op or op["id_rol"] != "OPE" or not op["activo"]:
         raise HTTPException(400, "El responsable debe ser un operador de centro activo.")

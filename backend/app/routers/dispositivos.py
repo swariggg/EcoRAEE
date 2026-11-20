@@ -20,7 +20,6 @@ UNIDADES_PESO = {
     "kg": {"nombre": "Kilogramos (kg)", "factor_kg": Decimal("1")},
     "g": {"nombre": "Gramos (g)", "factor_kg": Decimal("0.001")},
     "lb": {"nombre": "Libras (lb)", "factor_kg": Decimal("0.45359237")},
-    "oz": {"nombre": "Onzas (oz)", "factor_kg": Decimal("0.028349523125")},
 }
 PESO_MIN_KG, PESO_MAX_KG = Decimal("0.01"), Decimal("500")
 
@@ -35,9 +34,9 @@ class DispositivoNuevo(BaseModel):
     id_marca: str = Field(min_length=1, max_length=20)
     numero_serie: Optional[str] = Field(None, max_length=100, pattern=r"^[A-Za-z0-9\-_/\.]*$")
     modelo: Optional[str] = Field(None, max_length=100)
-    # Forma nueva: peso + unidad (kg, g, lb, oz). Forma anterior (sigue funcionando): peso_kg.
+    # Forma nueva: peso + unidad (kg, g, lb). Forma anterior (sigue funcionando): peso_kg.
     peso: Optional[Decimal] = Field(None, gt=0, description="Peso en la unidad indicada")
-    unidad: Literal["kg", "g", "lb", "oz"] = Field("kg", description="Unidad del campo peso")
+    unidad: Literal["kg", "g", "lb"] = Field("kg", description="Unidad del campo peso")
     peso_kg: Optional[Decimal] = Field(None, gt=0, le=500, max_digits=8, decimal_places=2)
 
     @model_validator(mode="after")
@@ -60,7 +59,20 @@ class Ubicacion(BaseModel):
     ubicacion_centro: str = Field(min_length=1, max_length=30)
 
 
+def validar_marca(cn, id_categoria: str, id_marca: str):
+    """La marca tiene que pertenecer a la categoría (tabla categoria_marca). La FK compuesta
+    de dispositivo también lo exige; aquí se valida antes para dar un mensaje claro."""
+    if uno(cn, "SELECT 1 AS x FROM categoria_marca WHERE id_categoria = ? AND id_marca = ?", id_categoria, id_marca):
+        return
+    cat = uno(cn, "SELECT nombre_categoria FROM categoria WHERE id_categoria = ?", id_categoria)
+    mar = uno(cn, "SELECT nombre_marca FROM marca WHERE id_marca = ?", id_marca)
+    if not cat or not mar:
+        raise HTTPException(400, "La categoría o la marca no existe.")
+    raise HTTPException(422, f"La marca {mar['nombre_marca']} no corresponde a la categoría {cat['nombre_categoria']}.")
+
+
 def insertar_dispositivo(cn, id_lote: str, d: DispositivoNuevo) -> str:
+    validar_marca(cn, d.id_categoria, d.id_marca)
     nuevo = siguiente_id(cn, "dispositivo", "id_dispositivo", "DSP-")
     qr = "QR-ECO-" + nuevo.split("-")[1]
     # El trigger tr_dispositivo_registro crea el primer registro del historial (RN-01).
@@ -168,6 +180,7 @@ def actualizar(id: str, d: DispositivoEditar, cn=Depends(get_db), u: dict = Depe
         raise HTTPException(409, "Solo se editan los datos de un equipo en estado Registrado (antes de recolectarlo).")
     if u["id_rol"] == "GEN" and actual["id_usuario_generador"] != u["id_usuario"]:
         raise HTTPException(403, "Solo el generador puede editar su equipo.")
+    validar_marca(cn, d.id_categoria, d.id_marca)
     ejecutar(cn, """UPDATE dispositivo SET id_categoria = ?, id_marca = ?, numero_serie = ?, modelo = ?, peso_kg = ?
                     WHERE id_dispositivo = ? AND estado_actual = 'Registrado'""",
              d.id_categoria, d.id_marca, (d.numero_serie or "").strip() or None, (d.modelo or "").strip() or None,
