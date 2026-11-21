@@ -3,8 +3,10 @@
 Requisitos: la base EcoRaEE_CLOUD creada con 01_esquema, 02_datos y 05_usuarios_demo,
 y el archivo backend/.env configurado. Ejecutar desde backend/:
     python -m pytest -v
-Las pruebas crean sus propios datos (solicitud, equipos, centro), así que se
-pueden repetir sin recrear la base.
+Las pruebas crean sus propios datos (solicitud, equipos y un centro de acopio de
+prueba con capacidad amplia), así que se pueden repetir sin que se llene el
+Acopio Campus Norte de la demo. Para dejar la base limpia antes de presentar,
+vuelva a ejecutar 01_esquema, 02_datos y 05_usuarios_demo.
 """
 import io
 import struct
@@ -31,6 +33,20 @@ def h(correo: str) -> dict:
 
 ADM, GEN, OPE, TEC, COO, REA = ("admin@ecoraee.test", "gen1@ecoraee.test", "ope1@ecoraee.test",
                                  "tec1@ecoraee.test", "coo1@ecoraee.test", "rec1@ecoraee.test")
+TAL, BEN, COO2 = "rea1@ecoraee.test", "ben1@ecoraee.test", "coo2@ecoraee.test"
+
+
+_centro: list[str] = []
+
+
+def centro_prueba() -> str:
+    """Centro de acopio propio de las pruebas (se crea una vez por ejecución, con 500 lugares)."""
+    if not _centro:
+        r = c.post("/api/centros", headers=h(ADM), json={"id_tipo_centro": "TC-ACO", "nombre_centro": f"Prueba {uuid.uuid4().hex[:5]}",
+                                                        "capacidad_unidades": 500, "capacidad_volumetrica_m3": 50})
+        assert r.status_code == 201, r.text
+        _centro.append(r.json()["id_centro"])
+    return _centro[0]
 
 
 def png_unico() -> bytes:
@@ -100,7 +116,7 @@ def test_crud_marca():
 
 
 def test_validaciones():
-    r = c.post("/api/solicitudes", headers=h(GEN), json={"id_centro_destino": "C-NOR",
+    r = c.post("/api/solicitudes", headers=h(GEN), json={"id_centro_destino": centro_prueba(),
                "dispositivos": [{"id_categoria": "CAT-LAP", "id_marca": "M-HP", "peso_kg": -2}]})
     assert r.status_code == 422
     assert r.json()["campos"][0]["campo"].endswith("peso_kg")
@@ -113,7 +129,7 @@ def test_validaciones():
 def test_peso_en_otras_unidades_se_guarda_en_kg():
     r = c.get("/api/dispositivos/unidades-peso", headers=h(GEN))
     assert r.status_code == 200 and {u["unidad"] for u in r.json()} == {"kg", "g", "lb"}
-    r = c.post("/api/solicitudes", headers=h(GEN), json={"id_centro_destino": "C-NOR", "dispositivos": [
+    r = c.post("/api/solicitudes", headers=h(GEN), json={"id_centro_destino": centro_prueba(), "dispositivos": [
         {"id_categoria": "CAT-LAP", "id_marca": "M-HP", "peso": 5, "unidad": "lb"},       # 5 lb  = 2,27 kg
         {"id_categoria": "CAT-CEL", "id_marca": "M-SAM", "peso": 180, "unidad": "g"},     # 180 g = 0,18 kg
         {"id_categoria": "CAT-CEL", "id_marca": "M-SAM", "peso": 230, "unidad": "g"},     # 230 g = 0,23 kg
@@ -126,9 +142,10 @@ def test_peso_en_otras_unidades_se_guarda_en_kg():
     r = c.put(f"/api/dispositivos/{uno['id_dispositivo']}", headers=h(GEN),
               json={"id_categoria": "CAT-LAP", "id_marca": "M-HP", "peso": 10, "unidad": "lb"})
     assert r.status_code == 200 and float(r.json()["peso_kg"]) == 4.54
+    c.delete(f"/api/solicitudes/{sol['id_solicitud']}", headers=h(GEN))   # no deja lugares reservados
     # fuera de rango después de convertir (2000 lb = 907 kg), unidad desconocida y sin peso
     for malo in ({"peso": 2000, "unidad": "lb"}, {"peso": 3, "unidad": "oz"}, {}):
-        r = c.post("/api/solicitudes", headers=h(GEN), json={"id_centro_destino": "C-NOR",
+        r = c.post("/api/solicitudes", headers=h(GEN), json={"id_centro_destino": centro_prueba(),
                    "dispositivos": [{"id_categoria": "CAT-LAP", "id_marca": "M-HP", **malo}]})
         assert r.status_code == 422, r.text
 
@@ -158,17 +175,17 @@ def test_solicitud_exige_centro_con_espacio():
 
 # ------------------------------------------------------------------ 3d. marca según categoría y modalidad de entrega
 def test_marca_de_la_categoria_y_modalidad():
-    r = c.post("/api/solicitudes", headers=h(GEN), json={"id_centro_destino": "C-NOR", "dispositivos": [
+    r = c.post("/api/solicitudes", headers=h(GEN), json={"id_centro_destino": centro_prueba(), "dispositivos": [
         {"id_categoria": "CAT-CEL", "id_marca": "M-EPS", "peso_kg": 0.2}]})     # Epson no fabrica celulares
     assert r.status_code == 422 and "no corresponde" in r.json()["detalle"]
-    r = c.post("/api/solicitudes", headers=h(GEN), json={"id_centro_destino": "C-NOR", "dispositivos": [
+    r = c.post("/api/solicitudes", headers=h(GEN), json={"id_centro_destino": centro_prueba(), "dispositivos": [
         {"id_categoria": "CAT-CEL", "id_marca": "M-SAM", "peso_kg": 0.2}]})     # sin modalidad = Entrega
     assert r.status_code == 201 and r.json()["modalidad"] == "Entrega"
     sol = r.json()["id_solicitud"]
     r = c.put(f"/api/solicitudes/{sol}/recoleccion", headers=h(OPE),
               json={"id_usuario_operador": "U-OPE1", "fecha_programada": "2030-01-15T09:00:00"})
     assert r.status_code == 409                       # una entrega en el centro no lleva recolección
-    r = c.put(f"/api/solicitudes/{sol}", headers=h(GEN), json={"id_centro_destino": "C-NOR", "modalidad": "Recoleccion"})
+    r = c.put(f"/api/solicitudes/{sol}", headers=h(GEN), json={"id_centro_destino": centro_prueba(), "modalidad": "Recoleccion"})
     assert r.status_code == 200 and r.json()["modalidad"] == "Recoleccion"
     r = c.put(f"/api/solicitudes/{sol}/recoleccion", headers=h(OPE),
               json={"id_usuario_operador": "U-OPE1", "fecha_programada": "2030-01-15T09:00:00"})
@@ -180,7 +197,7 @@ def test_marca_de_la_categoria_y_modalidad():
 def test_ciclo_completo_de_trazabilidad():
     serie = "SN-T" + uuid.uuid4().hex[:8].upper()
     # Generador registra la solicitud con 2 equipos (create)
-    r = c.post("/api/solicitudes", headers=h(GEN), json={"id_centro_destino": "C-NOR", "modalidad": "Recoleccion", "dispositivos": [
+    r = c.post("/api/solicitudes", headers=h(GEN), json={"id_centro_destino": centro_prueba(), "modalidad": "Recoleccion", "dispositivos": [
         {"id_categoria": "CAT-IMP", "id_marca": "M-EPS", "numero_serie": serie, "modelo": "L3150", "peso_kg": 6.1},
         {"id_categoria": "CAT-CEL", "id_marca": "M-SAM", "modelo": "A10", "peso_kg": 0.2}]})
     assert r.status_code == 201, r.text
@@ -286,6 +303,28 @@ def test_flujo_maximo_desde_bd():
         assert float(c.post(f"/api/red/escenarios/{esc}/ejecutar", headers=h(COO)).json()["resultado"]["flujo_maximo_kg"]) == valor
 
 
+def test_indicadores_tablero():
+    """RF-INT-05: métricas de la sección 10.2, solo para internos y sin datos personales (RNF-10)."""
+    c.post("/api/red/escenarios/ESC-1/ejecutar", headers=h(COO))
+    r = c.get("/api/indicadores/tablero?escenario=ESC-1", headers=h(COO))
+    assert r.status_code == 200, r.text
+    t = r.json()
+    assert t["total"] > 0 and 0 <= t["trazabilidad_pct"] <= 100
+    assert t["cerrados"] <= t["total"] and t["en_inventario"] <= t["total"]
+    assert {x["id_tipo_destino"] for x in t["por_destino"]} == {"TD-REA", "TD-BEN", "TD-GES", "TD-DIS"}
+    if t["con_destino"]:
+        assert abs(sum(x["pct"] for x in t["por_destino"]) - 100) < 0.5
+    assert sum(x["n"] for x in t["por_categoria"]) == t["total"]
+    assert sum(x["n"] for x in t["por_estado"]) == t["total"]
+    assert t["red"]["id_escenario"] == "ESC-1" and float(t["red"]["flujo_maximo_kg"]) == 140
+    assert any(a["en_corte_minimo"] for a in t["red"]["aristas"])
+    texto = r.text.lower()
+    assert "correo" not in texto and "hash" not in texto and "@" not in texto
+    assert c.get("/api/indicadores/tablero", headers=h(ADM)).status_code == 200
+    for externo in (GEN, REA):
+        assert c.get("/api/indicadores/tablero", headers=h(externo)).status_code == 403
+
+
 def test_crud_escenario():
     r = c.post("/api/red/escenarios", headers=h(COO), json={"nombre_escenario": "Prueba API", "aristas": [
         {"id_nodo_origen": "N-S", "id_nodo_destino": "N-NOR", "capacidad_kg": 50},
@@ -307,3 +346,88 @@ def test_crud_usuario():
     assert c.post("/api/auth/login", json={"correo": correo, "password": "ClaveSegura1"}).status_code == 200
     assert c.delete(f"/api/usuarios/{uid}", headers=h(ADM)).json()["activo"] is False
     assert c.post("/api/auth/login", json={"correo": correo, "password": "ClaveSegura1"}).status_code == 401
+
+
+# ------------------------------------------------------------------ 9. acceso por organización y separación de funciones (CP-01)
+def _equipo_enviado_al_taller() -> tuple[str, str]:
+    """Lleva un equipo nuevo hasta una transferencia abierta al Taller (ORG-TAL), autorizada por coo1."""
+    r = c.post("/api/solicitudes", headers=h(GEN), json={"id_centro_destino": centro_prueba(), "modalidad": "Recoleccion",
+               "dispositivos": [{"id_categoria": "CAT-LAP", "id_marca": "M-DEL", "peso_kg": 2.1}]})
+    assert r.status_code == 201, r.text
+    sol, disp = r.json()["id_solicitud"], r.json()["dispositivos"][0]["id_dispositivo"]
+    assert c.put(f"/api/solicitudes/{sol}/recoleccion", headers=h(OPE),
+                 json={"id_usuario_operador": "U-OPE1", "fecha_programada": "2030-02-01T09:00:00"}).status_code == 200
+    assert c.post(f"/api/solicitudes/{sol}/recibir", headers=h(OPE), json={"ubicacion": "Estante O"}).status_code == 200
+    assert c.post("/api/evaluaciones", headers=h(TEC), json={"id_dispositivo": disp, "id_condicion": "CON-FME",
+                  "id_clasificacion": "CL-REP", "diagnostico": "Batería agotada, se puede reparar"}).status_code == 201
+    r = c.post("/api/transferencias", headers=h(COO), json={"id_dispositivo": disp, "id_destino": "D-TAL"})
+    assert r.status_code == 201, r.text
+    return disp, r.json()["id_transferencia"]
+
+
+def test_acceso_por_organizacion():
+    disp, tr = _equipo_enviado_al_taller()
+    # D-21: el gestor de reciclaje no ve la transferencia del taller; el taller sí
+    assert tr not in [t["id_transferencia"] for t in c.get("/api/transferencias", headers=h(REA)).json()]
+    assert tr in [t["id_transferencia"] for t in c.get("/api/transferencias", headers=h(TAL)).json()]
+    # D-22 y D-23: otra organización no registra el tratamiento ni confirma
+    r = c.post("/api/tratamientos", headers=h(REA), json={"id_transferencia": tr, "tipo_tratamiento": "Reacondicionamiento",
+               "resultado": "Intento de otra organización"})
+    assert r.status_code == 403
+    assert subir_evidencia(REA, id_transferencia=tr).status_code == 403
+    assert c.post(f"/api/transferencias/{tr}/confirmar", headers=h(BEN)).status_code == 403
+    # D-24: las entidades externas no ven solicitudes
+    assert c.get("/api/solicitudes", headers=h(BEN)).status_code == 403
+    assert c.get("/api/solicitudes", headers=h(TAL)).status_code == 403
+    # D-25: solo ven los equipos enviados a su organización
+    del_taller = [d["id_dispositivo"] for d in c.get("/api/dispositivos", headers=h(TAL)).json()]
+    assert disp in del_taller and len(del_taller) < len(c.get("/api/dispositivos", headers=h(COO)).json())
+    assert disp not in [d["id_dispositivo"] for d in c.get("/api/dispositivos", headers=h(BEN)).json()]
+    assert c.get(f"/api/dispositivos/{disp}", headers=h(BEN)).status_code == 403
+    assert c.get(f"/api/dispositivos/{disp}", headers=h(TAL)).status_code == 200
+    # D-26: red, escenarios, alertas y la lista de usuarios son internas
+    for ruta in ("/api/red/escenarios", "/api/alertas", "/api/usuarios", "/api/destinos"):
+        assert c.get(ruta, headers=h(BEN)).status_code == 403, ruta
+        assert c.get(ruta, headers=h(TAL)).status_code == 403, ruta
+    # El taller sí trabaja su equipo: tratamiento, evidencia y confirmación
+    assert c.post("/api/tratamientos", headers=h(TAL), json={"id_transferencia": tr, "tipo_tratamiento": "Reacondicionamiento",
+                  "resultado": "Cambio de batería y formateo"}).status_code == 201
+    assert subir_evidencia(TAL, id_transferencia=tr).status_code == 201
+    assert c.post(f"/api/transferencias/{tr}/confirmar", headers=h(TAL)).json()["estado_cierre"] == "Cerrado"
+
+
+def test_separacion_de_funciones():
+    _, tr = _equipo_enviado_al_taller()
+    assert subir_evidencia(COO, id_transferencia=tr).status_code == 201
+    # D-27: coo1 autorizó la transferencia, no puede confirmar su propia entrega
+    r = c.post(f"/api/transferencias/{tr}/confirmar", headers=h(COO))
+    assert r.status_code == 403 and "autorizó" in r.json()["detalle"]
+    # Otro coordinador sí puede registrar la recepción (6.2)
+    assert c.post(f"/api/transferencias/{tr}/confirmar", headers=h(COO2)).json()["estado_cierre"] == "Cerrado"
+
+
+def test_admin_no_opera():
+    # 6.1: el administrador gestiona catálogos, usuarios, roles, centros y parámetros; no opera equipos
+    assert c.post("/api/solicitudes", headers=h(ADM), json={"id_centro_destino": centro_prueba(),
+                  "dispositivos": [{"id_categoria": "CAT-LAP", "id_marca": "M-DEL", "peso_kg": 2}]}).status_code == 403
+    assert subir_evidencia(ADM, id_movimiento="MOV-001").status_code == 403
+    # Tampoco ve las pantallas operativas, pero sí el inventario, los centros y la auditoría
+    for ruta in ("/api/solicitudes", "/api/movimientos", "/api/transferencias", "/api/evaluaciones", "/api/evidencias"):
+        assert c.get(ruta, headers=h(ADM)).status_code == 403, ruta
+    for ruta in ("/api/dispositivos", "/api/centros", "/api/usuarios"):
+        assert c.get(ruta, headers=h(ADM)).status_code == 200, ruta
+    # Los destinos (entidades externas) los gestiona el administrador; el coordinador solo los consulta
+    assert c.post("/api/destinos", headers=h(COO), json={}).status_code in (403, 422)
+    assert c.get("/api/destinos", headers=h(COO)).status_code == 200
+
+
+def test_operador_registra_a_nombre_del_generador():
+    # Registro asistido en el centro: siempre queda como entrega en el centro
+    r = c.post("/api/solicitudes", headers=h(OPE), json={"id_centro_destino": centro_prueba(), "id_usuario_generador": "U-GEN2",
+               "modalidad": "Recoleccion", "dispositivos": [{"id_categoria": "CAT-CEL", "id_marca": "M-SAM", "peso_kg": 0.2}]})
+    assert r.status_code == 201 and r.json()["modalidad"] == "Entrega" and r.json()["id_usuario_generador"] == "U-GEN2"
+    c.delete(f"/api/solicitudes/{r.json()['id_solicitud']}", headers=h(OPE))
+    # No se puede registrar a nombre de alguien que no es generador
+    r = c.post("/api/solicitudes", headers=h(OPE), json={"id_centro_destino": centro_prueba(), "id_usuario_generador": "U-COO1",
+               "dispositivos": [{"id_categoria": "CAT-CEL", "id_marca": "M-SAM", "peso_kg": 0.2}]})
+    assert r.status_code == 400

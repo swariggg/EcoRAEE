@@ -8,6 +8,9 @@ from pydantic import BaseModel, Field
 
 from ..db import ejecutar, get_db, siguiente_id, todos, transaccion, uno
 from ..seguridad import requiere, usuario_actual
+
+# Las entidades externas (REA, BEN) no participan en las solicitudes (RNF-10).
+VEN_SOLICITUDES = ("GEN", "OPE", "TEC", "COO")
 from .dispositivos import DispositivoNuevo, insertar_dispositivo
 
 router = APIRouter(prefix="/api/solicitudes", tags=["Solicitudes, lotes y recepción"])
@@ -27,7 +30,7 @@ LEFT JOIN recoleccion rc ON rc.id_solicitud = s.id_solicitud"""
 
 class SolicitudNueva(BaseModel):
     id_centro_destino: str = Field(min_length=1, max_length=20)
-    id_usuario_generador: Optional[str] = Field(None, max_length=20, description="Solo el operador lo indica")
+    id_usuario_generador: Optional[str] = Field(None, max_length=20, description="Solo el operador lo indica (registro asistido en el centro)")
     # PDF 6.2: el generador solicita la recolección o informa que entrega él mismo en el centro.
     modalidad: Literal["Entrega", "Recoleccion"] = "Entrega"
     dispositivos: list[DispositivoNuevo] = Field(min_length=1, max_length=200)
@@ -88,7 +91,7 @@ def equipos_de(cn, id_solicitud: str) -> int:
 
 
 @router.get("")
-def listar(estado: Optional[str] = None, cn=Depends(get_db), u: dict = Depends(usuario_actual)):
+def listar(estado: Optional[str] = None, cn=Depends(get_db), u: dict = Depends(requiere(*VEN_SOLICITUDES))):
     cond, p = [], []
     if u["id_rol"] == "GEN":
         cond.append("s.id_usuario_generador = ?"); p.append(u["id_usuario"])
@@ -99,7 +102,7 @@ def listar(estado: Optional[str] = None, cn=Depends(get_db), u: dict = Depends(u
 
 
 @router.get("/{id}")
-def ver(id: str, cn=Depends(get_db), u: dict = Depends(usuario_actual)):
+def ver(id: str, cn=Depends(get_db), u: dict = Depends(requiere(*VEN_SOLICITUDES))):
     s = obtener_solicitud(cn, id, u)
     s["lotes"] = todos(cn, """SELECT l.id_lote, l.codigo_lote, l.fecha_creacion,
                                      (SELECT COUNT(*) FROM dispositivo d WHERE d.id_lote = l.id_lote) AS n_dispositivos
@@ -117,17 +120,21 @@ def ver(id: str, cn=Depends(get_db), u: dict = Depends(usuario_actual)):
 
 @router.post("", status_code=201)
 def crear(d: SolicitudNueva, cn=Depends(get_db), u: dict = Depends(requiere("GEN", "OPE"))):
-    generador = u["id_usuario"]
-    if u["id_rol"] in ("ADM", "OPE") and d.id_usuario_generador:
-        generador = d.id_usuario_generador
+    generador, modalidad = u["id_usuario"], d.modalidad
+    if u["id_rol"] == "OPE":
+        # Registro asistido (RNF-07, conectividad o alfabetización digital): el generador llega al centro
+        # con sus equipos y el operador los registra a su nombre. Por eso siempre es entrega en el centro.
+        if not d.id_usuario_generador:
+            raise HTTPException(422, "Indique el generador que entrega los equipos.")
+        generador, modalidad = d.id_usuario_generador, "Entrega"
     g = uno(cn, "SELECT id_rol, activo FROM usuario WHERE id_usuario = ?", generador)
-    if not g or not g["activo"]:
-        raise HTTPException(400, "El generador no existe o está inactivo.")
+    if not g or not g["activo"] or g["id_rol"] != "GEN":
+        raise HTTPException(400, "El generador no existe, está inactivo o no tiene el rol de generador.")
     exigir_espacio(cn, d.id_centro_destino, len(d.dispositivos))
     with transaccion(cn):
         id_sol = siguiente_id(cn, "solicitud", "id_solicitud", "S-")
         ejecutar(cn, "INSERT INTO solicitud (id_solicitud, id_usuario_generador, id_centro_destino, modalidad) VALUES (?, ?, ?, ?)",
-                 id_sol, generador, d.id_centro_destino, d.modalidad)
+                 id_sol, generador, d.id_centro_destino, modalidad)
         id_lote = crear_lote(cn, id_sol)
         for disp in d.dispositivos:
             insertar_dispositivo(cn, id_lote, disp)

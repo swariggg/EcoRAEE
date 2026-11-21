@@ -1,0 +1,139 @@
+== red_pequena ==
+Caminos de aumento (BFS):
+  1. S -> A -> T  aumento 5  acumulado 5
+  2. S -> A -> L -> T  aumento 4  acumulado 9
+  3. S -> B -> L -> T  aumento 5  acumulado 14
+Flujo por arista:
+     S -> A        9.0 /    10.0
+     S -> B        5.0 /     6.0
+     A -> L        4.0 /     4.0  saturada
+     B -> L        5.0 /     8.0
+     A -> T        5.0 /     5.0  CORTE
+     L -> T        9.0 /     9.0  CORTE
+Flujo máximo = 14 kg/semana
+Corte mínimo = A->T + L->T = 14 kg/semana
+
+== ESC-1 ==
+Caminos de aumento (BFS):
+  1. S -> NOR -> REC -> T  aumento 40  acumulado 40
+  2. S -> SUR -> REC -> T  aumento 20  acumulado 60
+  3. S -> NOR -> LAB -> DIS -> T  aumento 15  acumulado 75
+  4. S -> NOR -> LAB -> REC -> T  aumento 30  acumulado 105
+  5. S -> NOR -> LAB -> TAL -> FUN -> T  aumento 25  acumulado 130
+  6. S -> SUR -> LAB -> TAL -> FUN -> T  aumento 10  acumulado 140
+Flujo por arista:
+     S -> NOR    110.0 /   120.0
+     S -> SUR     30.0 /    80.0
+   NOR -> LAB     70.0 /    70.0  saturada
+   SUR -> LAB     10.0 /    50.0
+   NOR -> REC     40.0 /    40.0  saturada
+   SUR -> REC     20.0 /    20.0  saturada
+   LAB -> TAL     35.0 /    40.0
+   LAB -> REC     30.0 /    30.0  saturada
+   LAB -> DIS     15.0 /    15.0  CORTE
+   TAL -> FUN     35.0 /    35.0  saturada
+   FUN -> T       35.0 /    35.0  CORTE
+   REC -> T       90.0 /    90.0  CORTE
+   DIS -> T       15.0 /    20.0
+Flujo máximo = 140 kg/semana
+Corte mínimo = LAB->DIS + FUN->T + REC->T = 140 kg/semana
+
+== ESC-2 ==
+Caminos de aumento (BFS):
+  1. S -> NOR -> REC -> T  aumento 40  acumulado 40
+  2. S -> SUR -> REC -> T  aumento 20  acumulado 60
+  3. S -> NOR -> LAB -> DIS -> T  aumento 20  acumulado 80
+  4. S -> NOR -> LAB -> REC -> T  aumento 30  acumulado 110
+  5. S -> NOR -> LAB -> TAL -> FUN -> T  aumento 20  acumulado 130
+  6. S -> SUR -> LAB -> TAL -> FUN -> T  aumento 15  acumulado 145
+Flujo por arista:
+     S -> NOR    110.0 /   120.0
+     S -> SUR     35.0 /    80.0
+   NOR -> LAB     70.0 /    70.0  saturada
+   SUR -> LAB     15.0 /    50.0
+   NOR -> REC     40.0 /    40.0  saturada
+   SUR -> REC     20.0 /    20.0  saturada
+   LAB -> TAL     35.0 /    80.0
+   LAB -> REC     30.0 /    60.0
+   LAB -> DIS     20.0 /    30.0
+   TAL -> FUN     35.0 /    35.0  saturada
+   FUN -> T       35.0 /    35.0  CORTE
+   REC -> T       90.0 /    90.0  CORTE
+   DIS -> T       20.0 /    20.0  CORTE
+Flujo máximo = 145 kg/semana
+Corte mínimo = FUN->T + REC->T + DIS->T = 145 kg/semana
+
+== ESC-3 ==
+Caminos de aumento (BFS):
+  1. S -> NOR -> REC -> T  aumento 40  acumulado 40
+  2. S -> SUR -> REC -> T  aumento 20  acumulado 60
+  3. S -> NOR -> LAB -> DIS -> T  aumento 15  acumulado 75
+  4. S -> NOR -> LAB -> REC -> T  aumento 30  acumulado 105
+  5. S -> NOR -> LAB -> TAL -> FUN -> T  aumento 25  acumulado 130
+  6. S -> SUR -> LAB -> TAL -> FUN -> T  aumento 10  acumulado 140
+Flujo por arista:
+     S -> NOR    110.0 /   180.0
+     S -> SUR     30.0 /   120.0
+   NOR -> LAB     70.0 /    70.0  saturada
+   SUR -> LAB     10.0 /    50.0
+   NOR -> REC     40.0 /    40.0  saturada
+   SUR -> REC     20.0 /    20.0  saturada
+   LAB -> TAL     35.0 /    40.0
+   LAB -> REC     30.0 /    30.0  saturada
+   LAB -> DIS     15.0 /    15.0  CORTE
+   TAL -> FUN     35.0 /    35.0  saturada
+   FUN -> T       35.0 /    35.0  CORTE
+   REC -> T       90.0 /    90.0  CORTE
+   DIS -> T       15.0 /    20.0
+Flujo máximo = 140 kg/semana
+Corte mínimo = LAB->DIS + FUN->T + REC->T = 140 kg/semana
+
+== ESC-4 ==
+Caminos de aumento (BFS):
+  1. S -> NOR -> REC -> T  aumento 40  acumulado 40
+  2. S -> SUR -> REC -> T  aumento 20  acumulado 60
+  3. S -> NOR -> LAB -> DIS -> T  aumento 15  acumulado 75
+  4. S -> NOR -> LAB -> REC -> T  aumento 30  acumulado 105
+  5. S -> NOR -> LAB -> TAL -> FUN -> T  aumento 25  acumulado 130
+  6. S -> SUR -> LAB -> TAL -> FUN -> T  aumento 15  acumulado 145
+Flujo por arista:
+     S -> NOR    110.0 /   120.0
+     S -> SUR     35.0 /    80.0
+   NOR -> LAB     70.0 /    70.0  saturada
+   SUR -> LAB     15.0 /    50.0
+   NOR -> REC     40.0 /    40.0  CORTE
+   SUR -> REC     20.0 /    20.0  CORTE
+   LAB -> TAL     40.0 /    40.0  CORTE
+   LAB -> REC     30.0 /    30.0  CORTE
+   LAB -> DIS     15.0 /    15.0  CORTE
+   TAL -> FUN     40.0 /    50.0
+   FUN -> T       40.0 /    50.0
+   REC -> T       90.0 /   120.0
+   DIS -> T       15.0 /    20.0
+Flujo máximo = 145 kg/semana
+Corte mínimo = NOR->REC + SUR->REC + LAB->TAL + LAB->REC + LAB->DIS = 145 kg/semana
+
+== ESC-5 ==
+Caminos de aumento (BFS):
+  1. S -> NOR -> REC -> T  aumento 40  acumulado 40
+  2. S -> SUR -> REC -> T  aumento 20  acumulado 60
+  3. S -> NOR -> LAB -> DIS -> T  aumento 20  acumulado 80
+  4. S -> NOR -> LAB -> REC -> T  aumento 50  acumulado 130
+  5. S -> SUR -> LAB -> REC -> T  aumento 10  acumulado 140
+  6. S -> SUR -> LAB -> TAL -> FUN -> T  aumento 40  acumulado 180
+Flujo por arista:
+     S -> NOR    110.0 /   120.0
+     S -> SUR     70.0 /    80.0
+   NOR -> LAB     70.0 /    70.0  CORTE
+   SUR -> LAB     50.0 /    50.0  CORTE
+   NOR -> REC     40.0 /    40.0  CORTE
+   SUR -> REC     20.0 /    20.0  CORTE
+   LAB -> TAL     40.0 /    80.0
+   LAB -> REC     60.0 /    60.0  saturada
+   LAB -> DIS     20.0 /    30.0
+   TAL -> FUN     40.0 /    50.0
+   FUN -> T       40.0 /    50.0
+   REC -> T      120.0 /   120.0  saturada
+   DIS -> T       20.0 /    20.0  saturada
+Flujo máximo = 180 kg/semana
+Corte mínimo = NOR->LAB + SUR->LAB + NOR->REC + SUR->REC = 180 kg/semana

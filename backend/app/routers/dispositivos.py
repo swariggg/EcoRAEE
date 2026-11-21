@@ -2,11 +2,11 @@
 from decimal import ROUND_HALF_UP, Decimal
 from typing import Literal, Optional
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field, model_validator
 
 from ..db import ejecutar, get_db, siguiente_id, todos, uno
-from ..seguridad import requiere, usuario_actual
+from ..seguridad import EXTERNOS, asignado_a_org, requiere, usuario_actual
 
 router = APIRouter(prefix="/api/dispositivos", tags=["Dispositivos y trazabilidad"])
 
@@ -103,16 +103,22 @@ def obtener(cn, id: str, u: dict) -> dict:
         raise HTTPException(404, "Dispositivo no encontrado.")
     if u["id_rol"] == "GEN" and d["id_usuario_generador"] != u["id_usuario"]:
         raise HTTPException(403, "Solo puede ver los equipos que usted entregó.")
+    if u["id_rol"] in EXTERNOS and not uno(cn, "SELECT 1 AS x FROM dispositivo d WHERE d.id_dispositivo = ? AND "
+                                           + asignado_a_org(), d["id_dispositivo"], u["id_organizacion"]):
+        raise HTTPException(403, "Solo puede ver los equipos asignados a su organización.")
     return d
 
 
 @router.get("")
 def listar(estado: Optional[str] = None, centro: Optional[str] = None, categoria: Optional[str] = None,
            clasificacion: Optional[str] = None, q: Optional[str] = None,
+           limite: Optional[int] = Query(None, ge=1, le=1000, description="RNF-05: máximo de filas (sin valor = todas)"),
            cn=Depends(get_db), u: dict = Depends(usuario_actual)):
     cond, p = [], []
     if u["id_rol"] == "GEN":
         cond.append("s.id_usuario_generador = ?"); p.append(u["id_usuario"])
+    if u["id_rol"] in EXTERNOS:
+        cond.append(asignado_a_org()); p.append(u["id_organizacion"])
     if estado:
         cond.append("d.estado_actual = ?"); p.append(estado)
     if centro:
@@ -124,7 +130,8 @@ def listar(estado: Optional[str] = None, centro: Optional[str] = None, categoria
         p += [f"%{q.strip()}%"] * 4
     sql = SQL_DISP + ((" WHERE " + " AND ".join(cond)) if cond else "")
     filas = todos(cn, f"SELECT * FROM ({sql}) x" + (" WHERE x.clasificacion = ?" if clasificacion else "")
-                  + " ORDER BY x.id_dispositivo", *p, *([clasificacion] if clasificacion else []))
+                  + " ORDER BY LEN(x.id_dispositivo), x.id_dispositivo" + (" OFFSET 0 ROWS FETCH NEXT ? ROWS ONLY" if limite else ""),
+                  *p, *([clasificacion] if clasificacion else []), *([limite] if limite else []))
     return filas
 
 

@@ -1,0 +1,16 @@
+# python tests/crecimiento.py 2000  (2026-11-22 20:25 UTC, API local con 1 proceso; base recién creada con 01, 02 y 05)
+Escenario de crecimiento: 2000 equipos nuevos, 5 centros y 1 categoría, solo con la API
+Registro de los datos nuevos: 9.4 s
+
+              equipos  centros  categorías
+antes              37        3           6
+después          2037        8           7
+
+operación                         p95 antes  p95 después  errores  estado (objetivo p95 <= 500 ms)
+/api/panel                               52          109     0.0%  cumple
+/api/dispositivos?limite=121            105          101     0.0%  cumple
+/api/dispositivos/DSP-001                48           31     0.0%  cumple
+/api/solicitudes                         37           31     0.0%  cumple
+/api/centros                             29           27     0.0%  cumple
+/api/transferencias                      39           30     0.0%  cumple
+/api/red/escenarios                      29           21     0.0%  cumple

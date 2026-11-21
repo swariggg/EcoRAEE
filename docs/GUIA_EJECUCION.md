@@ -64,7 +64,8 @@ La documentación interactiva de todos los endpoints está en **http://localhost
 3. **tec1** (Técnico): Evaluaciones → Evaluar uno de los equipos. Pasa a *Evaluado*.
 4. **coo1** (Coordinador): en el equipo → Asignar destino (solo aparecen destinos compatibles, RN-04) → subir evidencia → confirmar.
 5. **coo1**: Red y flujo máximo → Ejecutar algoritmo en ESC-1 (140 kg) y ESC-5 (180 kg). Ver corte mínimo.
-6. **admin**: Usuarios, Catálogos (intentar borrar una marca en uso → error de integridad), Auditoría.
+6. **coo1**: Análisis → Indicadores. Ver trazabilidad, destino final, capacidad por centro y cuello de botella de la red; *Guardar este mes* llena el histórico (RF-INT-05).
+7. **admin**: Usuarios, Catálogos (intentar borrar una marca en uso → error de integridad), Auditoría.
 
 ## 5. Pruebas automáticas
 
@@ -76,7 +77,11 @@ cd backend
 python -m pytest -v
 ```
 
-Las 12 pruebas crean sus propios datos y los dejan registrados; si quiere una base limpia, vuelva a ejecutar 01 → 02 → 05.
+Las 20 pruebas crean sus propios datos y los dejan registrados; si quiere una base limpia, vuelva a ejecutar 01 → 02 → 05.
+
+Prueba de carga (RNF-01), con la API encendida: `python tests/carga.py 200 5`. Escenario de crecimiento (RNF-05): `python tests/crecimiento.py 2000` (agrega datos; después vuelva a ejecutar 01, 02 y 05). Evidencias y capturas: ver `evidence/segundo-avance/`.
+
+Comparación de índice antes y después (RF-BD-06, CP-06): ejecute `database/09_indices.sql` en SSMS. El detalle de los casos CP-01 a CP-15 está en `docs/PLAN_PRUEBAS.md` y la matriz de trazabilidad en `docs/MATRIZ_TRAZABILIDAD.md`.
 
 ## 6. Roles y permisos
 
@@ -89,6 +94,7 @@ Las 12 pruebas crean sus propios datos y los dejan registrados; si quiere una ba
 | Movimientos | | ver | | crear / cerrar | | ✓ |
 | Destinos asignados | | | | asignar / confirmar | ver los de su organización, registrar tratamiento | ✓ |
 | Evidencias | | subir | subir | subir, ver restringidas | subir | ✓ |
+| Indicadores | | ver | ver | ver y guardar el mes | | ver |
 | Red y flujo máximo | | ver | ver | crear escenarios y ejecutar | | ✓ |
 | Centros, destinos, catálogos | | ver | ver | destinos | | CRUD |
 | Usuarios, auditoría | | | | | | ✓ |
@@ -113,3 +119,7 @@ El backend aplica estos permisos en cada endpoint (no solo oculta el menú): una
 | No puedo entrar con los usuarios | Falta ejecutar `05_usuarios_demo.sql`. |
 | La página carga pero sin datos | La API no está corriendo o el puerto no es 8000. |
 | Todo carga lento | 1) Ejecute una vez `database/06_rendimiento.sql` (apaga AUTO_CLOSE de SQL Server Express). 2) Arranque uvicorn **sin** `--reload`: vigilar archivos dentro de OneDrive vuelve lenta la API. 3) En F12 › Red, la columna Tiempos muestra `app` = lo que tardó la API; en la consola de uvicorn aparecen las peticiones de más de 1 s. |
+
+## Evidencias en S3
+
+En local las evidencias se guardan en `backend/uploads`. Si en `backend/.env` se escribe `EVIDENCE_BUCKET=<nombre del bucket>` (y `AWS_REGION`), la API las guarda en S3 usando el rol IAM de la EC2. En AWS la plantilla CloudFormation escribe estos valores sola.

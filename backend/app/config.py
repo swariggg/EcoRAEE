@@ -21,7 +21,9 @@ JWT_SECRET = os.getenv("JWT_SECRET", "")
 JWT_MINUTOS = int(os.getenv("JWT_MINUTOS", "120"))
 INTENTOS_LOGIN_POR_MINUTO = 5
 
-# ---- Evidencias (en local se guardan en disco; en AWS irán a S3) ----
+# ---- Evidencias: vacío = disco local (backend/uploads); con nombre = bucket de S3 (AWS) ----
+EVIDENCE_BUCKET = os.getenv("EVIDENCE_BUCKET", "").strip()
+AWS_REGION = os.getenv("AWS_REGION", "").strip()
 UPLOAD_DIR = Path(os.getenv("UPLOAD_DIR", BASE_DIR / "uploads"))
 MAX_MB_EVIDENCIA = 5
 TIPOS_EVIDENCIA = {"image/jpeg": ".jpg", "image/png": ".png", "application/pdf": ".pdf"}

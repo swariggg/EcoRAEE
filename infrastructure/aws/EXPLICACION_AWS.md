@@ -82,6 +82,8 @@ GRANT INSERT  ON auditoria TO app_api;             -- logins exitosos y fallidos
 -- Sin UPDATE ni DELETE directos: todo cambio de estado pasa por los procedimientos y sus triggers.
 ```
 
+> **Actualizado.** La API de hoy también edita catálogos, centros, destinos, escenarios y usuarios con `INSERT`, `UPDATE` y `DELETE` directos, y la base se llama `EcoRaEE_CLOUD`. El script que sí se usa es `cloudformation/usuario_app_api.sql`: da solo los permisos que la API necesita, y las 20 pruebas de `backend/tests` pasan con ese usuario.
+
 ### 1.4 Cómo se conecta la API (FastAPI)
 
 En la EC2 se instala el **ODBC Driver 18 for SQL Server** y se usa `pyodbc`. La API lee la contraseña de Secrets Manager al arrancar:
@@ -136,7 +138,7 @@ La subred de BD de la zona B existe porque RDS exige un *DB subnet group* con 2 
 | NAT Gateway | Uno | **Uno en cada subred pública** | Cada zona sale a internet por su NAT. Si se cae una zona, la otra no pierde salida |
 | Auto Scaling | Sin regla visible en el diagrama | **mín 1 · deseado 2 · máx 4, CPU 60 %** | Corrección del docente: el diagrama ahora dice la regla |
 | SNS | Avisaba por correo cuando escalaba | **Eliminado** | Observación del docente. Las alarmas se ven en la consola de CloudWatch |
-| CloudFormation | Desplegaba el stack | **Eliminado.** Se crea desde la consola | Pedido del equipo. También se borraron las políticas `07` y `09` |
+| CloudFormation | Desplegaba el stack | **Incluido otra vez:** `cloudformation/ecoraee.yaml` crea toda la arquitectura v3 | El PDF lo pide (RF-CL-05, CP-12). La pila se crea desde la consola; las políticas `07` y `09` siguen fuera porque la plantilla crea su propio rol |
 | Tablas de rutas | No aparecían | Dibujadas en cada subred | Se ve que la pública va al IGW y cada privada a su NAT |
 
 **Revisión de las correcciones del docente contra el diagrama anterior.** El diagrama que ya estaba en la carpeta cumplía con: Auto Scaling Group en 2 zonas, Load Balancer, Internet Gateway, subred pública en ambas zonas y NAT Gateway. Lo que faltaba y ahora está: la **regla de escalado**, la entrada directa **IGW → ALB → EC2**, un NAT por zona y quitar SNS.

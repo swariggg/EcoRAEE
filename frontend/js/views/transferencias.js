@@ -1,14 +1,14 @@
-import { api } from "../api.js?v=20261121c";
-import { asignarDestino, subirEvidencia } from "../acciones.js?v=20261121c";
-import { icono } from "../ilustraciones.js?v=20261121c";
-import { esc, estado, fmt, formulario, mostrarError, opciones, tabla, toast } from "../ui.js?v=20261121c";
+import { api } from "../api.js?v=20261122k";
+import { asignarDestino, subirEvidencia } from "../acciones.js?v=20261122k";
+import { icono } from "../ilustraciones.js?v=20261122k";
+import { esc, estado, fmt, formulario, mostrarError, opciones, tabla, toast } from "../ui.js?v=20261122k";
 
 const TIPO_TRAT = { Reacondicionamiento: "Reacondicionamiento", Reciclaje: "Reciclaje", Disposicion: "Disposicion_controlada" };
 
 export async function render(v, ctx) {
   const r = ctx.rol;
   const filtro = ctx.params.get("estado") || "";
-  const coord = ["COO", "ADM"].includes(r);
+  const coord = r === "COO";
   const [trs, listos] = await Promise.all([api.get(`/api/transferencias${filtro ? `?estado=${filtro}` : ""}`),
     coord ? api.get("/api/dispositivos?estado=Evaluado") : []]);
   v.innerHTML = `<div class="cabecera"><div><h1>${r === "REA" || r === "BEN" ? "Equipos enviados a su organización" : "Destinos asignados"}</h1>
@@ -26,10 +26,12 @@ export async function render(v, ctx) {
       { t: "Cierre", v: (t) => estado(t.estado_cierre) }],
       { vacioTexto: "No hay transferencias.", acciones: (t) => {
         if (t.estado_cierre === "Cerrado") return "";
+        if (r === "ADM") return "";
         const b = [`<button class="btn suave chico" data-evi="${esc(t.id_transferencia)}">${icono("subir")}Evidencia</button>`];
         const tipo = TIPO_TRAT[t.estado_actual];
-        if (!t.id_tratamiento && tipo && ["REA", "ADM"].includes(r) && t.tipo_destino !== "Beneficiario") b.push(`<button class="btn secundario chico" data-trat="${esc(t.id_transferencia)}">Tratamiento</button>`);
-        if (["COO", "REA", "BEN", "ADM"].includes(r)) b.push(`<button class="btn chico" data-conf="${esc(t.id_transferencia)}">${icono("check")}Confirmar recepción</button>`);
+        if (!t.id_tratamiento && tipo && r === "REA" && t.tipo_destino !== "Beneficiario") b.push(`<button class="btn secundario chico" data-trat="${esc(t.id_transferencia)}">Tratamiento</button>`);
+        // 7.6: quien autorizó la transferencia no confirma su propia entrega (la confirma el receptor u otro coordinador).
+        if (["REA", "BEN"].includes(r) || (r === "COO" && t.id_usuario_coordinador !== ctx.usuario.id_usuario)) b.push(`<button class="btn chico" data-conf="${esc(t.id_transferencia)}">${icono("check")}Confirmar recepción</button>`);
         return b.join("");
       } })}`;
   v.querySelectorAll("[data-evi]").forEach((b) => b.addEventListener("click", () => subirEvidencia({ id_transferencia: b.dataset.evi }, ctx.refrescar)));

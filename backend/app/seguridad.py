@@ -29,6 +29,19 @@ ROLES = {
     "BEN": "Entidad beneficiaria",
 }
 PERSONAL = ("ADM", "OPE", "TEC", "COO", "REA", "BEN")      # todos menos el generador
+INTERNOS = ("ADM", "OPE", "TEC", "COO")                    # personal de la universidad
+EXTERNOS = ("REA", "BEN")
+# Quienes operan el proceso. El administrador gestiona catálogos, usuarios, roles, centros y parámetros (PDF 6.1), no opera.
+OPERAN = ("OPE", "TEC", "COO", "REA", "BEN")                                  # entidades que reciben equipos
+
+# RNF-10 (acceso proporcional): una entidad externa solo ve los equipos que se enviaron a su
+# organización. Fragmento para filtrar por d.id_dispositivo (un parámetro: id_organizacion).
+SQL_ASIGNADO_A_ORG = """EXISTS (SELECT 1 FROM transferencia tx JOIN destino dx ON dx.id_destino = tx.id_destino
+                                WHERE tx.id_dispositivo = {col} AND dx.id_organizacion = ?)"""
+
+
+def asignado_a_org(col: str = "d.id_dispositivo") -> str:
+    return SQL_ASIGNADO_A_ORG.format(col=col)
 
 _bearer = HTTPBearer(auto_error=False)
 _intentos: dict[str, deque] = defaultdict(deque)
@@ -90,9 +103,10 @@ def usuario_actual(cred: HTTPAuthorizationCredentials | None = Depends(_bearer),
 
 
 def requiere(*roles: str):
-    """Dependencia: deja pasar solo a los roles indicados (ADM siempre puede)."""
+    """Dependencia: deja pasar solo a los roles indicados. El administrador NO pasa siempre:
+    según 6.1 gestiona catálogos, usuarios, roles, centros y parámetros, pero no opera equipos."""
     def _dep(u: dict = Depends(usuario_actual)) -> dict:
-        if u["id_rol"] != "ADM" and u["id_rol"] not in roles:
+        if u["id_rol"] not in roles:
             raise HTTPException(403, "Su rol no tiene permiso para esta acción.")
         return u
     return _dep

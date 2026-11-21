@@ -87,12 +87,12 @@ LEFT JOIN organizacion o ON o.id_organizacion = de.id_organizacion"""
 
 
 @router.get("/destinos")
-def listar_destinos(cn=Depends(get_db), _: dict = Depends(usuario_actual)):
+def listar_destinos(cn=Depends(get_db), _: dict = Depends(requiere("ADM", "COO"))):
     return todos(cn, SQL_DESTINOS + " ORDER BY de.nombre_entidad")
 
 
 @router.post("/destinos", status_code=201)
-def crear_destino(d: Destino, cn=Depends(get_db), _: dict = Depends(requiere("COO"))):
+def crear_destino(d: Destino, cn=Depends(get_db), _: dict = Depends(requiere("ADM"))):
     nuevo = siguiente_id(cn, "destino", "id_destino", "D-")
     ejecutar(cn, """INSERT INTO destino (id_destino, id_tipo_destino, id_organizacion, nombre_entidad,
                     ruc_identificacion, certificacion_ambiental) VALUES (?, ?, ?, ?, ?, ?)""",
@@ -102,7 +102,7 @@ def crear_destino(d: Destino, cn=Depends(get_db), _: dict = Depends(requiere("CO
 
 
 @router.put("/destinos/{id}")
-def actualizar_destino(id: str, d: Destino, cn=Depends(get_db), _: dict = Depends(requiere("COO"))):
+def actualizar_destino(id: str, d: Destino, cn=Depends(get_db), _: dict = Depends(requiere("ADM"))):
     n = ejecutar(cn, """UPDATE destino SET id_tipo_destino = ?, id_organizacion = ?, nombre_entidad = ?,
                         ruc_identificacion = ?, certificacion_ambiental = ? WHERE id_destino = ?""",
                  d.id_tipo_destino, d.id_organizacion or None, d.nombre_entidad.strip(), d.ruc_identificacion,
@@ -113,7 +113,7 @@ def actualizar_destino(id: str, d: Destino, cn=Depends(get_db), _: dict = Depend
 
 
 @router.delete("/destinos/{id}", status_code=204)
-def eliminar_destino(id: str, cn=Depends(get_db), _: dict = Depends(requiere("COO"))):
+def eliminar_destino(id: str, cn=Depends(get_db), _: dict = Depends(requiere("ADM"))):
     if ejecutar(cn, "DELETE FROM destino WHERE id_destino = ?", id) == 0:
         raise HTTPException(404, "Destino no encontrado.")
 
@@ -147,7 +147,7 @@ def _validar_rol(rol: str):
 
 
 @router.get("/usuarios")
-def listar_usuarios(rol: Optional[str] = None, cn=Depends(get_db), u: dict = Depends(usuario_actual)):
+def listar_usuarios(rol: Optional[str] = None, cn=Depends(get_db), u: dict = Depends(requiere("ADM", "OPE", "COO"))):
     # Los coordinadores y operadores necesitan ver técnicos/operadores para asignar tareas.
     if u["id_rol"] == "ADM":
         sql, p = SQL_USUARIOS, []

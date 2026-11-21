@@ -1,0 +1,14 @@
+nro_arista,origen,destino,capacidad_kg
+1,S,NOR,120.0
+2,S,SUR,80.0
+3,NOR,LAB,70.0
+4,SUR,LAB,50.0
+5,NOR,REC,40.0
+6,SUR,REC,20.0
+7,LAB,TAL,80.0
+8,LAB,REC,60.0
+9,LAB,DIS,30.0
+10,TAL,FUN,35.0
+11,FUN,T,35.0
+12,REC,T,90.0
+13,DIS,T,20.0

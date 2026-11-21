@@ -1,0 +1,20 @@
+# python -m pytest math/tests -v  (2026-11-22)
+============================= test session starts ==============================
+platform linux -- Python 3.13.17, pytest-9.2.0, pluggy-1.7.0 -- /usr/bin/python
+plugins: anyio-4.15.1
+collecting ... collected 12 items
+
+math/tests/test_flujo.py::test_red_pequena_coincide_con_calculo_manual PASSED [  8%]
+math/tests/test_flujo.py::test_red_pequena_corte_minimo PASSED           [ 16%]
+math/tests/test_flujo.py::test_escenarios[ESC-1] PASSED                  [ 25%]
+math/tests/test_flujo.py::test_escenarios[ESC-2] PASSED                  [ 33%]
+math/tests/test_flujo.py::test_escenarios[ESC-3] PASSED                  [ 41%]
+math/tests/test_flujo.py::test_escenarios[ESC-4] PASSED                  [ 50%]
+math/tests/test_flujo.py::test_escenarios[ESC-5] PASSED                  [ 58%]
+math/tests/test_flujo.py::test_capacidad_y_conservacion[ESC-1] PASSED    [ 66%]
+math/tests/test_flujo.py::test_capacidad_y_conservacion[ESC-2] PASSED    [ 75%]
+math/tests/test_flujo.py::test_capacidad_y_conservacion[ESC-3] PASSED    [ 83%]
+math/tests/test_flujo.py::test_capacidad_y_conservacion[ESC-4] PASSED    [ 91%]
+math/tests/test_flujo.py::test_capacidad_y_conservacion[ESC-5] PASSED    [100%]
+
+============================== 12 passed  ==============================

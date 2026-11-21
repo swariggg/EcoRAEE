@@ -1,7 +1,7 @@
-import { api, catalogo } from "../api.js?v=20261121c";
-import { evaluar, subirEvidencia } from "../acciones.js?v=20261121c";
-import { icono } from "../ilustraciones.js?v=20261121c";
-import { esc, estado, fmt, formulario, opciones, tabla, toast } from "../ui.js?v=20261121c";
+import { api, catalogo } from "../api.js?v=20261122k";
+import { evaluar, subirEvidencia } from "../acciones.js?v=20261122k";
+import { icono } from "../ilustraciones.js?v=20261122k";
+import { esc, estado, fmt, formulario, opciones, tabla, toast } from "../ui.js?v=20261122k";
 
 export async function render(v, ctx) {
   const esTec = ctx.rol === "TEC";
@@ -28,7 +28,7 @@ export async function render(v, ctx) {
   v.querySelectorAll("[data-editar]").forEach((b) => b.addEventListener("click", async () => {
     const ev = evals.find((x) => x.id_evaluacion === b.dataset.editar);
     const [conds, clas] = await Promise.all([catalogo("/api/catalogos/condiciones"), catalogo("/api/catalogos/clasificaciones")]);
-    formulario({ titulo: `Corregir ${ev.id_evaluacion}`, subtitulo: `Equipo ${ev.id_dispositivo}. Solo antes de asignarle destino.`, valores: ev,
+    formulario({ titulo: `Corregir ${ev.id_evaluacion}`, subtitulo: `Equipo ${ev.id_dispositivo}. Los campos traen lo que se registró; los valores anteriores quedan en la auditoría.`, valores: ev,
       campos: [{ n: "id_condicion", l: "Condición", tipo: "select", req: true, opciones: opciones(conds, "id_condicion", "nombre_condicion") },
         { n: "id_clasificacion", l: "Clasificación", tipo: "select", req: true, opciones: opciones(clas, "id_clasificacion", "nombre_clasificacion") },
         { n: "diagnostico", l: "Diagnóstico", tipo: "textarea", req: true, minlength: 10, maxlength: 500, completo: true }],

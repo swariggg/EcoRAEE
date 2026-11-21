@@ -1,11 +1,17 @@
 // Acciones del ciclo de vida que se usan desde varias pantallas.
-import { api, API_BASE, catalogo, limpiarCache, sesion } from "./api.js?v=20261121c";
-import { formulario, opciones, toast } from "./ui.js?v=20261121c";
+import { api, API_BASE, catalogo, limpiarCache, sesion } from "./api.js?v=20261122k";
+import { fmt, formulario, opciones, toast } from "./ui.js?v=20261122k";
 
 export async function evaluar(idDispositivo, alTerminar) {
-  const [conds, clas] = await Promise.all([catalogo("/api/catalogos/condiciones"), catalogo("/api/catalogos/clasificaciones")]);
+  const [conds, clas, previas] = await Promise.all([catalogo("/api/catalogos/condiciones"), catalogo("/api/catalogos/clasificaciones"),
+    api.get(`/api/evaluaciones?dispositivo=${encodeURIComponent(idDispositivo)}`)]);
+  // Si el equipo ya se evaluó antes (por ejemplo, vuelve del taller), el formulario abre con la evaluación anterior.
+  const previa = previas[0];
   formulario({
-    titulo: "Registrar evaluación técnica", subtitulo: `Equipo ${idDispositivo}. Pasa a Evaluado (RN-02: solo técnicos).`, boton: "Guardar evaluación",
+    titulo: previa ? "Reevaluar equipo" : "Registrar evaluación técnica",
+    subtitulo: previa ? `Equipo ${idDispositivo}. Se cargó la evaluación anterior (${previa.id_evaluacion}, ${fmt.fecha(previa.fecha_evaluacion)}); ajuste lo que cambió. La anterior se conserva en el historial.`
+      : `Equipo ${idDispositivo}. Pasa a Evaluado (RN-02: solo técnicos).`, boton: "Guardar evaluación",
+    valores: previa ? { id_condicion: previa.id_condicion, id_clasificacion: previa.id_clasificacion, diagnostico: previa.diagnostico } : {},
     campos: [
       { n: "id_condicion", l: "Condición", tipo: "select", req: true, opciones: opciones(conds, "id_condicion", (c) => `${c.nombre_condicion}${c.descripcion ? ` · ${c.descripcion}` : ""}`) },
       { n: "id_clasificacion", l: "Clasificación", tipo: "select", req: true, opciones: opciones(clas, "id_clasificacion", "nombre_clasificacion"), ayuda: "Define a qué destinos puede ir (RN-04)." },

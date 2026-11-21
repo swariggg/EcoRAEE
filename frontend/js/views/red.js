@@ -1,6 +1,6 @@
-import { api } from "../api.js?v=20261121c";
-import { icono } from "../ilustraciones.js?v=20261121c";
-import { confirmar, esc, fmt, formulario, mostrarError, tabla, toast } from "../ui.js?v=20261121c";
+import { api } from "../api.js?v=20261122k";
+import { icono } from "../ilustraciones.js?v=20261122k";
+import { confirmar, esc, fmt, formulario, mostrarError, tabla, toast } from "../ui.js?v=20261122k";
 
 // Capas por camino más largo desde la fuente (la red es un DAG): fuente a la izquierda, sumidero a la derecha.
 function capas(aristas, fuente, sumidero) {
@@ -53,14 +53,14 @@ function dibujar(esc_, nodosInfo) {
   }).join("");
   const marcador = (id, color) => `<marker id="${id}" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="12" markerHeight="12" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="${color}"/></marker>`;
   return `<svg class="red-svg" viewBox="0 0 ${W} ${H}" role="img" aria-label="Red de flujo del escenario ${esc(esc_.id_escenario)}">
-    <defs>${marcador("flecha", "#B6C99B")}${marcador("flecha-flujo", "#728156")}${marcador("flecha-corte", "#A8432F")}</defs>${aristasSvg}${nodosSvg}</svg>`;
+    <defs>${marcador("flecha", "#EBB0C9")}${marcador("flecha-flujo", "#910048")}${marcador("flecha-corte", "#002D72")}</defs>${aristasSvg}${nodosSvg}</svg>`;
 }
 
 export async function render(v, ctx) {
   const [escs, nodos, oferta] = await Promise.all([api.get("/api/red/escenarios"), api.get("/api/red/nodos"), api.get("/api/red/oferta")]);
   const id = ctx.id || escs[0]?.id_escenario;
   const e = id ? await api.get(`/api/red/escenarios/${encodeURIComponent(id)}`) : null;
-  const coord = ["COO", "ADM"].includes(ctx.rol);
+  const coord = ctx.rol === "COO";
   const flujo = e?.resultado ? Number(e.resultado.flujo_maximo_kg) : null;
   const corte = e?.resultado?.aristas.filter((a) => a.en_corte_minimo) || [];
   v.innerHTML = `<div class="cabecera"><div><h1>Red logística y flujo máximo</h1>
@@ -69,7 +69,7 @@ export async function render(v, ctx) {
     <div class="chips">${escs.map((x) => `<a class="chip ${x.id_escenario === id ? "activo" : ""}" href="#/red/${esc(x.id_escenario)}">${esc(x.id_escenario)} · ${esc(x.nombre_escenario)}${x.flujo_maximo_kg !== null ? ` · ${fmt.num(x.flujo_maximo_kg)} kg` : ""}</a>`).join("")}</div>
     ${e ? `
       <div class="tarjeta"><div class="tarjeta-cab"><div><h3>${esc(e.nombre_escenario)}</h3><div class="sub">${esc(e.descripcion || "")}</div></div>
-        <div class="acciones">${coord ? `<button class="btn secundario chico" id="editar">${icono("editar")}Editar</button><button class="btn peligro chico" id="borrar">${icono("borrar")}</button><button class="btn" id="ejecutar">${icono("play")}Ejecutar algoritmo</button>` : ""}</div></div>
+        <div class="acciones">${coord ? `<button class="btn secundario chico" id="editar">${icono("editar")}Editar</button><button class="btn peligro chico" id="borrar" aria-label="Eliminar escenario" title="Eliminar escenario">${icono("borrar")}</button><button class="btn" id="ejecutar">${icono("play")}Ejecutar algoritmo</button>` : ""}</div></div>
         ${dibujar(e, nodos)}
         <div class="leyenda" style="margin-top:10px"><span><i></i>Lleva flujo</span><span><i class="corte"></i>Corte mínimo (cuello de botella)</span><span><i class="vacia"></i>Sin flujo</span><span>Etiqueta: flujo / capacidad (kg)</span></div></div>
       <div class="grid g-3" style="align-items:start">

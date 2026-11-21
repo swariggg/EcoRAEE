@@ -1,11 +1,11 @@
-import { api } from "../api.js?v=20261121c";
-import { mover, subirEvidencia } from "../acciones.js?v=20261121c";
-import { icono } from "../ilustraciones.js?v=20261121c";
-import { esc, estado, fmt, mostrarError, tabla, toast } from "../ui.js?v=20261121c";
+import { api } from "../api.js?v=20261122k";
+import { mover, subirEvidencia } from "../acciones.js?v=20261122k";
+import { icono } from "../ilustraciones.js?v=20261122k";
+import { esc, estado, fmt, mostrarError, tabla, toast } from "../ui.js?v=20261122k";
 
 export async function render(v, ctx) {
   const filtro = ctx.params.get("estado") || "";
-  const puedeMover = ["COO", "ADM"].includes(ctx.rol);
+  const puedeMover = ctx.rol === "COO";
   const [movs, evaluados] = await Promise.all([api.get(`/api/movimientos${filtro ? `?estado=${filtro}` : ""}`),
     puedeMover ? api.get("/api/dispositivos?estado=Evaluado") : []]);
   v.innerHTML = `<div class="cabecera"><div><h1>Movimientos entre centros</h1>
@@ -30,7 +30,7 @@ export async function render(v, ctx) {
   }));
   v.querySelector("#nuevo")?.addEventListener("click", async () => {
     const enCentro = evaluados.filter((d) => d.id_centro_actual);
-    const { formulario, opciones } = await import("../ui.js?v=20261121c");
+    const { formulario, opciones } = await import("../ui.js?v=20261122k");
     formulario({ titulo: "¿Qué equipo se mueve?", subtitulo: "Equipos evaluados que están en un centro", boton: "Continuar",
       campos: [{ n: "id", l: "Equipo", tipo: "select", req: true, opciones: opciones(enCentro, "id_dispositivo", (d) => `${d.id_dispositivo} · ${d.nombre_categoria} · ${d.nombre_centro}`) }],
       enviar: async ({ id }) => { setTimeout(() => mover(enCentro.find((d) => d.id_dispositivo === id), () => { ctx.refrescar(); ctx.refrescarContadores(); }), 0); } });

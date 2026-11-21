@@ -1,0 +1,695 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Description: >-
+  EcoRAEE Cloud - infraestructura principal (arquitectura v3). VPC en 2 zonas con subredes
+  publicas, privadas de aplicacion y privadas de base de datos; un NAT Gateway por zona; ALB;
+  Auto Scaling Group de EC2 (min 1, deseado 2, max 4, CPU 60 %); RDS SQL Server Express;
+  bucket privado de evidencias con KMS; secretos en Secrets Manager; logs, alarmas y presupuesto.
+  RF-CL-02 a RF-CL-06, RNF-02, RNF-03, RNF-08 y RNF-09.
+
+Metadata:
+  AWS::CloudFormation::Interface:
+    ParameterGroups:
+      - Label: { default: "Aplicacion" }
+        Parameters: [RepoUrl, RepoBranch, InstanceType, MinSize, DesiredCapacity, MaxSize]
+      - Label: { default: "Base de datos" }
+        Parameters: [DbInstanceClass, EncryptDatabase]
+      - Label: { default: "Costos" }
+        Parameters: [BudgetEmail, MonthlyBudgetUSD]
+
+Parameters:
+  RepoUrl:
+    Type: String
+    Default: https://github.com/swariggg/ecoraee.git
+    Description: Repositorio que clona cada EC2 al arrancar (debe ser publico o accesible sin clave).
+  RepoBranch:
+    Type: String
+    Default: main
+  InstanceType:
+    Type: String
+    Default: t3.micro
+    AllowedValues: [t3.micro, t3.small]
+  MinSize:
+    Type: Number
+    Default: 1
+    MinValue: 0
+  DesiredCapacity:
+    Type: Number
+    Default: 2
+    MinValue: 0
+    Description: Ponga 0 para apagar las EC2 cuando no se usen (ahorro).
+  MaxSize:
+    Type: Number
+    Default: 4
+    MinValue: 1
+  DbInstanceClass:
+    Type: String
+    Default: db.t3.micro
+    AllowedValues: [db.t3.micro, db.t3.small]
+  EncryptDatabase:
+    Type: String
+    Default: "true"
+    AllowedValues: ["true", "false"]
+    Description: Cifrado en reposo de RDS con la llave KMS del proyecto. Si la clase elegida no lo admite, use false.
+  BudgetEmail:
+    Type: String
+    Default: ""
+    Description: Correo que recibe la alerta del presupuesto mensual (AWS Budgets, sin SNS). Vacio = sin presupuesto.
+  MonthlyBudgetUSD:
+    Type: Number
+    Default: 60
+  LatestAmiId:
+    Type: AWS::SSM::Parameter::Value<AWS::EC2::Image::Id>
+    Default: /aws/service/ami-amazon-linux-latest/al2023-ami-kernel-default-x86_64
+
+Conditions:
+  ConPresupuesto: !Not [!Equals [!Ref BudgetEmail, ""]]
+  CifrarBase: !Equals [!Ref EncryptDatabase, "true"]
+
+Resources:
+  # ------------------------------------------------------------------ Red
+  Vpc:
+    Type: AWS::EC2::VPC
+    Properties:
+      CidrBlock: 10.0.0.0/16
+      EnableDnsSupport: true
+      EnableDnsHostnames: true
+      Tags: [{ Key: Name, Value: ecoraee-vpc }, { Key: Project, Value: EcoRAEE }]
+
+  InternetGateway:
+    Type: AWS::EC2::InternetGateway
+    Properties:
+      Tags: [{ Key: Name, Value: ecoraee-igw }, { Key: Project, Value: EcoRAEE }]
+
+  IgwAttachment:
+    Type: AWS::EC2::VPCGatewayAttachment
+    Properties:
+      VpcId: !Ref Vpc
+      InternetGatewayId: !Ref InternetGateway
+
+  PublicSubnetA:
+    Type: AWS::EC2::Subnet
+    Properties:
+      VpcId: !Ref Vpc
+      CidrBlock: 10.0.1.0/24
+      AvailabilityZone: !Select [0, !GetAZs ""]
+      MapPublicIpOnLaunch: false
+      Tags: [{ Key: Name, Value: ecoraee-publica-a }, { Key: Project, Value: EcoRAEE }]
+  PublicSubnetB:
+    Type: AWS::EC2::Subnet
+    Properties:
+      VpcId: !Ref Vpc
+      CidrBlock: 10.0.2.0/24
+      AvailabilityZone: !Select [1, !GetAZs ""]
+      MapPublicIpOnLaunch: false
+      Tags: [{ Key: Name, Value: ecoraee-publica-b }, { Key: Project, Value: EcoRAEE }]
+  AppSubnetA:
+    Type: AWS::EC2::Subnet
+    Properties:
+      VpcId: !Ref Vpc
+      CidrBlock: 10.0.11.0/24
+      AvailabilityZone: !Select [0, !GetAZs ""]
+      Tags: [{ Key: Name, Value: ecoraee-app-a }, { Key: Project, Value: EcoRAEE }]
+  AppSubnetB:
+    Type: AWS::EC2::Subnet
+    Properties:
+      VpcId: !Ref Vpc
+      CidrBlock: 10.0.12.0/24
+      AvailabilityZone: !Select [1, !GetAZs ""]
+      Tags: [{ Key: Name, Value: ecoraee-app-b }, { Key: Project, Value: EcoRAEE }]
+  DbSubnetA:
+    Type: AWS::EC2::Subnet
+    Properties:
+      VpcId: !Ref Vpc
+      CidrBlock: 10.0.21.0/24
+      AvailabilityZone: !Select [0, !GetAZs ""]
+      Tags: [{ Key: Name, Value: ecoraee-bd-a }, { Key: Project, Value: EcoRAEE }]
+  DbSubnetB:
+    Type: AWS::EC2::Subnet
+    Properties:
+      VpcId: !Ref Vpc
+      CidrBlock: 10.0.22.0/24
+      AvailabilityZone: !Select [1, !GetAZs ""]
+      Tags: [{ Key: Name, Value: ecoraee-bd-b }, { Key: Project, Value: EcoRAEE }]
+
+  PublicRouteTable:
+    Type: AWS::EC2::RouteTable
+    Properties:
+      VpcId: !Ref Vpc
+      Tags: [{ Key: Name, Value: ecoraee-rt-publica }, { Key: Project, Value: EcoRAEE }]
+  PublicDefaultRoute:
+    Type: AWS::EC2::Route
+    DependsOn: IgwAttachment
+    Properties:
+      RouteTableId: !Ref PublicRouteTable
+      DestinationCidrBlock: 0.0.0.0/0
+      GatewayId: !Ref InternetGateway
+  PublicSubnetARoutes:
+    Type: AWS::EC2::SubnetRouteTableAssociation
+    Properties: { SubnetId: !Ref PublicSubnetA, RouteTableId: !Ref PublicRouteTable }
+  PublicSubnetBRoutes:
+    Type: AWS::EC2::SubnetRouteTableAssociation
+    Properties: { SubnetId: !Ref PublicSubnetB, RouteTableId: !Ref PublicRouteTable }
+
+  NatEipA:
+    Type: AWS::EC2::EIP
+    DependsOn: IgwAttachment
+    Properties:
+      Domain: vpc
+      Tags: [{ Key: Name, Value: ecoraee-nat-a }, { Key: Project, Value: EcoRAEE }]
+  NatEipB:
+    Type: AWS::EC2::EIP
+    DependsOn: IgwAttachment
+    Properties:
+      Domain: vpc
+      Tags: [{ Key: Name, Value: ecoraee-nat-b }, { Key: Project, Value: EcoRAEE }]
+  NatGatewayA:
+    Type: AWS::EC2::NatGateway
+    Properties:
+      AllocationId: !GetAtt NatEipA.AllocationId
+      SubnetId: !Ref PublicSubnetA
+      Tags: [{ Key: Name, Value: ecoraee-nat-a }, { Key: Project, Value: EcoRAEE }]
+  NatGatewayB:
+    Type: AWS::EC2::NatGateway
+    Properties:
+      AllocationId: !GetAtt NatEipB.AllocationId
+      SubnetId: !Ref PublicSubnetB
+      Tags: [{ Key: Name, Value: ecoraee-nat-b }, { Key: Project, Value: EcoRAEE }]
+
+  AppRouteTableA:
+    Type: AWS::EC2::RouteTable
+    Properties:
+      VpcId: !Ref Vpc
+      Tags: [{ Key: Name, Value: ecoraee-rt-app-a }, { Key: Project, Value: EcoRAEE }]
+  AppDefaultRouteA:
+    Type: AWS::EC2::Route
+    Properties:
+      RouteTableId: !Ref AppRouteTableA
+      DestinationCidrBlock: 0.0.0.0/0
+      NatGatewayId: !Ref NatGatewayA
+  AppSubnetARoutes:
+    Type: AWS::EC2::SubnetRouteTableAssociation
+    Properties: { SubnetId: !Ref AppSubnetA, RouteTableId: !Ref AppRouteTableA }
+  AppRouteTableB:
+    Type: AWS::EC2::RouteTable
+    Properties:
+      VpcId: !Ref Vpc
+      Tags: [{ Key: Name, Value: ecoraee-rt-app-b }, { Key: Project, Value: EcoRAEE }]
+  AppDefaultRouteB:
+    Type: AWS::EC2::Route
+    Properties:
+      RouteTableId: !Ref AppRouteTableB
+      DestinationCidrBlock: 0.0.0.0/0
+      NatGatewayId: !Ref NatGatewayB
+  AppSubnetBRoutes:
+    Type: AWS::EC2::SubnetRouteTableAssociation
+    Properties: { SubnetId: !Ref AppSubnetB, RouteTableId: !Ref AppRouteTableB }
+
+  DbRouteTable:
+    Type: AWS::EC2::RouteTable
+    Properties:
+      VpcId: !Ref Vpc
+      Tags: [{ Key: Name, Value: ecoraee-rt-bd-solo-local }, { Key: Project, Value: EcoRAEE }]
+  DbSubnetARoutes:
+    Type: AWS::EC2::SubnetRouteTableAssociation
+    Properties: { SubnetId: !Ref DbSubnetA, RouteTableId: !Ref DbRouteTable }
+  DbSubnetBRoutes:
+    Type: AWS::EC2::SubnetRouteTableAssociation
+    Properties: { SubnetId: !Ref DbSubnetB, RouteTableId: !Ref DbRouteTable }
+
+  S3GatewayEndpoint:
+    Type: AWS::EC2::VPCEndpoint
+    Properties:
+      VpcId: !Ref Vpc
+      ServiceName: !Sub com.amazonaws.${AWS::Region}.s3
+      VpcEndpointType: Gateway
+      RouteTableIds: [!Ref AppRouteTableA, !Ref AppRouteTableB]
+
+  # ------------------------------------------------------------------ Security groups encadenados
+  AlbSecurityGroup:
+    Type: AWS::EC2::SecurityGroup
+    Properties:
+      GroupName: SG-ALB
+      GroupDescription: Entrada web desde internet al balanceador
+      VpcId: !Ref Vpc
+      SecurityGroupIngress:
+        - { IpProtocol: tcp, FromPort: 80, ToPort: 80, CidrIp: 0.0.0.0/0, Description: HTTP }
+        - { IpProtocol: tcp, FromPort: 443, ToPort: 443, CidrIp: 0.0.0.0/0, Description: HTTPS }
+      Tags: [{ Key: Project, Value: EcoRAEE }]
+  ApiSecurityGroup:
+    Type: AWS::EC2::SecurityGroup
+    Properties:
+      GroupName: SG-API
+      GroupDescription: API solo desde el balanceador
+      VpcId: !Ref Vpc
+      SecurityGroupIngress:
+        - { IpProtocol: tcp, FromPort: 8000, ToPort: 8000, SourceSecurityGroupId: !Ref AlbSecurityGroup, Description: API desde el ALB }
+      Tags: [{ Key: Project, Value: EcoRAEE }]
+  DbSecurityGroup:
+    Type: AWS::EC2::SecurityGroup
+    Properties:
+      GroupName: SG-DB
+      GroupDescription: SQL Server solo desde la API
+      VpcId: !Ref Vpc
+      SecurityGroupIngress:
+        - { IpProtocol: tcp, FromPort: 1433, ToPort: 1433, SourceSecurityGroupId: !Ref ApiSecurityGroup, Description: SQL Server desde la API }
+      Tags: [{ Key: Project, Value: EcoRAEE }]
+
+  # ------------------------------------------------------------------ Cifrado y secretos
+  ProjectKey:
+    Type: AWS::KMS::Key
+    Properties:
+      Description: Llave del proyecto EcoRAEE (evidencias, RDS y secretos)
+      EnableKeyRotation: true
+      KeyPolicy:
+        Version: "2012-10-17"
+        Statement:
+          - Sid: AdministracionDesdeLaCuenta
+            Effect: Allow
+            Principal: { AWS: !Sub "arn:aws:iam::${AWS::AccountId}:root" }
+            Action: kms:*
+            Resource: "*"
+      Tags: [{ Key: Project, Value: EcoRAEE }]
+  ProjectKeyAlias:
+    Type: AWS::KMS::Alias
+    Properties:
+      AliasName: alias/ecoraee
+      TargetKeyId: !Ref ProjectKey
+
+  DbMasterSecret:
+    Type: AWS::SecretsManager::Secret
+    Properties:
+      Name: ecoraee/rds/master
+      Description: Usuario maestro de RDS. Solo para cargar los scripts; la API no lo usa.
+      KmsKeyId: !Ref ProjectKey
+      GenerateSecretString:
+        SecretStringTemplate: '{"username": "admin"}'
+        GenerateStringKey: password
+        PasswordLength: 24
+        ExcludeCharacters: "\"'@/\\;:{}[]%`"
+      Tags: [{ Key: Project, Value: EcoRAEE }]
+  DbAppSecret:
+    Type: AWS::SecretsManager::Secret
+    Properties:
+      Name: ecoraee/rds/app
+      Description: Usuario app_api de la API (minimo privilegio). Se crea en SQL Server con esta clave.
+      KmsKeyId: !Ref ProjectKey
+      GenerateSecretString:
+        SecretStringTemplate: '{"username": "app_api"}'
+        GenerateStringKey: password
+        PasswordLength: 24
+        ExcludeCharacters: "\"'@/\\;:{}[]%`"
+      Tags: [{ Key: Project, Value: EcoRAEE }]
+  JwtSecret:
+    Type: AWS::SecretsManager::Secret
+    Properties:
+      Name: ecoraee/jwt/clave
+      Description: Clave con la que la API firma los tokens JWT
+      KmsKeyId: !Ref ProjectKey
+      GenerateSecretString:
+        PasswordLength: 48
+        ExcludePunctuation: true
+      Tags: [{ Key: Project, Value: EcoRAEE }]
+
+  # ------------------------------------------------------------------ Base de datos
+  DbSubnetGroup:
+    Type: AWS::RDS::DBSubnetGroup
+    Properties:
+      DBSubnetGroupDescription: Subredes privadas de base de datos (2 zonas, exigido por RDS)
+      SubnetIds: [!Ref DbSubnetA, !Ref DbSubnetB]
+      Tags: [{ Key: Project, Value: EcoRAEE }]
+  Database:
+    Type: AWS::RDS::DBInstance
+    DeletionPolicy: Snapshot
+    UpdateReplacePolicy: Snapshot
+    Properties:
+      DBInstanceIdentifier: ecoraee-sqlserver
+      Engine: sqlserver-ex
+      LicenseModel: license-included
+      DBInstanceClass: !Ref DbInstanceClass
+      AllocatedStorage: "20"
+      StorageType: gp3
+      StorageEncrypted: !If [CifrarBase, true, false]
+      KmsKeyId: !If [CifrarBase, !Ref ProjectKey, !Ref AWS::NoValue]
+      MultiAZ: false
+      AvailabilityZone: !Select [0, !GetAZs ""]
+      PubliclyAccessible: false
+      DBSubnetGroupName: !Ref DbSubnetGroup
+      VPCSecurityGroups: [!Ref DbSecurityGroup]
+      MasterUsername: !Sub "{{resolve:secretsmanager:${DbMasterSecret}:SecretString:username}}"
+      MasterUserPassword: !Sub "{{resolve:secretsmanager:${DbMasterSecret}:SecretString:password}}"
+      BackupRetentionPeriod: 7
+      CopyTagsToSnapshot: true
+      DeletionProtection: false
+      Tags: [{ Key: Project, Value: EcoRAEE }]
+  DbMasterSecretAttachment:
+    Type: AWS::SecretsManager::SecretTargetAttachment
+    Properties:
+      SecretId: !Ref DbMasterSecret
+      TargetId: !Ref Database
+      TargetType: AWS::RDS::DBInstance
+
+  # ------------------------------------------------------------------ Evidencias
+  EvidenceBucket:
+    Type: AWS::S3::Bucket
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      BucketName: !Sub ecoraee-evidencias-${AWS::AccountId}
+      VersioningConfiguration: { Status: Enabled }
+      OwnershipControls:
+        Rules: [{ ObjectOwnership: BucketOwnerEnforced }]
+      PublicAccessBlockConfiguration:
+        BlockPublicAcls: true
+        BlockPublicPolicy: true
+        IgnorePublicAcls: true
+        RestrictPublicBuckets: true
+      BucketEncryption:
+        ServerSideEncryptionConfiguration:
+          - ServerSideEncryptionByDefault:
+              SSEAlgorithm: aws:kms
+              KMSMasterKeyID: !GetAtt ProjectKey.Arn
+            BucketKeyEnabled: true
+      Tags: [{ Key: Project, Value: EcoRAEE }]
+  EvidenceBucketPolicy:
+    Type: AWS::S3::BucketPolicy
+    Properties:
+      Bucket: !Ref EvidenceBucket
+      PolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Sid: SoloHTTPS
+            Effect: Deny
+            Principal: "*"
+            Action: s3:*
+            Resource: [!GetAtt EvidenceBucket.Arn, !Sub "${EvidenceBucket.Arn}/*"]
+            Condition: { Bool: { aws:SecureTransport: "false" } }
+          - Sid: NadieBorraEvidencias
+            Effect: Deny
+            Principal: "*"
+            Action: [s3:DeleteObject, s3:DeleteObjectVersion]
+            Resource: !Sub "${EvidenceBucket.Arn}/*"
+
+  # ------------------------------------------------------------------ IAM de la EC2 (minimo privilegio)
+  ApiRole:
+    Type: AWS::IAM::Role
+    Properties:
+      RoleName: ecoraee-ec2-api-role
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Sid: SoloEC2PuedeAsumirEsteRol
+            Effect: Allow
+            Principal: { Service: ec2.amazonaws.com }
+            Action: sts:AssumeRole
+      ManagedPolicyArns:
+        - !Sub arn:${AWS::Partition}:iam::aws:policy/AmazonSSMManagedInstanceCore
+        - !Sub arn:${AWS::Partition}:iam::aws:policy/CloudWatchAgentServerPolicy
+      Policies:
+        - PolicyName: EcoRAEE-API-Evidence-RW
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - Sid: LeerYSubirEvidencias
+                Effect: Allow
+                Action: [s3:GetObject, s3:PutObject]
+                Resource: !Sub "${EvidenceBucket.Arn}/evidencias/*"
+              - Sid: ListarSoloLaCarpetaEvidencias
+                Effect: Allow
+                Action: s3:ListBucket
+                Resource: !GetAtt EvidenceBucket.Arn
+                Condition: { StringLike: { s3:prefix: ["evidencias/*"] } }
+              - Sid: UsarLaLlaveKMSSoloAtravesDeS3
+                Effect: Allow
+                Action: [kms:GenerateDataKey, kms:Decrypt]
+                Resource: !GetAtt ProjectKey.Arn
+                Condition: { StringEquals: { kms:ViaService: !Sub "s3.${AWS::Region}.amazonaws.com" } }
+              - Sid: NuncaBorrarEvidencias
+                Effect: Deny
+                Action: [s3:DeleteObject, s3:DeleteObjectVersion]
+                Resource: !Sub "${EvidenceBucket.Arn}/*"
+        - PolicyName: EcoRAEE-API-SecretRead
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - Sid: LeerSoloLosSecretosDeLaApp
+                Effect: Allow
+                Action: [secretsmanager:GetSecretValue, secretsmanager:DescribeSecret]
+                Resource: [!Ref DbAppSecret, !Ref JwtSecret]
+              - Sid: DescifrarSoloAtravesDeSecretsManager
+                Effect: Allow
+                Action: kms:Decrypt
+                Resource: !GetAtt ProjectKey.Arn
+                Condition: { StringEquals: { kms:ViaService: !Sub "secretsmanager.${AWS::Region}.amazonaws.com" } }
+      Tags: [{ Key: Project, Value: EcoRAEE }]
+  ApiInstanceProfile:
+    Type: AWS::IAM::InstanceProfile
+    Properties:
+      InstanceProfileName: ecoraee-ec2-api-profile
+      Roles: [!Ref ApiRole]
+
+  # ------------------------------------------------------------------ Logs
+  ApiLogGroup:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: /ecoraee/api
+      RetentionInDays: 30
+      Tags: [{ Key: Project, Value: EcoRAEE }]
+
+  # ------------------------------------------------------------------ Computo
+  ApiLaunchTemplate:
+    Type: AWS::EC2::LaunchTemplate
+    Properties:
+      LaunchTemplateName: ecoraee-api
+      LaunchTemplateData:
+        ImageId: !Ref LatestAmiId
+        InstanceType: !Ref InstanceType
+        IamInstanceProfile: { Arn: !GetAtt ApiInstanceProfile.Arn }
+        SecurityGroupIds: [!Ref ApiSecurityGroup]
+        MetadataOptions: { HttpTokens: required, HttpEndpoint: enabled }
+        BlockDeviceMappings:
+          - DeviceName: /dev/xvda
+            Ebs: { VolumeSize: 8, VolumeType: gp3, Encrypted: true }
+        TagSpecifications:
+          - ResourceType: instance
+            Tags: [{ Key: Name, Value: ecoraee-api }, { Key: Project, Value: EcoRAEE }, { Key: Role, Value: api }]
+          - ResourceType: volume
+            Tags: [{ Key: Project, Value: EcoRAEE }]
+        UserData:
+          Fn::Base64: !Sub
+            - |
+              #!/bin/bash
+              # Arranque de la API EcoRAEE en Amazon Linux 2023 (lo ejecuta cada EC2 nueva del Auto Scaling).
+              set -euo pipefail
+              exec > >(tee -a /var/log/ecoraee-arranque.log) 2>&1
+
+              dnf install -y python3.11 python3.11-pip git jq unixODBC amazon-cloudwatch-agent
+              curl -fsSL https://packages.microsoft.com/config/rhel/9/prod.repo -o /etc/yum.repos.d/mssql-release.repo
+              ACCEPT_EULA=Y dnf install -y msodbcsql18
+
+              useradd --system --create-home --home-dir /opt/ecoraee ecoraee || true
+              git clone --depth 1 --branch ${RepoBranch} ${RepoUrl} /opt/ecoraee/app
+              python3.11 -m venv /opt/ecoraee/venv
+              /opt/ecoraee/venv/bin/pip install -q -r /opt/ecoraee/app/backend/requirements.txt
+
+              # Secretos: se leen de Secrets Manager con el rol de la EC2. Nada queda en el repositorio.
+              APP=$(aws secretsmanager get-secret-value --region ${AWS::Region} --secret-id ${DbAppSecret} --query SecretString --output text)
+              JWT=$(aws secretsmanager get-secret-value --region ${AWS::Region} --secret-id ${JwtSecret} --query SecretString --output text)
+              umask 077
+              cat > /opt/ecoraee/app/backend/.env <<EOF
+              DB_SERVER=${DbHost},1433
+              DB_NAME=EcoRaEE_CLOUD
+              DB_TRUSTED=no
+              DB_USER=$(echo "$APP" | jq -r .username)
+              DB_PASSWORD=$(echo "$APP" | jq -r .password)
+              JWT_SECRET=$JWT
+              EVIDENCE_BUCKET=${EvidenceBucket}
+              AWS_REGION=${AWS::Region}
+              EOF
+              mkdir -p /var/log/ecoraee /opt/ecoraee/app/backend/uploads
+              chown -R ecoraee:ecoraee /opt/ecoraee /var/log/ecoraee
+
+              cat > /etc/systemd/system/ecoraee-api.service <<'EOF'
+              [Unit]
+              Description=API EcoRAEE Cloud
+              After=network-online.target
+              [Service]
+              User=ecoraee
+              WorkingDirectory=/opt/ecoraee/app/backend
+              ExecStart=/opt/ecoraee/venv/bin/uvicorn app.main:app --host 0.0.0.0 --port 8000 --workers 2
+              Restart=always
+              StandardOutput=append:/var/log/ecoraee/api.log
+              StandardError=append:/var/log/ecoraee/api.log
+              [Install]
+              WantedBy=multi-user.target
+              EOF
+              systemctl daemon-reload
+              systemctl enable --now ecoraee-api
+
+              # CloudWatch: log de la API y del arranque, y memoria y disco como metricas.
+              cat > /opt/aws/amazon-cloudwatch-agent/etc/amazon-cloudwatch-agent.json <<'EOF'
+              {
+                "logs": {"logs_collected": {"files": {"collect_list": [
+                  {"file_path": "/var/log/ecoraee/api.log", "log_group_name": "${ApiLogGroup}", "log_stream_name": "{instance_id}/api"},
+                  {"file_path": "/var/log/ecoraee-arranque.log", "log_group_name": "${ApiLogGroup}", "log_stream_name": "{instance_id}/arranque"}
+                ]}}},
+                "metrics": {"namespace": "EcoRAEE", "append_dimensions": {"AutoScalingGroupName": "${!aws:AutoScalingGroupName}"},
+                  "metrics_collected": {"mem": {"measurement": ["mem_used_percent"]}, "disk": {"measurement": ["used_percent"], "resources": ["/"]}}}
+              }
+              EOF
+              /opt/aws/amazon-cloudwatch-agent/bin/amazon-cloudwatch-agent-ctl -a fetch-config -m ec2 -s \
+                -c file:/opt/aws/amazon-cloudwatch-agent/etc/amazon-cloudwatch-agent.json
+            - DbHost: !GetAtt Database.Endpoint.Address
+
+  ApiTargetGroup:
+    Type: AWS::ElasticLoadBalancingV2::TargetGroup
+    Properties:
+      Name: ecoraee-api-tg
+      VpcId: !Ref Vpc
+      Protocol: HTTP
+      Port: 8000
+      TargetType: instance
+      HealthCheckPath: /login.html
+      HealthCheckIntervalSeconds: 30
+      HealthyThresholdCount: 2
+      UnhealthyThresholdCount: 3
+      Matcher: { HttpCode: "200" }
+      Tags: [{ Key: Project, Value: EcoRAEE }]
+  LoadBalancer:
+    Type: AWS::ElasticLoadBalancingV2::LoadBalancer
+    DependsOn: PublicDefaultRoute
+    Properties:
+      Name: ecoraee-alb
+      Scheme: internet-facing
+      Type: application
+      Subnets: [!Ref PublicSubnetA, !Ref PublicSubnetB]
+      SecurityGroups: [!Ref AlbSecurityGroup]
+      Tags: [{ Key: Project, Value: EcoRAEE }]
+  HttpListener:
+    Type: AWS::ElasticLoadBalancingV2::Listener
+    Properties:
+      LoadBalancerArn: !Ref LoadBalancer
+      Port: 80
+      Protocol: HTTP
+      DefaultActions: [{ Type: forward, TargetGroupArn: !Ref ApiTargetGroup }]
+
+  ApiAutoScalingGroup:
+    Type: AWS::AutoScaling::AutoScalingGroup
+    DependsOn: [AppDefaultRouteA, AppDefaultRouteB, DbMasterSecretAttachment]
+    Properties:
+      AutoScalingGroupName: ecoraee-api-asg
+      MinSize: !Ref MinSize
+      DesiredCapacity: !Ref DesiredCapacity
+      MaxSize: !Ref MaxSize
+      VPCZoneIdentifier: [!Ref AppSubnetA, !Ref AppSubnetB]
+      LaunchTemplate:
+        LaunchTemplateId: !Ref ApiLaunchTemplate
+        Version: !GetAtt ApiLaunchTemplate.LatestVersionNumber
+      TargetGroupARNs: [!Ref ApiTargetGroup]
+      HealthCheckType: ELB
+      HealthCheckGracePeriod: 600
+      Tags:
+        - { Key: Project, Value: EcoRAEE, PropagateAtLaunch: true }
+        - { Key: Role, Value: api, PropagateAtLaunch: true }
+  CpuTargetTracking:
+    Type: AWS::AutoScaling::ScalingPolicy
+    Properties:
+      AutoScalingGroupName: !Ref ApiAutoScalingGroup
+      PolicyType: TargetTrackingScaling
+      TargetTrackingConfiguration:
+        PredefinedMetricSpecification: { PredefinedMetricType: ASGAverageCPUUtilization }
+        TargetValue: 60
+
+  # ------------------------------------------------------------------ Alarmas (se ven en la consola, sin SNS)
+  Alarm5xx:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmName: ecoraee-api-errores-5xx
+      AlarmDescription: La API respondio 5 o mas errores 5xx en 5 minutos (CP-13)
+      Namespace: AWS/ApplicationELB
+      MetricName: HTTPCode_Target_5XX_Count
+      Dimensions: [{ Name: LoadBalancer, Value: !GetAtt LoadBalancer.LoadBalancerFullName }]
+      Statistic: Sum
+      Period: 300
+      EvaluationPeriods: 1
+      Threshold: 5
+      ComparisonOperator: GreaterThanOrEqualToThreshold
+      TreatMissingData: notBreaching
+  AlarmUnhealthy:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmName: ecoraee-api-ec2-no-sanas
+      AlarmDescription: Hay al menos una EC2 de la API que no pasa el health check del ALB
+      Namespace: AWS/ApplicationELB
+      MetricName: UnHealthyHostCount
+      Dimensions:
+        - { Name: LoadBalancer, Value: !GetAtt LoadBalancer.LoadBalancerFullName }
+        - { Name: TargetGroup, Value: !GetAtt ApiTargetGroup.TargetGroupFullName }
+      Statistic: Maximum
+      Period: 60
+      EvaluationPeriods: 3
+      Threshold: 1
+      ComparisonOperator: GreaterThanOrEqualToThreshold
+      TreatMissingData: notBreaching
+  AlarmDbCpu:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmName: ecoraee-rds-cpu-alta
+      AlarmDescription: CPU de RDS sobre 80 % durante 10 minutos
+      Namespace: AWS/RDS
+      MetricName: CPUUtilization
+      Dimensions: [{ Name: DBInstanceIdentifier, Value: !Ref Database }]
+      Statistic: Average
+      Period: 300
+      EvaluationPeriods: 2
+      Threshold: 80
+      ComparisonOperator: GreaterThanThreshold
+  AlarmDbStorage:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmName: ecoraee-rds-poco-espacio
+      AlarmDescription: Quedan menos de 2 GB libres en RDS
+      Namespace: AWS/RDS
+      MetricName: FreeStorageSpace
+      Dimensions: [{ Name: DBInstanceIdentifier, Value: !Ref Database }]
+      Statistic: Minimum
+      Period: 300
+      EvaluationPeriods: 1
+      Threshold: 2147483648
+      ComparisonOperator: LessThanThreshold
+
+  # ------------------------------------------------------------------ Presupuesto (RNF-08)
+  MonthlyBudget:
+    Type: AWS::Budgets::Budget
+    Condition: ConPresupuesto
+    Properties:
+      Budget:
+        BudgetName: ecoraee-mensual
+        BudgetType: COST
+        TimeUnit: MONTHLY
+        BudgetLimit: { Amount: !Ref MonthlyBudgetUSD, Unit: USD }
+      NotificationsWithSubscribers:
+        - Notification: { NotificationType: ACTUAL, ComparisonOperator: GREATER_THAN, Threshold: 80, ThresholdType: PERCENTAGE }
+          Subscribers: [{ SubscriptionType: EMAIL, Address: !Ref BudgetEmail }]
+        - Notification: { NotificationType: FORECASTED, ComparisonOperator: GREATER_THAN, Threshold: 100, ThresholdType: PERCENTAGE }
+          Subscribers: [{ SubscriptionType: EMAIL, Address: !Ref BudgetEmail }]
+
+Outputs:
+  AppUrl:
+    Description: Direccion de la aplicacion (abrir en el navegador)
+    Value: !Sub http://${LoadBalancer.DNSName}
+  HealthUrl:
+    Description: Comprobacion de API y base (CP-10)
+    Value: !Sub http://${LoadBalancer.DNSName}/api/health
+  DbEndpoint:
+    Description: Endpoint privado de RDS (solo accesible desde la VPC)
+    Value: !GetAtt Database.Endpoint.Address
+  DbMasterSecretName:
+    Value: ecoraee/rds/master
+  DbAppSecretName:
+    Value: ecoraee/rds/app
+  EvidenceBucketName:
+    Value: !Ref EvidenceBucket
+  AutoScalingGroupName:
+    Value: !Ref ApiAutoScalingGroup
+  LogGroupName:
+    Value: !Ref ApiLogGroup

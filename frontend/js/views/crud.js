@@ -1,22 +1,25 @@
 // Pantalla genérica de lista + crear/editar/eliminar (centros, destinos, catálogos, usuarios).
-import { api, limpiarCache } from "../api.js?v=20261121c";
-import { icono } from "../ilustraciones.js?v=20261121c";
-import { confirmar, esc, formulario, mostrarError, tabla, toast } from "../ui.js?v=20261121c";
+import { api, limpiarCache } from "../api.js?v=20261122k";
+import { icono } from "../ilustraciones.js?v=20261122k";
+import { confirmar, esc, formulario, mostrarError, tabla, toast, vacio } from "../ui.js?v=20261122k";
+import { activarDesplegables, listaDesplegable } from "../desplegables.js?v=20261122k";
 
 /**
  * conf: { titulo, sub, ruta, pk, columnas, campos (o async fn), puedeEditar, textoBorrar, nombre(fila), cache, alClic, sinBorrar }
+ * conf.desplegable: { icono, titulo, sub, meta, detalle, enlaces } muestra cada registro como fila que se abre con +.
  */
 export async function crud(v, conf) {
   const filas = await api.get(conf.ruta);
   const editar = conf.puedeEditar;
+  const botones = (f) => `<button class="btn suave chico" data-editar="${esc(f[conf.pk])}">${icono("editar")}Editar</button>${conf.sinBorrar?.(f) ? "" :
+    `<button class="btn peligro chico" data-borrar="${esc(f[conf.pk])}">${icono("borrar")}${esc(conf.textoBorrar || "Eliminar")}</button>`}`;
   v.innerHTML = `${conf.encabezado ?? `<div class="cabecera"><div><h1>${esc(conf.titulo)}</h1><p>${esc(conf.sub || "")}</p></div>
       ${editar ? `<div class="acciones"><button class="btn" data-nuevo>${icono("mas")}Nuevo</button></div>` : ""}</div>`}
     ${conf.extraArriba || ""}
-    <div data-lista>${tabla(filas, conf.columnas, {
-      alClic: conf.alClic,
-      acciones: editar ? (f) => `<button class="btn suave chico" data-editar="${esc(f[conf.pk])}">${icono("editar")}Editar</button>${conf.sinBorrar?.(f) ? "" :
-        `<button class="btn peligro chico" data-borrar="${esc(f[conf.pk])}" aria-label="${esc(conf.textoBorrar || "Eliminar")}">${icono("borrar")}</button>`}` : null,
-    })}</div>`;
+    <div data-lista>${conf.desplegable ? listaDesplegable(filas, { ...conf.desplegable,
+      acciones: (f) => `${conf.desplegable.enlaces?.(f) || ""}${editar ? botones(f) : ""}` }, `<div class="tabla-caja">${vacio()}</div>`)
+    : tabla(filas, conf.columnas, { alClic: conf.alClic, acciones: editar ? botones : null })}</div>`;
+  if (conf.desplegable) activarDesplegables(v);
   const recargar = () => { if (conf.cache) limpiarCache(conf.cache); crud(v, conf); };
   const abrir = async (fila) => {
     const campos = typeof conf.campos === "function" ? await conf.campos(fila) : conf.campos;

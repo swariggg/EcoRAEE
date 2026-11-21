@@ -1,0 +1,71 @@
+database/09_indices.sql  (2026-11-22, SQL Server 2022)
+Changed database context to 'EcoRaEE_CLOUD'.
+filas_de_prueba
+---------------
+         200000
+--- ANTES: sin indice ---
+ SQL Server Execution Times:
+   CPU time = 0 ms,  elapsed time = 0 ms.
+id_categoria         equipos     kg
+-------------------- ----------- ----------------------------------------
+CAT-IMP                    14800                                 91760.00
+CAT-PER                     7400                                  4440.00
+CAT-PC                      7400                                 64380.00
+CAT-LAP                     7400                                 17020.00
+CAT-MON                    14800                                 63640.00
+CAT-CEL                      200                                    60.00
+Table 'Worktable'. Scan count 0, logical reads 0, physical reads 0, page server reads 0, read-ahead reads 0, page server read-ahead reads 0, lob logical reads 0, lob physical reads 0, lob page server reads 0, lob read-ahead reads 0, lob page server read-ahead 
+Table 'Workfile'. Scan count 0, logical reads 0, physical reads 0, page server reads 0, read-ahead reads 0, page server read-ahead reads 0, lob logical reads 0, lob physical reads 0, lob page server reads 0, lob read-ahead reads 0, lob page server read-ahead r
+Table '#inventario'. Scan count 1, logical reads 1459, physical reads 0, page server reads 0, read-ahead reads 0, page server read-ahead reads 0, lob logical reads 0, lob physical reads 0, lob page server reads 0, lob read-ahead reads 0, lob page server read-a
+ SQL Server Execution Times:
+   CPU time = 28 ms,  elapsed time = 27 ms.
+id_categoria         equipos     kg
+-------------------- ----------- ----------------------------------------
+CAT-IMP                    14800                                 91760.00
+CAT-PER                     7400                                  4440.00
+CAT-PC                      7400                                 64380.00
+CAT-LAP                     7400                                 17020.00
+CAT-MON                    14800                                 63640.00
+CAT-CEL                      200                                    60.00
+Rows                 Executes             StmtText                                                                                                                                                                                                            StmtId
+-------------------- -------------------- ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- ------
+                   6                    1 SELECT id_categoria, COUNT(*) AS equipos, SUM(peso_kg) AS kg
+FROM #inventario
+WHERE id_centro_actual = 'C-NOR' AND estado_actual = 'Evaluado'
+GROUP BY id_categoria                                                           1           1           0 NULL                           NULL                           NULL                                                                                        
+                   0                    0   |--Compute Scalar(DEFINE:([Expr1002]=CONVERT_IMPLICIT(int,[Expr1007],0)))                                                                                                                                               
+                   6                    1        |--Hash Match(Aggregate, HASH:([#inventario].[id_categoria]), RESIDUAL:([#inventario].[id_categoria] = [#inventario].[id_categoria]) DEFINE:([Expr1007]=COUNT(*), [Expr1003]=SUM([#inventario].[peso_kg])))        
+               52000                    1             |--Clustered Index Scan(OBJECT:([tempdb].[dbo].[#inventario]), WHERE:([#inventario].[id_centro_actual]='C-NOR' AND [#inventario].[estado_actual]='Evaluado'))                                                 
+--- DESPUES: con indice ix_inventario_centro_estado ---
+ SQL Server Execution Times:
+   CPU time = 0 ms,  elapsed time = 0 ms.
+id_categoria         equipos     kg
+-------------------- ----------- ----------------------------------------
+CAT-IMP                    14800                                 91760.00
+CAT-PER                     7400                                  4440.00
+CAT-PC                      7400                                 64380.00
+CAT-LAP                     7400                                 17020.00
+CAT-MON                    14800                                 63640.00
+CAT-CEL                      200                                    60.00
+Table 'Worktable'. Scan count 0, logical reads 0, physical reads 0, page server reads 0, read-ahead reads 0, page server read-ahead reads 0, lob logical reads 0, lob physical reads 0, lob page server reads 0, lob read-ahead reads 0, lob page server read-ahead 
+Table 'Workfile'. Scan count 0, logical reads 0, physical reads 0, page server reads 0, read-ahead reads 0, page server read-ahead reads 0, lob logical reads 0, lob physical reads 0, lob page server reads 0, lob read-ahead reads 0, lob page server read-ahead r
+Table '#inventario'. Scan count 1, logical reads 321, physical reads 0, page server reads 0, read-ahead reads 0, page server read-ahead reads 0, lob logical reads 0, lob physical reads 0, lob page server reads 0, lob read-ahead reads 0, lob page server read-ah
+ SQL Server Execution Times:
+   CPU time = 16 ms,  elapsed time = 15 ms.
+id_categoria         equipos     kg
+-------------------- ----------- ----------------------------------------
+CAT-IMP                    14800                                 91760.00
+CAT-PER                     7400                                  4440.00
+CAT-PC                      7400                                 64380.00
+CAT-LAP                     7400                                 17020.00
+CAT-MON                    14800                                 63640.00
+CAT-CEL                      200                                    60.00
+Rows                 Executes             StmtText                                                                                                                                                                                                                  
+-------------------- -------------------- --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+                   6                    1 SELECT id_categoria, COUNT(*) AS equipos, SUM(peso_kg) AS kg
+FROM #inventario
+WHERE id_centro_actual = 'C-NOR' AND estado_actual = 'Evaluado'
+GROUP BY id_categoria                                                                                                                       1           1           0 NULL                           NULL                           NULL                            
+                   0                    0   |--Compute Scalar(DEFINE:([Expr1002]=CONVERT_IMPLICIT(int,[Expr1007],0)))                                                                                                                                               
+                   6                    1        |--Hash Match(Aggregate, HASH:([tempdb].[dbo].[#inventario].[id_categoria]), RESIDUAL:([tempdb].[dbo].[#inventario].[id_categoria] = [tempdb].[dbo].[#inventario].[id_categoria]) DEFINE:([Expr1007]=COUNT(*), [Exp
+               52000                    1             |--Index Seek(OBJECT:([tempdb].[dbo].[#inventario]), SEEK:([tempdb].[dbo].[#inventario].[id_centro_actual]='C-NOR' AND [tempdb].[dbo].[#inventario].[estado_actual]='Evaluado') ORDERED FORWARD)              

@@ -1,45 +1,48 @@
 // Aplicación de una sola página: menú por rol, barra superior y rutas (#/ruta/id).
-import { api, cerrarSesion, sesion } from "./api.js?v=20261121c";
-import { icono, LOGO } from "./ilustraciones.js?v=20261121c";
-import { cargando, esc, mostrarError } from "./ui.js?v=20261121c";
+import { api, cerrarSesion, sesion } from "./api.js?v=20261122k";
+import { icono, LOGO } from "./ilustraciones.js?v=20261122k";
+import { esc, esqueleto, fmt, mostrarError } from "./ui.js?v=20261122k";
 
 const s = sesion();
 if (!s?.token) location.href = "login.html";
 const usuario = s?.usuario || {};
 const rol = usuario.id_rol;
 const PERSONAL = ["ADM", "OPE", "TEC", "COO", "REA", "BEN"];
+const INTERNOS = ["ADM", "OPE", "TEC", "COO"];
 
 // [ruta, etiqueta, ícono, roles que la ven, grupo]
 const MENU = [
   ["panel", "Inicio", "panel", null, "Operación"],
-  ["solicitudes", "Solicitudes", "solicitud", ["GEN", "OPE", "COO", "ADM"], "Operación"],
+  ["solicitudes", "Solicitudes", "solicitud", ["GEN", "OPE", "COO"], "Operación"],
   ["dispositivos", rol === "GEN" ? "Mis equipos" : "Dispositivos", "dispositivo", null, "Operación"],
-  ["evaluaciones", "Evaluaciones", "evaluacion", ["TEC", "COO", "OPE", "ADM"], "Operación"],
-  ["movimientos", "Movimientos", "movimiento", ["COO", "OPE", "ADM"], "Operación"],
-  ["transferencias", "Destinos asignados", "transferencia", ["COO", "REA", "BEN", "ADM"], "Operación"],
-  ["evidencias", "Evidencias", "evidencia", PERSONAL, "Operación"],
+  ["evaluaciones", "Evaluaciones", "evaluacion", ["TEC", "COO", "OPE"], "Operación"],
+  ["movimientos", "Movimientos", "movimiento", ["COO", "OPE"], "Operación"],
+  ["transferencias", "Destinos asignados", "transferencia", ["COO", "REA", "BEN"], "Operación"],
+  ["evidencias", "Evidencias", "evidencia", ["OPE", "TEC", "COO", "REA", "BEN"], "Operación"],
+  ["indicadores", "Indicadores", "grafico", INTERNOS, "Análisis"],
   ["red", "Red y flujo máximo", "red", ["COO", "ADM", "OPE", "TEC"], "Análisis"],
-  ["centros", "Centros", "centro", PERSONAL, "Administración"],
-  ["destinos", "Destinos", "destino", ["COO", "ADM", "OPE"], "Administración"],
+  ["centros", "Centros", "centro", INTERNOS, "Administración"],
+  ["destinos", "Destinos", "destino", ["ADM", "COO"], "Administración"],
   ["catalogos", "Catálogos", "catalogo", ["ADM", "COO", "TEC"], "Administración"],
   ["usuarios", "Usuarios", "usuarios", ["ADM"], "Administración"],
   ["auditoria", "Auditoría", "auditoria", ["ADM"], "Administración"],
 ];
 const VISTAS = {
-  panel: () => import("./views/panel.js?v=20261121c"),
-  solicitudes: () => import("./views/solicitudes.js?v=20261121c"),
-  dispositivos: () => import("./views/dispositivos.js?v=20261121c"),
-  evaluaciones: () => import("./views/evaluaciones.js?v=20261121c"),
-  movimientos: () => import("./views/movimientos.js?v=20261121c"),
-  transferencias: () => import("./views/transferencias.js?v=20261121c"),
-  evidencias: () => import("./views/evidencias.js?v=20261121c"),
-  red: () => import("./views/red.js?v=20261121c"),
-  centros: () => import("./views/centros.js?v=20261121c"),
-  destinos: () => import("./views/destinos.js?v=20261121c"),
-  catalogos: () => import("./views/catalogos.js?v=20261121c"),
-  usuarios: () => import("./views/usuarios.js?v=20261121c"),
-  auditoria: () => import("./views/auditoria.js?v=20261121c"),
-  alertas: () => import("./views/alertas.js?v=20261121c"),
+  panel: () => import("./views/panel.js?v=20261122k"),
+  solicitudes: () => import("./views/solicitudes.js?v=20261122k"),
+  dispositivos: () => import("./views/dispositivos.js?v=20261122k"),
+  evaluaciones: () => import("./views/evaluaciones.js?v=20261122k"),
+  movimientos: () => import("./views/movimientos.js?v=20261122k"),
+  transferencias: () => import("./views/transferencias.js?v=20261122k"),
+  evidencias: () => import("./views/evidencias.js?v=20261122k"),
+  indicadores: () => import("./views/indicadores.js?v=20261122k"),
+  red: () => import("./views/red.js?v=20261122k"),
+  centros: () => import("./views/centros.js?v=20261122k"),
+  destinos: () => import("./views/destinos.js?v=20261122k"),
+  catalogos: () => import("./views/catalogos.js?v=20261122k"),
+  usuarios: () => import("./views/usuarios.js?v=20261122k"),
+  auditoria: () => import("./views/auditoria.js?v=20261122k"),
+  alertas: () => import("./views/alertas.js?v=20261122k"),
 };
 const puede = (roles) => !roles || roles.includes(rol);
 
@@ -64,20 +67,64 @@ document.addEventListener("click", (e) => { if (!nav.contains(e.target)) nav.que
 document.addEventListener("keydown", (e) => { if (e.key === "Escape") nav.querySelectorAll(".grupo").forEach((x) => x.classList.remove("abierto")); });
 
 const botonMenu = document.getElementById("abrir-menu");
-botonMenu.innerHTML = icono("menu");
+botonMenu.innerHTML = `${icono("menu")}<span class="txt">Menú</span>`;
 botonMenu.onclick = () => botonMenu.setAttribute("aria-expanded", String(nav.classList.toggle("abierto")));
 window.addEventListener("scroll", () => document.getElementById("barra").classList.toggle("sombra", scrollY > 8), { passive: true });
 
 // ------------------------------------------------------------------ barra superior
 const iniciales = `${(usuario.nombres || "?")[0]}${(usuario.apellidos || "")[0] || ""}`.toUpperCase();
 document.getElementById("derecha").insertAdjacentHTML("beforeend", `
-  ${PERSONAL.includes(rol) ? `<a class="btn-icono" href="#/alertas" aria-label="Alertas" title="Alertas de capacidad">${icono("campana")}<span class="punto" id="n-alertas" hidden></span></a>` : ""}
+  ${INTERNOS.includes(rol) ? `<div class="campana" id="campana">
+    <button type="button" class="btn-icono" aria-label="Alertas" title="Alertas de capacidad" aria-haspopup="true" aria-expanded="false">${icono("campana")}<span class="punto" id="n-alertas" hidden></span></button>
+    <div class="pop-alertas" role="dialog" aria-label="Alertas de capacidad" hidden></div></div>` : ""}
   <div class="perfil" title="${esc(usuario.correo_institucional)}">
     <span class="avatar">${esc(iniciales)}</span>
     <span><div class="nombre">${esc(usuario.nombres)} ${esc(usuario.apellidos)}</div><div class="rol">${esc(usuario.nombre_rol)}</div></span>
   </div>
+  <button class="btn-icono" id="tema" type="button"></button>
   <button class="btn-icono" id="salir" aria-label="Cerrar sesión" title="Cerrar sesión">${icono("salir")}</button>`);
 document.getElementById("salir").onclick = cerrarSesion;
+
+// Modo claro u oscuro: sigue al sistema hasta que la persona elige uno con el botón (se recuerda en este navegador).
+const botonTema = document.getElementById("tema");
+const pintarTema = (t) => {
+  document.documentElement.dataset.tema = t;
+  const oscuro = t === "oscuro";
+  botonTema.innerHTML = icono(oscuro ? "sol" : "luna");
+  botonTema.setAttribute("aria-label", oscuro ? "Usar modo claro" : "Usar modo oscuro");
+  botonTema.title = oscuro ? "Modo claro" : "Modo oscuro";
+};
+const temaSistema = matchMedia("(prefers-color-scheme: dark)");
+const temaGuardado = () => { try { return localStorage.getItem("ecoraee.tema"); } catch { return null; } };
+pintarTema(temaGuardado() || (temaSistema.matches ? "oscuro" : "claro"));
+temaSistema.addEventListener("change", (e) => { if (!temaGuardado()) pintarTema(e.matches ? "oscuro" : "claro"); });
+botonTema.onclick = () => {
+  const t = document.documentElement.dataset.tema === "oscuro" ? "claro" : "oscuro";
+  try { localStorage.setItem("ecoraee.tema", t); } catch { /* sin almacenamiento: solo esta visita */ }
+  pintarTema(t);
+};
+
+// Campana: muestra las alertas abiertas en un cuadro pequeño, sin cambiar de página.
+const campana = document.getElementById("campana");
+if (campana) {
+  const btn = campana.querySelector("button"), pop = campana.querySelector(".pop-alertas");
+  const cerrar = () => { pop.hidden = true; btn.setAttribute("aria-expanded", "false"); };
+  btn.addEventListener("click", async () => {
+    if (!pop.hidden) return cerrar();
+    pop.hidden = false; btn.setAttribute("aria-expanded", "true");
+    pop.innerHTML = `<h4>Alertas de capacidad</h4><div class="vacio">Cargando…</div>`;
+    try {
+      const abiertas = (await api.get("/api/alertas")).filter((a) => a.estado_alerta === "Abierta");
+      pop.innerHTML = `<h4>Alertas de capacidad</h4>${abiertas.length
+        ? `<ul>${abiertas.slice(0, 6).map((a) => `<li><b>${esc(a.nombre_centro)}</b>${esc(a.mensaje)}<div class="muted">${fmt.fechaHora(a.fecha)}</div></li>`).join("")}</ul>`
+        : `<div class="vacio">No hay alertas abiertas.</div>`}
+        <div class="pie"><a class="btn suave chico" href="#/alertas">Ver todas</a></div>`;
+    } catch (e) { pop.innerHTML = `<div class="vacio">${esc(e.message || "No se pudieron cargar las alertas.")}</div>`; }
+  });
+  document.addEventListener("click", (e) => { if (!campana.contains(e.target)) cerrar(); });
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape") cerrar(); });
+  window.addEventListener("hashchange", cerrar);
+}
 const busc = document.getElementById("buscador");
 busc.insertAdjacentHTML("afterbegin", icono("buscar"));
 busc.addEventListener("submit", (e) => {
@@ -85,6 +132,11 @@ busc.addEventListener("submit", (e) => {
   const q = document.getElementById("q").value.trim();
   if (q) location.hash = `#/dispositivos?q=${encodeURIComponent(q)}`;
 });
+// En pantallas angostas el buscador pasa al inicio del menú, para que siga a mano en el celular.
+const pantallaAngosta = matchMedia("(max-width: 960px)");
+const ubicarBuscador = () => (pantallaAngosta.matches ? nav.prepend(busc) : document.getElementById("derecha").prepend(busc));
+pantallaAngosta.addEventListener("change", ubicarBuscador);
+ubicarBuscador();
 
 export async function refrescarContadores() {
   if (!PERSONAL.includes(rol)) return;
@@ -94,6 +146,7 @@ export async function refrescarContadores() {
       const el = document.querySelector(`[data-cuenta="${ruta}"]`);
       if (el) { el.textContent = n; el.hidden = !n; }
     };
+    if (p.externo) { poner("transferencias", p.por_confirmar); return; }
     poner("solicitudes", p.solicitudes_pendientes);
     poner("movimientos", p.movimientos_abiertos);
     poner("transferencias", p.transferencias_abiertas);
@@ -109,7 +162,7 @@ async function navegar() {
   const nombre = VISTAS[ruta] ? ruta : "panel";
   const item = MENU.find((m) => m[0] === nombre);
   const vista = document.getElementById("vista");
-  nav.classList.remove("abierto");
+  nav.classList.remove("abierto"); botonMenu.setAttribute("aria-expanded", "false");
   nav.querySelectorAll(".grupo").forEach((g) => g.classList.remove("abierto"));
   nav.querySelectorAll("a").forEach((a) => a.classList.toggle("activo", a.dataset.ruta === nombre));
   nav.querySelectorAll(".grupo").forEach((g) => g.classList.toggle("activo", !!g.querySelector("a.activo")));
@@ -117,11 +170,20 @@ async function navegar() {
     vista.innerHTML = `<div class="cabecera"><div><h1>Sin permiso</h1></div></div><div class="tarjeta"><p class="muted">Su rol (${esc(usuario.nombre_rol)}) no puede ver esta sección.</p></div>`;
     return;
   }
-  vista.innerHTML = cargando();
+  vista.classList.remove("entra");
+  vista.innerHTML = esqueleto();
   document.title = `${item ? item[1] : "Alertas"} · EcoRAEE Cloud`;
   try {
     const mod = await VISTAS[nombre]();
     await mod.render(vista, { usuario, rol, id: id ? decodeURIComponent(id) : null, params, refrescar: navegar, refrescarContadores });
+    // Todas las secciones, menos el inicio, tienen un botón para volver a la pantalla anterior.
+    void vista.offsetWidth; // reinicia la animación de entrada
+    vista.classList.add("entra");
+    if (nombre !== "panel" && !vista.querySelector(".volver")) {
+      vista.insertAdjacentHTML("afterbegin", `<button type="button" class="volver">${icono("abajo")}Volver</button>`);
+      vista.querySelector(".volver").onclick = () => (history.length > 1 ? history.back() : (location.hash = "#/panel"));
+    }
+    decorarCabecera(vista);
   } catch (e) {
     vista.innerHTML = `<div class="aviso error">${esc(e.message || "No se pudo cargar la vista.")}</div>`;
     mostrarError(e);
@@ -129,5 +191,35 @@ async function navegar() {
   vista.focus({ preventScroll: true });
 }
 window.addEventListener("hashchange", navegar);
+// Tocar el enlace de la sección en la que ya está vuelve a cargarla (si no, el hash no cambia y no pasaría nada).
+document.addEventListener("click", (e) => {
+  const a = e.target.closest('a[href^="#/"]');
+  if (a && !e.ctrlKey && !e.metaKey && a.getAttribute("href") === location.hash) { e.preventDefault(); navegar(); }
+});
 navegar();
 refrescarContadores();
+
+// Encabezado de sección con la tipografía de la portada: la última palabra del título va en cursiva dorada,
+// el botón Volver entra en la banda y una palabra gigante en contorno se desliza al fondo (decorativa).
+function decorarCabecera(vista) {
+  const cab = vista.querySelector(":scope > .cabecera");
+  const h1 = cab?.querySelector("h1");
+  if (!cab || !h1 || cab.querySelector(".cab-eco")) return;
+  cab.classList.add("cab-banda");
+  const migas = vista.querySelector(":scope > .migas"), volver = vista.querySelector(":scope > .volver");
+  if (migas) cab.prepend(migas);
+  if (volver) cab.prepend(volver);
+  const texto = h1.firstChild;
+  if (texto?.nodeType === Node.TEXT_NODE) {
+    const m = texto.textContent.match(/^(.*\S)\s+(\S+)(\s*)$/);
+    if (m && !/^[·\-–]$/.test(m[2])) {
+      const em = document.createElement("em");
+      em.textContent = m[2];
+      texto.textContent = `${m[1]} `;
+      texto.after(em, m[3] || "");
+    }
+  }
+  const palabra = esc(h1.textContent.split("·")[0].trim());
+  cab.insertAdjacentHTML("beforeend", `<div class="cab-eco" aria-hidden="true">${`<span>${palabra}</span>`.repeat(8)}</div>
+    <img class="cab-equipo" src="assets/img/equipo-recorte.webp" alt="" aria-hidden="true" decoding="async">`);
+}

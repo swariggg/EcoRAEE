@@ -56,8 +56,15 @@ async function pedir(metodo, ruta, cuerpo, { formulario = false } = {}) {
   return datos;
 }
 
+// Dos pedidos GET iguales al mismo tiempo (por ejemplo, contadores del menú e inicio) comparten una sola respuesta.
+const enVuelo = new Map();
+const obtener = (ruta) => {
+  if (!enVuelo.has(ruta)) enVuelo.set(ruta, pedir("GET", ruta).finally(() => enVuelo.delete(ruta)));
+  return enVuelo.get(ruta);
+};
+
 export const api = {
-  get: (ruta) => pedir("GET", ruta),
+  get: obtener,
   post: (ruta, cuerpo) => pedir("POST", ruta, cuerpo ?? {}),
   put: (ruta, cuerpo) => pedir("PUT", ruta, cuerpo),
   patch: (ruta, cuerpo) => pedir("PATCH", ruta, cuerpo),

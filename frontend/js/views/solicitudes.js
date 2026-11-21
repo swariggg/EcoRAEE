@@ -1,6 +1,6 @@
-import { api, catalogo } from "../api.js?v=20261121c";
-import { icono } from "../ilustraciones.js?v=20261121c";
-import { confirmar, enlazarTabla, esc, estado, fmt, formulario, mostrarError, opciones, tabla, toast, validar } from "../ui.js?v=20261121c";
+import { api, catalogo } from "../api.js?v=20261122k";
+import { icono } from "../ilustraciones.js?v=20261122k";
+import { confirmar, enlazarTabla, esc, estado, fmt, formulario, mostrarError, opciones, tabla, toast, validar } from "../ui.js?v=20261122k";
 
 // Unidades de peso: se piden a la API (GET /api/dispositivos/unidades-peso). La conversión que vale
 // es la del backend; aquí el factor solo sirve para mostrar el equivalente en kg mientras se escribe.
@@ -49,7 +49,7 @@ export async function render(v, ctx) {
   if (ctx.id) return detalle(v, ctx);
   const filtro = ctx.params.get("estado") || "";
   const filas = await api.get(`/api/solicitudes${filtro ? `?estado=${filtro}` : ""}`);
-  const puedeCrear = ["GEN", "OPE", "ADM"].includes(ctx.rol);
+  const puedeCrear = ["GEN", "OPE"].includes(ctx.rol);
   v.innerHTML = `<div class="cabecera"><div><h1>Solicitudes</h1>
       <p>${ctx.rol === "GEN" ? "Sus equipos en desuso: los lleva al centro o pide que los recojan." : "Equipos que llegan a los centros de acopio, por entrega o recolección."}</p></div>
       <div class="acciones">${puedeCrear ? `<button class="btn" id="nueva">${icono("mas")}Nueva solicitud</button>` : ""}</div></div>
@@ -66,6 +66,11 @@ export async function render(v, ctx) {
     ], { alClic: true, vacioTexto: "No hay solicitudes con este filtro." })}</div>`;
   enlazarTabla(v.querySelector("#lista"), filas, (f) => (location.hash = `#/solicitudes/${f.id_solicitud}`));
   v.querySelector("#nueva")?.addEventListener("click", () => nueva(ctx));
+  // Acceso directo (#/solicitudes?nueva=1): abre el formulario sin pasar por la lista.
+  if (puedeCrear && ctx.params.get("nueva")) {
+    history.replaceState(null, "", "#/solicitudes");
+    nueva(ctx);
+  }
 }
 
 async function nueva(ctx) {
@@ -91,10 +96,12 @@ async function nueva(ctx) {
   const campos = [
     { n: "id_centro_destino", l: "Centro de acopio", tipo: "select", req: true, opciones: opciones(disponibles, "id_centro", (c) => `${c.nombre_centro} (${c.libres} libres)`) },
   ];
-  campos.push({ n: "modalidad", l: "¿Cómo llegan los equipos?", tipo: "select", req: true, valor: "Entrega", opciones: MODALIDADES });
-  if (ctx.rol !== "GEN") campos.push({ n: "id_usuario_generador", l: "Generador", tipo: "select", req: true, opciones: opciones(gens, "id_usuario", (u) => `${u.nombres} ${u.apellidos}`) });
+  // El generador elige cómo llegan sus equipos. El operador registra a nombre de quien los trae al centro (registro asistido, RNF-07).
+  if (ctx.rol === "GEN") campos.push({ n: "modalidad", l: "¿Cómo llegan los equipos?", tipo: "select", req: true, valor: "Entrega", opciones: MODALIDADES });
+  else campos.push({ n: "id_usuario_generador", l: "Generador que entrega los equipos", tipo: "select", req: true, opciones: opciones(gens, "id_usuario", (u) => `${u.nombres} ${u.apellidos}`) });
   const m = formulario({
     titulo: "Nueva solicitud",
+    subtitulo: ctx.rol === "GEN" ? "" : "Para un generador que trae sus equipos al centro y no puede registrarlos él mismo",
     ancho: true, campos, boton: "Registrar solicitud",
     extra: `<div class="campo completo"><label>Equipos a entregar</label><div class="filas-disp" id="filas">${filaHtml()}</div>
       <button type="button" class="btn suave chico" id="otra" style="justify-self:start;margin-top:4px">${icono("mas")}Agregar otro equipo</button></div>`,
@@ -124,14 +131,14 @@ async function nueva(ctx) {
 async function detalle(v, ctx) {
   const s = await api.get(`/api/solicitudes/${encodeURIComponent(ctx.id)}`);
   const pendiente = s.estado_solicitud === "Pendiente";
-  const dueno = ["ADM", "OPE"].includes(ctx.rol) || s.id_usuario_generador === ctx.usuario.id_usuario;
+  const dueno = ctx.rol === "OPE" || s.id_usuario_generador === ctx.usuario.id_usuario;
   const b = [];
   if (pendiente && dueno) {
     b.push(`<button class="btn secundario" data-a="agregar">${icono("mas")}Agregar equipo</button>`);
     b.push(`<button class="btn secundario" data-a="editar">${icono("editar")}Cambiar centro o modalidad</button>`);
   }
-  if (pendiente && s.modalidad === "Recoleccion" && ["OPE", "COO", "ADM"].includes(ctx.rol)) b.push(`<button class="btn secundario" data-a="recoleccion">${icono("movimiento")}${s.fecha_programada ? "Reprogramar" : "Programar"} recolección</button>`);
-  if (pendiente && ["OPE", "ADM"].includes(ctx.rol)) b.push(`<button class="btn" data-a="recibir">${icono("check")}Recibir en el centro</button>`);
+  if (pendiente && s.modalidad === "Recoleccion" && ["OPE", "COO"].includes(ctx.rol)) b.push(`<button class="btn secundario" data-a="recoleccion">${icono("movimiento")}${s.fecha_programada ? "Reprogramar" : "Programar"} recolección</button>`);
+  if (pendiente && ctx.rol === "OPE") b.push(`<button class="btn" data-a="recibir">${icono("check")}Recibir en el centro</button>`);
   if (pendiente && dueno) b.push(`<button class="btn peligro" data-a="cancelar">${icono("borrar")}Cancelar solicitud</button>`);
 
   v.innerHTML = `<div class="migas"><a href="#/solicitudes">Solicitudes</a> / ${esc(s.id_solicitud)}</div>

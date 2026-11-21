@@ -5,6 +5,8 @@ bcrypt>=4.2
 PyJWT>=2.9
 python-multipart>=0.0.18
 python-dotenv>=1.0
+boto3>=1.34              # evidencias en S3 (solo se usa si EVIDENCE_BUCKET tiene valor)
 # pruebas
 pytest>=8.0
 httpx>=0.27
+moto[s3]>=5.0           # simula S3 en las pruebas, sin cuenta de AWS

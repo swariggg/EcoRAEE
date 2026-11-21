@@ -1,0 +1,29 @@
+database/03_pruebas.sql  (2026-11-22, SQL Server 2022, base recién creada con 01, 02 y 05)
+Changed database context to 'EcoRaEE_CLOUD'.
+id_prueba  descripcion  estado  detalle  
+-------------------- -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- ---------- ------------------------------------------------------------------------------------------------------------------------
+CP-02  Registro duplicado  OK  Violation of UNIQUE KEY constraint 'UQ__disposit__75B2E85D2CBC678E'. Cannot insert duplicate key in object 'dbo.disposit
+CP-03  Transición inválida  OK  CP-03: cambio de estado no permitido.  
+RN-01  Historial inmutable  OK  RN-01: el historial no se puede modificar ni borrar.  
+RN-02  Técnico no autorizado  OK  RN-02: solo un técnico autorizado puede registrar o cambiar una evaluación.  
+RN-02b  Rol distinto a técnico  OK  RN-02: solo un técnico autorizado puede registrar o cambiar una evaluación.  
+RN-04  No recuperable a reacondicionador  OK  RN-04: la clasificación técnica del dispositivo no permite ese destino (o no tiene evaluación).  
+RN-04b  Sin evaluación a beneficiario  OK  RN-04: la clasificación técnica del dispositivo no permite ese destino (o no tiene evaluación).  
+CP-03b  Beneficiario sin reacondicionar  OK  CP-03: cambio de estado no permitido.  
+RN-08  Cierre sin evidencia  OK  RN-08: no se puede cerrar la transferencia sin evidencia de entrega.  
+RN-08b  Cierre sin destino final  OK  RN-08: el dispositivo no tiene un destino final.  
+TR-UNICA  Dos transferencias abiertas  OK  Cannot insert duplicate key row in object 'dbo.transferencia' with unique index 'uq_transferencia_abierta'. The duplicat
+RN-03  Movimiento sin evidencia  OK  RN-03: el movimiento no puede cerrarse: falta origen, destino, responsable o evidencia.  
+CP-05  Rollback por centro lleno  OK  Origen antes=16 después=16, equipo sigue en C-NOR. The UPDATE statement conflicted with the CHECK constraint "ck_centro_
+DERIVADO  Ocupación guardada = real  OK  Revisa vw_ocupacion_centro  
+CP-07  Flujo máximo ESC-1 = 140 kg  OK  Flujo guardado = 140.00  
+CP-08  Corte mínimo = flujo máximo  OK  Escenarios donde corte = flujo: 5 de 5  
+RN-05  Flujo > capacidad  OK  RN-05: el flujo de la arista supera su capacidad.  
+INT-PK  PK repetida  OK  Violation of PRIMARY KEY constraint 'PK__rol__6ABCB5E0B5FF64E8'. Cannot insert duplicate key in object 'dbo.rol'. The du
+INT-FK  FK inexistente  OK  The INSERT statement conflicted with the FOREIGN KEY constraint "FK__dispositi__id_ca__778AC167". The conflict occurred 
+INT-MARCA  Marca fuera de su categoría  OK  The INSERT statement conflicted with the FOREIGN KEY constraint "FK__dispositivo__797309D9". The conflict occurred in da
+INT-CHECK  CHECK incumplido  OK  The INSERT statement conflicted with the CHECK constraint "CK__dispositi__peso___73BA3083". The conflict occurred in dat
+INT-DEL  Borrado con hijos  OK  The DELETE statement conflicted with the REFERENCE constraint "FK__categoria__id_ca__5441852A". The conflict occurred in
+total  aprobadas  
+----------- -----------
+  22  22

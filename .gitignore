@@ -19,3 +19,12 @@ Thumbs.db
 .vscode/
 .idea/
 *.bak
+
+# Entregas por materia: quedan en local, no las pide la estructura del repositorio (PDF 8.2).
+# Sí se versionan los scripts SQL y los diagramas que están dentro de estas carpetas.
+docs/entregas/
+docs/arquitectura-empresarial/**/*.docx
+docs/arquitectura-empresarial/**/*.pdf
+database/entregas/**/*.docx
+database/entregas/**/*.pdf
+database/entregas/**/*.zip

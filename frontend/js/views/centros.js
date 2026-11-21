@@ -1,6 +1,7 @@
-import { api, catalogo } from "../api.js?v=20261121c";
-import { esc, estado, fmt, opciones, tabla } from "../ui.js?v=20261121c";
-import { crud } from "./crud.js?v=20261121c";
+import { api, catalogo } from "../api.js?v=20261122k";
+import { esc, estado, fmt, opciones, tabla } from "../ui.js?v=20261122k";
+import { icono } from "../ilustraciones.js?v=20261122k";
+import { crud } from "./crud.js?v=20261122k";
 
 export async function render(v, ctx) {
   if (ctx.id) {
@@ -16,10 +17,24 @@ export async function render(v, ctx) {
   return crud(v, {
     titulo: "Centros", sub: "Puntos de acopio, laboratorios y bodegas. La ocupación la actualizan los procedimientos (RN-06).",
     ruta: "/api/centros", pk: "id_centro", cache: "/api/centros", puedeEditar: ctx.rol === "ADM", nombre: (f) => f.nombre_centro,
-    alClic: (f) => (location.hash = `#/centros/${f.id_centro}`),
-    columnas: [{ t: "Centro", v: (f) => `<b>${esc(f.nombre_centro)}</b><div class="small muted">${esc(f.id_centro)}</div>` }, { t: "Tipo", v: (f) => esc(f.nombre_tipo) },
-      { t: "Ocupación", v: (f) => `${f.ocupacion_actual_unidades} / ${f.capacidad_unidades} u <span class="small muted">(${fmt.num(f.ocupacion_pct, 1)} %)</span>` },
-      { t: "Volumen", v: (f) => `${fmt.num(f.capacidad_volumetrica_m3, 2)} m³` }, { t: "Peso guardado", v: (f) => fmt.kg(f.kg_en_centro) }],
+    // Cada centro es una fila: con + se abre toda su información y el acceso a su inventario.
+    desplegable: {
+      icono: () => icono("centro"),
+      titulo: (f) => f.nombre_centro, sub: (f) => `${f.nombre_tipo} · ${f.id_centro}`,
+      meta: (f) => { const pc = Number(f.ocupacion_pct) || 0;
+        return `<span class="ocu${pc >= 90 ? " alta" : pc >= 70 ? " media" : ""}"><span class="ocu-barra"><i style="width:${Math.min(100, pc)}%"></i></span>
+          <span>${f.ocupacion_actual_unidades}/${f.capacidad_unidades} u · ${fmt.num(pc, 0)} %</span></span>`; },
+      detalle: (f) => `<dl class="datos desp-datos">
+          <div><dt>Código</dt><dd class="mono">${esc(f.id_centro)}</dd></div>
+          <div><dt>Tipo</dt><dd>${esc(f.nombre_tipo)}</dd></div>
+          <div><dt>Ocupación</dt><dd>${f.ocupacion_actual_unidades} de ${f.capacidad_unidades} unidades (${fmt.num(f.ocupacion_pct, 1)} %)</dd></div>
+          <div><dt>Espacio libre</dt><dd>${f.libres} unidades<div class="small muted">descontando solicitudes pendientes</div></dd></div>
+          <div><dt>Volumen</dt><dd>${fmt.num(f.capacidad_volumetrica_m3, 2)} m³</dd></div>
+          <div><dt>Peso guardado</dt><dd>${fmt.kg(f.kg_en_centro)}</dd></div>
+          <div><dt>Alerta</dt><dd>${Number(f.ocupacion_pct) >= 90 ? estado("Casi lleno", "crema") : estado("Con espacio", "verde")}</dd></div>
+        </dl>`,
+      enlaces: (f) => `<a class="btn chico" href="#/centros/${esc(f.id_centro)}">${icono("dispositivo")}Ver inventario</a>`,
+    },
     campos: async () => [
       { n: "nombre_centro", l: "Nombre", req: true, minlength: 3, maxlength: 100, completo: true },
       { n: "id_tipo_centro", l: "Tipo", tipo: "select", req: true, opciones: opciones(await catalogo("/api/catalogos/tipos-centro"), "id_tipo_centro", "nombre_tipo") },

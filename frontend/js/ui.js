@@ -1,7 +1,7 @@
 // Utilidades de interfaz: escapar texto, formatos, insignias, tablas, modales con
 // formularios validados, confirmaciones y notificaciones.
-import { ErrorApi } from "./api.js?v=20261121c";
-import { icono, VACIO } from "./ilustraciones.js?v=20261121c";
+import { ErrorApi } from "./api.js?v=20261122k";
+import { icono, VACIO } from "./ilustraciones.js?v=20261122k";
 
 export const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 
@@ -28,6 +28,12 @@ export function estado(valor, tono) {
 
 export function cargando(texto = "Cargando…") {
   return `<div class="cargando"><div class="spinner"></div>${esc(texto)}</div>`;
+}
+// Esqueleto mientras carga una pantalla: título, filtros y tarjetas grises que brillan.
+export function esqueleto(tarjetas = 8) {
+  return `<div class="esqueleto" role="status" aria-label="Cargando"><div class="esq titulo"></div><div class="esq linea"></div>
+    <div class="esq-fila"><div class="esq pildora"></div><div class="esq pildora"></div><div class="esq pildora"></div></div>
+    <div class="esq-rejilla">${'<div class="esq tarjeta"></div>'.repeat(tarjetas)}</div></div>`;
 }
 export function vacio(texto = "No hay registros todavía.") {
   return `<div class="vacio">${VACIO}<div>${esc(texto)}</div></div>`;
@@ -76,11 +82,13 @@ export function modal({ titulo, subtitulo = "", cuerpo = "", ancho = false, pie 
     <header><div><h3 id="modal-t">${esc(titulo)}</h3>${subtitulo ? `<p>${esc(subtitulo)}</p>` : ""}</div>
       <button class="btn-icono" data-cerrar aria-label="Cerrar">${icono("cerrar")}</button></header>
     <div class="cuerpo">${cuerpo}</div>${pie ? `<footer>${pie}</footer>` : ""}</div>`;
-  const cerrar = () => { fondo.remove(); document.removeEventListener("keydown", tecla); };
+  // Al cambiar de pantalla (Volver, menú o atrás del navegador) el cuadro se cierra solo.
+  const cerrar = () => { fondo.remove(); document.removeEventListener("keydown", tecla); removeEventListener("hashchange", cerrar); };
   const tecla = (e) => { if (e.key === "Escape") cerrar(); };
   fondo.addEventListener("mousedown", (e) => { if (e.target === fondo) cerrar(); });
   fondo.querySelector("[data-cerrar]").addEventListener("click", cerrar);
   document.addEventListener("keydown", tecla);
+  addEventListener("hashchange", cerrar);
   document.body.append(fondo);
   return { raiz: fondo, cerrar };
 }
@@ -190,8 +198,9 @@ function limpiarError(el) {
 }
 export function validar(form) {
   let ok = true, primero = null;
-  form.querySelectorAll("input, select, textarea").forEach((el) => {
-    limpiarError(el);
+  const els = form.querySelectorAll("input, select, textarea");
+  els.forEach(limpiarError); // primero se limpia todo: un campo con dos controles (peso + unidad) no debe borrar el error del otro
+  els.forEach((el) => {
     if (el.type !== "checkbox" && typeof el.value === "string" && el.value && el.value.trim() === "" && el.required) el.value = "";
     if (!el.checkValidity()) { ok = false; marcar(el, mensajeValidez(el)); primero ??= el; }
   });

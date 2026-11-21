@@ -9,7 +9,7 @@ from pydantic import BaseModel, Field
 
 from ..db import ejecutar, get_db, siguiente_id, todos, transaccion, uno
 from ..flujo import edmonds_karp
-from ..seguridad import PERSONAL, requiere
+from ..seguridad import INTERNOS, requiere
 
 router = APIRouter(prefix="/api/red", tags=["Red y flujo máximo"])
 
@@ -31,18 +31,18 @@ class Escenario(BaseModel):
 
 
 @router.get("/nodos")
-def nodos(cn=Depends(get_db), _: dict = Depends(requiere(*PERSONAL))):
+def nodos(cn=Depends(get_db), _: dict = Depends(requiere(*INTERNOS))):
     return todos(cn, "SELECT * FROM nodo ORDER BY CASE tipo_nodo WHEN 'FUENTE' THEN 0 WHEN 'CENTRO' THEN 1 WHEN 'DESTINO' THEN 2 ELSE 3 END, id_nodo")
 
 
 @router.get("/oferta")
-def oferta(cn=Depends(get_db), _: dict = Depends(requiere(*PERSONAL))):
+def oferta(cn=Depends(get_db), _: dict = Depends(requiere(*INTERNOS))):
     """Kg evaluados que esperan destino en cada centro (dato real para las aristas fuente -> centro)."""
     return todos(cn, "SELECT * FROM vw_oferta_kg_centro ORDER BY id_nodo")
 
 
 @router.get("/escenarios")
-def listar(cn=Depends(get_db), _: dict = Depends(requiere(*PERSONAL))):
+def listar(cn=Depends(get_db), _: dict = Depends(requiere(*INTERNOS))):
     return todos(cn, """SELECT e.*, (SELECT COUNT(*) FROM arista a WHERE a.id_escenario = e.id_escenario) AS n_aristas,
                                ult.nro_ejecucion AS ultima_ejecucion, ult.flujo_maximo_kg, ult.fecha_ejecucion
                         FROM escenario e
@@ -67,7 +67,7 @@ def _detalle(cn, id: str) -> dict:
 
 
 @router.get("/escenarios/{id}")
-def ver(id: str, cn=Depends(get_db), _: dict = Depends(requiere(*PERSONAL))):
+def ver(id: str, cn=Depends(get_db), _: dict = Depends(requiere(*INTERNOS))):
     return _detalle(cn, id)
 
 
