@@ -20,10 +20,14 @@ DB_DRIVER = os.getenv("DB_DRIVER", "")                      # vacío = se detect
 JWT_SECRET = os.getenv("JWT_SECRET", "")
 JWT_MINUTOS = int(os.getenv("JWT_MINUTOS", "120"))
 INTENTOS_LOGIN_POR_MINUTO = 5
+# Proxies delante de la API que agregan X-Forwarded-For: 0 en local, 2 en AWS (CloudFront + ALB).
+PROXY_SALTOS = int(os.getenv("PROXY_SALTOS", "0"))
 
 # ---- Evidencias: vacío = disco local (backend/uploads); con nombre = bucket de S3 (AWS) ----
 EVIDENCE_BUCKET = os.getenv("EVIDENCE_BUCKET", "").strip()
 AWS_REGION = os.getenv("AWS_REGION", "").strip()
+# ---- Avisos: vacío = sin avisos; con el ARN del tema SNS = correo al cerrar un dispositivo (AWS) ----
+SNS_TOPIC_ARN = os.getenv("SNS_TOPIC_ARN", "").strip()
 UPLOAD_DIR = Path(os.getenv("UPLOAD_DIR", BASE_DIR / "uploads"))
 MAX_MB_EVIDENCIA = 5
 TIPOS_EVIDENCIA = {"image/jpeg": ".jpg", "image/png": ".png", "application/pdf": ".pdf"}

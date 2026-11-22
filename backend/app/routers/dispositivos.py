@@ -5,6 +5,7 @@ from typing import Literal, Optional
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field, model_validator
 
+from .. import avisos
 from ..db import ejecutar, get_db, siguiente_id, todos, uno
 from ..seguridad import EXTERNOS, asignado_a_org, requiere, usuario_actual
 
@@ -209,4 +210,6 @@ def cambiar_ubicacion(id: str, d: Ubicacion, cn=Depends(get_db), u: dict = Depen
 def cerrar_trazabilidad(id: str, cn=Depends(get_db), u: dict = Depends(requiere("COO"))):
     actual = obtener(cn, id, u)
     ejecutar(cn, "EXEC sp_cerrar_trazabilidad ?, ?", actual["id_dispositivo"], u["id_usuario"])   # RN-08
-    return obtener(cn, actual["id_dispositivo"], u)
+    cerrado = obtener(cn, actual["id_dispositivo"], u)
+    avisos.dispositivo_cerrado(cerrado, u)                    # SNS en AWS; en local no hace nada
+    return cerrado

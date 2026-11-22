@@ -6,7 +6,7 @@ Al final de cada sección está la versión en **Mermaid (flowchart)** por si la
 
 | Archivo | Qué muestra |
 |---|---|
-| `diagramas/Arquitectura_AWS` | La arquitectura completa (VPC con subredes públicas y privadas en 2 zonas, IGW, ALB, NAT por zona, Auto Scaling, RDS SQL Server, S3 privado) |
+| `diagramas/Arquitectura_AWS` | La arquitectura completa (CloudFront con el frontend en S3, VPC con 4 subredes (pública y privada en 2 zonas), IGW, ALB, un NAT Gateway, Auto Scaling, RDS SQL Server, S3 privado de evidencias y aviso SNS) |
 | `diagramas/Inicio_sesion` | Cómo inicia sesión un usuario de la app (JWT) |
 | `diagramas/Ciclo_de_vida` | Estados del dispositivo y de solicitud, movimiento y transferencia |
 | `diagramas/Flujo_maximo` | Red del escenario ESC-1 con flujo/capacidad y corte mínimo |
@@ -30,7 +30,7 @@ En AWS, SQL Server se usa con **Amazon RDS for SQL Server**. RDS es un SQL Serve
 | Motor | Microsoft SQL Server, **Express Edition**, *License included* | Express no cobra licencia. Es la más barata para el proyecto. |
 | Clase | **db.t3.micro**, Single-AZ | Alcanza para el MVP y entra en la capa gratuita el primer año. |
 | Credenciales | *Manage master credentials in AWS Secrets Manager* | La contraseña la genera y guarda AWS. Nadie la escribe en el código. |
-| Red | La VPC `ecoraee-vpc`, *DB subnet group* con las 2 subredes privadas de BD | RDS exige un subnet group en 2 zonas, aunque la instancia viva en una. |
+| Red | La VPC `ecoraee-vpc`, *DB subnet group* con las 2 subredes privadas (A y B) | RDS exige un subnet group en 2 zonas, aunque la instancia viva en una. |
 | Acceso público | **No** | La base nunca se expone a internet. |
 | Security group | `SG-DB`: entrada TCP **1433** solo desde `SG-API` | Solo las EC2 de la API pueden conectarse. |
 | Almacenamiento | 20 GB gp3, cifrado con KMS | Mínimo de RDS. Cifrado en reposo. |
@@ -108,25 +108,27 @@ cur.execute("EXEC sp_recibir_solicitud ?, ?", id_solicitud, id_operador)   # sie
 ![Arquitectura](diagramas/Arquitectura_AWS.png)
 
 **Recorrido de una petición:**
-1. El usuario entra por internet al **Internet Gateway** y llega al **Application Load Balancer** (ALB). El ALB tiene un nodo en la subred pública de cada zona (A y B).
-2. El ALB reparte las peticiones entre las EC2 del **Auto Scaling Group**, que están en las subredes privadas de aplicación (normalmente una en cada zona). Cada EC2 entrega la página web y la API (FastAPI + módulo de flujo máximo).
-3. La API habla con **RDS for SQL Server Express** por el puerto 1433. Ahí viven los triggers, procedimientos y vistas del segundo avance.
-4. Las EC2 no tienen IP pública. Para salir a internet (actualizaciones, librerías) cada zona usa **su propio NAT Gateway**, que está en la subred pública de esa zona y sale por el Internet Gateway. Si se cae una zona, la otra sigue saliendo. Desde internet nadie puede entrar a las EC2.
-5. Las fotos se suben al bucket privado `ecoraee-evidencias` (cifrado con una **llave KMS propia**) con URL prefirmada. La API lee el bucket por el **VPC Endpoint Gateway de S3**, que no pasa por el NAT.
+1. El usuario entra por HTTPS a **CloudFront**. CloudFront entrega la página web desde el bucket privado `ecoraee-frontend` (solo CloudFront puede leerlo) y manda todo lo que empieza con `/api/*` al **Internet Gateway** y al **Application Load Balancer** (ALB). El ALB tiene un nodo en la subred pública de cada zona (A y B).
+2. El ALB reparte las peticiones entre las EC2 del **Auto Scaling Group**, que están en las subredes privadas (normalmente una en cada zona). Cada EC2 corre la API (FastAPI + módulo de flujo máximo).
+3. La API habla con **RDS for SQL Server Express** por el puerto 1433. RDS está en la subred privada A. Ahí viven los triggers, procedimientos y vistas del segundo avance.
+4. Las EC2 no tienen IP pública. Para salir a internet (actualizaciones, librerías) las 2 subredes privadas usan **un solo NAT Gateway**, que está en la subred pública A y sale por el Internet Gateway. Es uno solo para ahorrar, porque cada NAT cobra por hora. Desde internet nadie puede entrar a las EC2.
+5. La API recibe cada evidencia, revisa los permisos y la guarda en el bucket privado `ecoraee-evidencias` (cifrado con una **llave KMS propia**) por el **VPC Endpoint Gateway de S3**, que no pasa por el NAT.
 6. La contraseña de RDS y la clave JWT están en **Secrets Manager**. CloudWatch recibe logs y la métrica de CPU con la que escala el ASG.
+7. Cuando un coordinador cierra la trazabilidad de un dispositivo, la API publica en el tema **SNS** `ecoraee-avisos` y llega un correo.
 
-**Redes:**
+**Redes (4 subredes, cada una con su tabla de rutas):**
 
-| Subred | Zona A | Zona B | Tabla de rutas |
-|---|---|---|---|
-| Pública | 10.0.1.0/24 (ALB, NAT Gateway A) | 10.0.2.0/24 (ALB, NAT Gateway B) | `0.0.0.0/0 → Internet Gateway` |
-| Privada de aplicación | 10.0.11.0/24 (EC2) | 10.0.12.0/24 (EC2) | A: `0.0.0.0/0 → NAT Gateway A`. B: `0.0.0.0/0 → NAT Gateway B`. Las dos con la ruta del endpoint S3 |
-| Privada de base de datos | 10.0.21.0/24 (RDS) | 10.0.22.0/24 (vacía) | Solo local (sin salida a internet) |
+| Subred | Qué tiene | Tabla de rutas |
+|---|---|---|
+| Pública A · 10.0.1.0/24 | Nodo del ALB y el NAT Gateway | `ecoraee-rt-publica-a`: `0.0.0.0/0 → Internet Gateway` |
+| Pública B · 10.0.2.0/24 | Nodo del ALB | `ecoraee-rt-publica-b`: `0.0.0.0/0 → Internet Gateway` |
+| Privada A · 10.0.11.0/24 | EC2 de la API y RDS | `ecoraee-rt-privada-a`: `0.0.0.0/0 → NAT Gateway` y la ruta del endpoint S3 |
+| Privada B · 10.0.12.0/24 | EC2 de la API | `ecoraee-rt-privada-b`: `0.0.0.0/0 → NAT Gateway` (que está en la zona A) y la ruta del endpoint S3 |
 
-La subred de BD de la zona B existe porque RDS exige un *DB subnet group* con 2 zonas, aunque la base sea Single-AZ (Express no admite Multi-AZ).
+RDS exige un *DB subnet group* con subredes en 2 zonas, aunque la base sea Single-AZ (Express no admite Multi-AZ). Por eso el subnet group usa las 2 subredes privadas; no hace falta crear subredes solo para la base. La base queda protegida igual: está en una subred privada y `SG-DB` solo deja entrar a la API.
 
 **Security groups (encadenados):**
-- `SG-ALB`: entra 443 y 80 desde internet (`0.0.0.0/0`).
+- `SG-ALB`: entra 443 y 80 desde internet (`0.0.0.0/0`); en la práctica le llega el tráfico de CloudFront.
 - `SG-API`: entra 8000 solo desde `SG-ALB`.
 - `SG-DB`: entra 1433 solo desde `SG-API`.
 
@@ -134,59 +136,65 @@ La subred de BD de la zona B existe porque RDS exige un *DB subnet group* con 2 
 
 | Elemento | Antes | Ahora | Por qué |
 |---|---|---|---|
-| Entrada | CloudFront → Internet Gateway → ALB | **Internet Gateway → ALB → EC2** | Corrección del docente. Se quitaron CloudFront y el bucket `ecoraee-frontend`; la EC2 entrega la página y la API |
-| NAT Gateway | Uno | **Uno en cada subred pública** | Cada zona sale a internet por su NAT. Si se cae una zona, la otra no pierde salida |
+| Entrada | CloudFront → Internet Gateway → ALB | **Internet Gateway → ALB → EC2** | Corrección del docente. Se quitaron CloudFront y el bucket `ecoraee-frontend`; la EC2 entrega la página y la API. **Actualizado:** la guía de despliegue (Parte III, Parte 1) pide el frontend en un bucket S3, así que volvieron el bucket `ecoraee-frontend-<cuenta>` y CloudFront delante; CloudFront manda `/api/*` al ALB |
+| NAT Gateway | Uno | **Uno solo, en la subred pública A** | Se probó con uno por zona, pero se volvió a uno para ahorrar (cada NAT ≈ USD 32 al mes). Si se cae la zona A, las EC2 de la zona B siguen atendiendo; solo pierden salida a internet |
+| Subredes | 6 (pública, aplicación y base de datos en cada zona) | **4 (pública y privada en cada zona)** | Corrección del docente: eran demasiadas. RDS va en las subredes privadas; su subnet group usa la privada A y la B |
 | Auto Scaling | Sin regla visible en el diagrama | **mín 1 · deseado 2 · máx 4, CPU 60 %** | Corrección del docente: el diagrama ahora dice la regla |
-| SNS | Avisaba por correo cuando escalaba | **Eliminado** | Observación del docente. Las alarmas se ven en la consola de CloudWatch |
+| SNS | Avisaba por correo cuando escalaba | **Eliminado** como aviso de escalado | Observación del docente. Las alarmas se ven en la consola de CloudWatch. **Actualizado:** la guía Parte III (Parte 4, opcional) lo permite; ahora el tema `ecoraee-avisos` solo avisa por correo cuando se cierra un dispositivo |
 | CloudFormation | Desplegaba el stack | **Incluido otra vez:** `cloudformation/ecoraee.yaml` crea toda la arquitectura v3 | El PDF lo pide (RF-CL-05, CP-12). La pila se crea desde la consola; las políticas `07` y `09` siguen fuera porque la plantilla crea su propio rol |
-| Tablas de rutas | No aparecían | Dibujadas en cada subred | Se ve que la pública va al IGW y cada privada a su NAT |
+| Tablas de rutas | No aparecían | **Una por subred** (4), dibujadas en el diagrama | Se ve que las públicas van al IGW y las privadas al NAT |
+| Auto Scaling en el diagrama | Una EC2 por zona | Cada EC2 se ve "apilada" y el grupo dice la regla completa | Se entiende que el grupo agrega EC2 (hasta 4) cuando la CPU pasa de 60 % |
 
-**Revisión de las correcciones del docente contra el diagrama anterior.** El diagrama que ya estaba en la carpeta cumplía con: Auto Scaling Group en 2 zonas, Load Balancer, Internet Gateway, subred pública en ambas zonas y NAT Gateway. Lo que faltaba y ahora está: la **regla de escalado**, la entrada directa **IGW → ALB → EC2**, un NAT por zona y quitar SNS.
+**Revisión de las correcciones del docente contra el diagrama anterior.** El diagrama que ya estaba en la carpeta cumplía con: Auto Scaling Group en 2 zonas, Load Balancer, Internet Gateway, subred pública en ambas zonas y NAT Gateway. Lo que faltaba y ahora está: la **regla de escalado**, una **tabla de rutas por subred** y **4 subredes** en vez de 6. Después, la guía de despliegue (Parte III) pidió el frontend en S3, así que volvió CloudFront delante.
 
 ### 2.1 Costos aproximados
 
-Usamos servicios baratos. Lo único "grande" son los NAT Gateway y el ALB; lo caro de verdad (RDS SQL Server Standard o Multi-AZ, cientos de dólares al mes) se evitó con **Express Single-AZ**.
+Usamos servicios baratos. Lo único "grande" es el NAT Gateway y el ALB; lo caro de verdad (RDS SQL Server Standard o Multi-AZ, cientos de dólares al mes) se evitó con **Express Single-AZ**.
 
 | Servicio | Qué usamos | Costo aproximado al mes (us-east-1) |
 |---|---|---|
 | EC2 | 2 t3.micro (hasta 4 al escalar) | 1 gratis el primer año (750 h). La segunda ≈ USD 7,5 |
 | Application Load Balancer | 1 | Gratis el primer año (750 h). Luego ≈ USD 16 |
 | RDS SQL Server Express | db.t3.micro, Single-AZ, 20 GB | Gratis el primer año (750 h). Luego ≈ USD 20 |
-| **NAT Gateway** | 2 (uno por zona) | **≈ USD 0,045 por hora cada uno ≈ USD 65 los dos**, más USD 0,045 por GB |
-| S3 | `ecoraee-evidencias` | Centavos (5 GB gratis el primer año) |
+| **NAT Gateway** | 1 | **≈ USD 0,045 por hora ≈ USD 32**, más USD 0,045 por GB. No entra en la capa gratuita |
+| CloudFront | 1 distribución | Gratis hasta 1 TB y 10 millones de peticiones al mes |
+| SNS | 1 tema con correo | Gratis hasta 1.000 correos al mes |
+| S3 | `ecoraee-evidencias` y `ecoraee-frontend` | Centavos (5 GB gratis el primer año) |
 | KMS | 1 llave propia | USD 1 |
-| Secrets Manager | 2 secretos | USD 0,80 |
-| VPC Endpoint Gateway S3, IAM, CloudTrail, ACM, CloudWatch básico | | Gratis |
+| Secrets Manager | 3 secretos | USD 1,20 |
+| VPC Endpoint Gateway S3, IAM, CloudTrail, CloudWatch básico | | Gratis |
 
-**Para no gastar de más:** creen los NAT Gateway para la demo y bórrenlos al terminar (liberando sus IP elásticas), pongan el ASG en deseado = 0 cuando no lo usen y configuren **AWS Budgets** con una alerta (Budgets es gratis; avisa por correo sin necesidad de SNS). HTTPS en el ALB necesita un certificado de ACM, que a su vez necesita un dominio propio; si no tienen dominio, la demo se hace por HTTP 80 y en el informe se explica que en producción se usa 443.
+**Para no gastar de más:** creen el NAT Gateway para la demo y bórrenlo al terminar (liberando su IP elástica), pongan el ASG en deseado = 0 cuando no lo usen y configuren **AWS Budgets** con una alerta (Budgets es gratis; avisa por correo sin necesidad de SNS). HTTPS en el ALB necesita un certificado de ACM, que a su vez necesita un dominio propio; si no tienen dominio, la demo se hace por HTTP 80 y en el informe se explica que en producción se usa 443.
 
 ```mermaid
 flowchart LR
-    U["Usuarios"] -->|"1 · HTTPS"| IGW
-    subgraph VPC["VPC ecoraee-vpc 10.0.0.0/16"]
+    U["Usuarios"] -->|"1 · HTTPS"| CF["CloudFront"]
+    CF -->|"1a · página"| S3F[("S3 ecoraee-frontend<br/>PRIVADO · OAC")]
+    CF -->|"1b · /api/*"| IGW
+    subgraph VPC["VPC ecoraee-vpc 10.0.0.0/16 · 4 subredes"]
         IGW["Internet Gateway"]
         subgraph PUB["Subredes públicas A y B"]
             ALB["Application Load Balancer"]
-            NATA["NAT Gateway A"]
-            NATB["NAT Gateway B"]
+            NAT["NAT Gateway (único, zona A)"]
         end
         subgraph ASG["Auto Scaling Group · mín 1 · deseado 2 · máx 4 · CPU 60 %"]
-            E1["EC2 t3.micro (zona A)<br/>web + API + flujo máximo"]
-            E2["EC2 t3.micro (zona B)<br/>réplica"]
+            E1["EC2 t3.micro (privada A)<br/>API + flujo máximo"]
+            E2["EC2 t3.micro (privada B)<br/>réplica"]
         end
         IGW --> ALB
         ALB --> E1
         ALB --> E2
-        E1 -->|"2 · SQL 1433"| RDS[("RDS SQL Server Express<br/>Single-AZ · zona A")]
+        E1 -->|"2 · SQL 1433"| RDS[("RDS SQL Server Express<br/>Single-AZ · privada A")]
         E2 --> RDS
-        E1 -->|"3 · salida"| NATA --> IGW
-        E2 -->|"3 · salida"| NATB --> IGW
+        E1 -->|"3 · salida"| NAT
+        E2 -->|"3 · salida"| NAT
+        NAT --> IGW
         E2 -->|"4 · evidencias"| VPCE["VPC Endpoint S3"]
     end
     VPCE --> S3E[("S3 ecoraee-evidencias<br/>PRIVADO · KMS")]
-    U -.->|"4b · URL prefirmada"| S3E
     E1 -.->|"5 · secretos"| SM["Secrets Manager"]
     E2 -.->|"6 · logs y CPU"| CW["CloudWatch"]
+    E1 -.->|"7 · aviso"| SNS["SNS ecoraee-avisos"]
 ```
 
 ---
@@ -284,7 +292,7 @@ Ya no hay bucket para la página web: la EC2 entrega la página junto con la API
 **`ecoraee-evidencias` (fotos y actas):**
 - Cifrado con una **llave KMS propia** (SSE-KMS) y **versionado** activado: si alguien sube un archivo con el mismo nombre, el anterior no se pierde.
 - Nadie puede borrar evidencias (`iam/08_...`), porque son la prueba de la trazabilidad (RN-03 y RN-08). Para cambiar esto haría falta editar la política del bucket a propósito.
-- **Subida con URL prefirmada:** el navegador pide permiso a la API. La API, con su rol, firma una URL válida por 5 minutos para un solo archivo (`evidencias/<id>.jpg`). El navegador sube la foto directo a S3 con esa URL. Así el bucket sigue privado y la foto no pasa por la EC2.
+- **Subida por la API:** el navegador manda la foto a la API, que revisa el tipo, el tamaño y los permisos (RN-07) y la guarda en `evidencias/<id>.jpg` con su rol (`backend/app/almacen.py`). Para descargarla, la API la lee del bucket y la entrega solo a quien puede verla. Así el bucket sigue privado y no hay URL públicas.
 - La API lee las evidencias por el **VPC Endpoint (Gateway)**, sin salir a internet y sin pagar NAT.
 
 ---
@@ -400,7 +408,7 @@ La EC2 **no** usa access keys. Recibe credenciales temporales del rol `ecoraee-e
 | `01_ecoraee-ec2-api-role_TRUST.json` | Trust policy | Dice **quién** puede usar el rol: solo el servicio EC2 (`sts:AssumeRole`). Nadie más puede "ponerse" este rol. |
 | (de AWS) | `AmazonSSMManagedInstanceCore` | Deja que Systems Manager administre la EC2. Se entra con Session Manager, **sin SSH ni puerto 22 abierto**, y se aplican parches. |
 | (de AWS) | `CloudWatchAgentServerPolicy` | El agente envía los logs de la API y las métricas (CPU, memoria) a CloudWatch. Con esas métricas escala el Auto Scaling y suenan las alarmas. |
-| `02_EcoRAEE-API-Evidence-RW.json` | Evidencias | `s3:GetObject` y `s3:PutObject` **solo en `ecoraee-evidencias/evidencias/*`** (con este permiso la API también firma las URL prefirmadas). `ListBucket` solo con ese prefijo. KMS solo a través de S3 (`kms:ViaService`), porque sin KMS no se puede leer un objeto cifrado. **Deny** a `DeleteObject`: la API nunca borra evidencias. |
+| `02_EcoRAEE-API-Evidence-RW.json` | Evidencias | `s3:GetObject` y `s3:PutObject` **solo en `ecoraee-evidencias/evidencias/*`**. `ListBucket` solo con ese prefijo. KMS solo a través de S3 (`kms:ViaService`), porque sin KMS no se puede leer un objeto cifrado. **Deny** a `DeleteObject`: la API nunca borra evidencias. |
 | `03_EcoRAEE-API-SecretRead.json` | Secretos | `GetSecretValue` **solo** en `ecoraee/rds/*` (usuario de SQL Server) y `ecoraee/jwt/*` (clave de los tokens). `kms:Decrypt` solo a través de Secrets Manager. |
 
 **Qué se corrigió:** en el Avance 1, Evidence-RW y SecretRead solo tenían nombre. Ahora cada una dice qué acciones permite y sobre qué recurso. Además se agregó KMS (sin él, la API recibe *AccessDenied* aunque tenga `s3:GetObject`), la clave JWT y la prohibición de borrar.

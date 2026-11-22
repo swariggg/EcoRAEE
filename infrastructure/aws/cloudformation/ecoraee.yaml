@@ -1,10 +1,11 @@
 AWSTemplateFormatVersion: "2010-09-09"
 Description: >-
-  EcoRAEE Cloud - infraestructura principal (arquitectura v3). VPC en 2 zonas con subredes
-  publicas, privadas de aplicacion y privadas de base de datos; un NAT Gateway por zona; ALB;
+  EcoRAEE Cloud - infraestructura principal (arquitectura v3). VPC en 2 zonas con 4 subredes
+  (una publica y una privada en cada zona, cada una con su tabla de rutas); un NAT Gateway; ALB;
   Auto Scaling Group de EC2 (min 1, deseado 2, max 4, CPU 60 %); RDS SQL Server Express;
-  bucket privado de evidencias con KMS; secretos en Secrets Manager; logs, alarmas y presupuesto.
-  RF-CL-02 a RF-CL-06, RNF-02, RNF-03, RNF-08 y RNF-09.
+  frontend en S3 detras de CloudFront (y /api/* al ALB); bucket privado de evidencias con KMS;
+  secretos en Secrets Manager; aviso SNS; grupos y politicas IAM del equipo; logs, alarmas y presupuesto.
+  RF-CL-02 a RF-CL-06, RNF-02, RNF-03, RNF-08 y RNF-09. Al crear la pila marque CAPABILITY_NAMED_IAM.
 
 Metadata:
   AWS::CloudFormation::Interface:
@@ -13,8 +14,8 @@ Metadata:
         Parameters: [RepoUrl, RepoBranch, InstanceType, MinSize, DesiredCapacity, MaxSize]
       - Label: { default: "Base de datos" }
         Parameters: [DbInstanceClass, EncryptDatabase]
-      - Label: { default: "Costos" }
-        Parameters: [BudgetEmail, MonthlyBudgetUSD]
+      - Label: { default: "Avisos y costos" }
+        Parameters: [AvisosEmail, BudgetEmail, MonthlyBudgetUSD]
 
 Parameters:
   RepoUrl:
@@ -50,6 +51,10 @@ Parameters:
     Default: "true"
     AllowedValues: ["true", "false"]
     Description: Cifrado en reposo de RDS con la llave KMS del proyecto. Si la clase elegida no lo admite, use false.
+  AvisosEmail:
+    Type: String
+    Default: ""
+    Description: Correo que recibe el aviso SNS cuando se cierra un dispositivo (hay que confirmar el correo que llega). Vacio = sin suscripcion.
   BudgetEmail:
     Type: String
     Default: ""
@@ -64,6 +69,7 @@ Parameters:
 Conditions:
   ConPresupuesto: !Not [!Equals [!Ref BudgetEmail, ""]]
   CifrarBase: !Equals [!Ref EncryptDatabase, "true"]
+  ConAvisos: !Not [!Equals [!Ref AvisosEmail, ""]]
 
 Resources:
   # ------------------------------------------------------------------ Red
@@ -108,78 +114,65 @@ Resources:
       VpcId: !Ref Vpc
       CidrBlock: 10.0.11.0/24
       AvailabilityZone: !Select [0, !GetAZs ""]
-      Tags: [{ Key: Name, Value: ecoraee-app-a }, { Key: Project, Value: EcoRAEE }]
+      Tags: [{ Key: Name, Value: ecoraee-privada-a }, { Key: Project, Value: EcoRAEE }]
   AppSubnetB:
     Type: AWS::EC2::Subnet
     Properties:
       VpcId: !Ref Vpc
       CidrBlock: 10.0.12.0/24
       AvailabilityZone: !Select [1, !GetAZs ""]
-      Tags: [{ Key: Name, Value: ecoraee-app-b }, { Key: Project, Value: EcoRAEE }]
-  DbSubnetA:
-    Type: AWS::EC2::Subnet
-    Properties:
-      VpcId: !Ref Vpc
-      CidrBlock: 10.0.21.0/24
-      AvailabilityZone: !Select [0, !GetAZs ""]
-      Tags: [{ Key: Name, Value: ecoraee-bd-a }, { Key: Project, Value: EcoRAEE }]
-  DbSubnetB:
-    Type: AWS::EC2::Subnet
-    Properties:
-      VpcId: !Ref Vpc
-      CidrBlock: 10.0.22.0/24
-      AvailabilityZone: !Select [1, !GetAZs ""]
-      Tags: [{ Key: Name, Value: ecoraee-bd-b }, { Key: Project, Value: EcoRAEE }]
+      Tags: [{ Key: Name, Value: ecoraee-privada-b }, { Key: Project, Value: EcoRAEE }]
 
-  PublicRouteTable:
+  PublicRouteTableA:
     Type: AWS::EC2::RouteTable
     Properties:
       VpcId: !Ref Vpc
-      Tags: [{ Key: Name, Value: ecoraee-rt-publica }, { Key: Project, Value: EcoRAEE }]
-  PublicDefaultRoute:
+      Tags: [{ Key: Name, Value: ecoraee-rt-publica-a }, { Key: Project, Value: EcoRAEE }]
+  PublicDefaultRouteA:
     Type: AWS::EC2::Route
     DependsOn: IgwAttachment
     Properties:
-      RouteTableId: !Ref PublicRouteTable
+      RouteTableId: !Ref PublicRouteTableA
       DestinationCidrBlock: 0.0.0.0/0
       GatewayId: !Ref InternetGateway
   PublicSubnetARoutes:
     Type: AWS::EC2::SubnetRouteTableAssociation
-    Properties: { SubnetId: !Ref PublicSubnetA, RouteTableId: !Ref PublicRouteTable }
+    Properties: { SubnetId: !Ref PublicSubnetA, RouteTableId: !Ref PublicRouteTableA }
+  PublicRouteTableB:
+    Type: AWS::EC2::RouteTable
+    Properties:
+      VpcId: !Ref Vpc
+      Tags: [{ Key: Name, Value: ecoraee-rt-publica-b }, { Key: Project, Value: EcoRAEE }]
+  PublicDefaultRouteB:
+    Type: AWS::EC2::Route
+    DependsOn: IgwAttachment
+    Properties:
+      RouteTableId: !Ref PublicRouteTableB
+      DestinationCidrBlock: 0.0.0.0/0
+      GatewayId: !Ref InternetGateway
   PublicSubnetBRoutes:
     Type: AWS::EC2::SubnetRouteTableAssociation
-    Properties: { SubnetId: !Ref PublicSubnetB, RouteTableId: !Ref PublicRouteTable }
+    Properties: { SubnetId: !Ref PublicSubnetB, RouteTableId: !Ref PublicRouteTableB }
 
+  # Un solo NAT Gateway (en la publica A) para ahorrar: las 2 subredes privadas salen por el.
   NatEipA:
     Type: AWS::EC2::EIP
     DependsOn: IgwAttachment
     Properties:
       Domain: vpc
       Tags: [{ Key: Name, Value: ecoraee-nat-a }, { Key: Project, Value: EcoRAEE }]
-  NatEipB:
-    Type: AWS::EC2::EIP
-    DependsOn: IgwAttachment
-    Properties:
-      Domain: vpc
-      Tags: [{ Key: Name, Value: ecoraee-nat-b }, { Key: Project, Value: EcoRAEE }]
   NatGatewayA:
     Type: AWS::EC2::NatGateway
     Properties:
       AllocationId: !GetAtt NatEipA.AllocationId
       SubnetId: !Ref PublicSubnetA
       Tags: [{ Key: Name, Value: ecoraee-nat-a }, { Key: Project, Value: EcoRAEE }]
-  NatGatewayB:
-    Type: AWS::EC2::NatGateway
-    Properties:
-      AllocationId: !GetAtt NatEipB.AllocationId
-      SubnetId: !Ref PublicSubnetB
-      Tags: [{ Key: Name, Value: ecoraee-nat-b }, { Key: Project, Value: EcoRAEE }]
 
   AppRouteTableA:
     Type: AWS::EC2::RouteTable
     Properties:
       VpcId: !Ref Vpc
-      Tags: [{ Key: Name, Value: ecoraee-rt-app-a }, { Key: Project, Value: EcoRAEE }]
+      Tags: [{ Key: Name, Value: ecoraee-rt-privada-a }, { Key: Project, Value: EcoRAEE }]
   AppDefaultRouteA:
     Type: AWS::EC2::Route
     Properties:
@@ -193,28 +186,16 @@ Resources:
     Type: AWS::EC2::RouteTable
     Properties:
       VpcId: !Ref Vpc
-      Tags: [{ Key: Name, Value: ecoraee-rt-app-b }, { Key: Project, Value: EcoRAEE }]
+      Tags: [{ Key: Name, Value: ecoraee-rt-privada-b }, { Key: Project, Value: EcoRAEE }]
   AppDefaultRouteB:
     Type: AWS::EC2::Route
     Properties:
       RouteTableId: !Ref AppRouteTableB
       DestinationCidrBlock: 0.0.0.0/0
-      NatGatewayId: !Ref NatGatewayB
+      NatGatewayId: !Ref NatGatewayA
   AppSubnetBRoutes:
     Type: AWS::EC2::SubnetRouteTableAssociation
     Properties: { SubnetId: !Ref AppSubnetB, RouteTableId: !Ref AppRouteTableB }
-
-  DbRouteTable:
-    Type: AWS::EC2::RouteTable
-    Properties:
-      VpcId: !Ref Vpc
-      Tags: [{ Key: Name, Value: ecoraee-rt-bd-solo-local }, { Key: Project, Value: EcoRAEE }]
-  DbSubnetARoutes:
-    Type: AWS::EC2::SubnetRouteTableAssociation
-    Properties: { SubnetId: !Ref DbSubnetA, RouteTableId: !Ref DbRouteTable }
-  DbSubnetBRoutes:
-    Type: AWS::EC2::SubnetRouteTableAssociation
-    Properties: { SubnetId: !Ref DbSubnetB, RouteTableId: !Ref DbRouteTable }
 
   S3GatewayEndpoint:
     Type: AWS::EC2::VPCEndpoint
@@ -314,8 +295,8 @@ Resources:
   DbSubnetGroup:
     Type: AWS::RDS::DBSubnetGroup
     Properties:
-      DBSubnetGroupDescription: Subredes privadas de base de datos (2 zonas, exigido por RDS)
-      SubnetIds: [!Ref DbSubnetA, !Ref DbSubnetB]
+      DBSubnetGroupDescription: Las 2 subredes privadas (RDS exige 2 zonas; la base vive en la zona A)
+      SubnetIds: [!Ref AppSubnetA, !Ref AppSubnetB]
       Tags: [{ Key: Project, Value: EcoRAEE }]
   Database:
     Type: AWS::RDS::DBInstance
@@ -389,6 +370,255 @@ Resources:
             Action: [s3:DeleteObject, s3:DeleteObjectVersion]
             Resource: !Sub "${EvidenceBucket.Arn}/*"
 
+  # ------------------------------------------------------------------ Frontend: S3 privado + CloudFront
+  FrontendBucket:
+    Type: AWS::S3::Bucket
+    Properties:
+      BucketName: !Sub ecoraee-frontend-${AWS::AccountId}
+      OwnershipControls:
+        Rules: [{ ObjectOwnership: BucketOwnerEnforced }]
+      PublicAccessBlockConfiguration:
+        BlockPublicAcls: true
+        BlockPublicPolicy: true
+        IgnorePublicAcls: true
+        RestrictPublicBuckets: true
+      BucketEncryption:
+        ServerSideEncryptionConfiguration:
+          - ServerSideEncryptionByDefault: { SSEAlgorithm: AES256 }
+      Tags: [{ Key: Project, Value: EcoRAEE }]
+  FrontendOriginAccessControl:
+    Type: AWS::CloudFront::OriginAccessControl
+    Properties:
+      OriginAccessControlConfig:
+        Name: ecoraee-frontend-oac
+        Description: Solo CloudFront lee el bucket del frontend
+        OriginAccessControlOriginType: s3
+        SigningBehavior: always
+        SigningProtocol: sigv4
+  Distribution:
+    Type: AWS::CloudFront::Distribution
+    Properties:
+      DistributionConfig:
+        Comment: EcoRAEE Cloud - frontend en S3 y /api/* al ALB
+        Enabled: true
+        HttpVersion: http2
+        PriceClass: PriceClass_100
+        DefaultRootObject: index.html
+        Origins:
+          - Id: frontend-s3
+            DomainName: !GetAtt FrontendBucket.RegionalDomainName
+            OriginAccessControlId: !GetAtt FrontendOriginAccessControl.Id
+            S3OriginConfig: { OriginAccessIdentity: "" }
+          - Id: api-alb
+            DomainName: !GetAtt LoadBalancer.DNSName
+            CustomOriginConfig: { OriginProtocolPolicy: http-only, HTTPPort: 80 }
+        DefaultCacheBehavior:
+          TargetOriginId: frontend-s3
+          ViewerProtocolPolicy: redirect-to-https
+          AllowedMethods: [GET, HEAD]
+          Compress: true
+          CachePolicyId: 658327ea-f89d-4fab-a63d-7e88639e58f6          # Managed-CachingOptimized
+          ResponseHeadersPolicyId: 67f7725c-6f97-4210-82d7-5512b31e9d03 # Managed-SecurityHeadersPolicy
+        CacheBehaviors:
+          - PathPattern: /api/*
+            TargetOriginId: api-alb
+            ViewerProtocolPolicy: redirect-to-https
+            AllowedMethods: [GET, HEAD, OPTIONS, PUT, POST, PATCH, DELETE]
+            CachePolicyId: 4135ea2d-6df8-44a3-9df3-4b5a84be39ad          # Managed-CachingDisabled
+            OriginRequestPolicyId: b689b0a8-53d0-40ab-baf2-68738e2966ac  # Managed-AllViewerExceptHostHeader
+      Tags: [{ Key: Project, Value: EcoRAEE }]
+  FrontendBucketPolicy:
+    Type: AWS::S3::BucketPolicy
+    Properties:
+      Bucket: !Ref FrontendBucket
+      PolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Sid: SoloCloudFrontDeEstaDistribucion
+            Effect: Allow
+            Principal: { Service: cloudfront.amazonaws.com }
+            Action: s3:GetObject
+            Resource: !Sub "${FrontendBucket.Arn}/*"
+            Condition: { StringEquals: { AWS:SourceArn: !Sub "arn:${AWS::Partition}:cloudfront::${AWS::AccountId}:distribution/${Distribution}" } }
+          - Sid: SoloHTTPS
+            Effect: Deny
+            Principal: "*"
+            Action: s3:*
+            Resource: [!GetAtt FrontendBucket.Arn, !Sub "${FrontendBucket.Arn}/*"]
+            Condition: { Bool: { aws:SecureTransport: "false" } }
+
+  # ------------------------------------------------------------------ Aviso SNS (Parte 4, opcional)
+  AvisosTopic:
+    Type: AWS::SNS::Topic
+    Properties:
+      TopicName: ecoraee-avisos
+      DisplayName: EcoRAEE
+      KmsMasterKeyId: alias/aws/sns
+      Tags: [{ Key: Project, Value: EcoRAEE }]
+  AvisosSuscripcion:
+    Type: AWS::SNS::Subscription
+    Condition: ConAvisos
+    Properties:
+      TopicArn: !Ref AvisosTopic
+      Protocol: email
+      Endpoint: !Ref AvisosEmail
+
+  # ------------------------------------------------------------------ IAM: politicas propias (customer managed)
+  ApiEvidencePolicy:
+    Type: AWS::IAM::ManagedPolicy
+    Properties:
+      ManagedPolicyName: EcoRAEE-API-Evidence-RW
+      Description: La API lee y sube evidencias en evidencias/ y nunca las borra
+      PolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Sid: LeerYSubirEvidencias
+            Effect: Allow
+            Action: [s3:GetObject, s3:PutObject]
+            Resource: !Sub "${EvidenceBucket.Arn}/evidencias/*"
+          - Sid: ListarSoloLaCarpetaEvidencias
+            Effect: Allow
+            Action: s3:ListBucket
+            Resource: !GetAtt EvidenceBucket.Arn
+            Condition: { StringLike: { s3:prefix: ["evidencias/*"] } }
+          - Sid: UsarLaLlaveKMSSoloAtravesDeS3
+            Effect: Allow
+            Action: [kms:GenerateDataKey, kms:Decrypt]
+            Resource: !GetAtt ProjectKey.Arn
+            Condition: { StringEquals: { kms:ViaService: !Sub "s3.${AWS::Region}.amazonaws.com" } }
+          - Sid: NuncaBorrarEvidencias
+            Effect: Deny
+            Action: [s3:DeleteObject, s3:DeleteObjectVersion]
+            Resource: !Sub "${EvidenceBucket.Arn}/*"
+  ApiSecretPolicy:
+    Type: AWS::IAM::ManagedPolicy
+    Properties:
+      ManagedPolicyName: EcoRAEE-API-SecretRead
+      Description: La API lee solo su usuario de base y la clave JWT
+      PolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Sid: LeerSoloLosSecretosDeLaApp
+            Effect: Allow
+            Action: [secretsmanager:GetSecretValue, secretsmanager:DescribeSecret]
+            Resource: [!Ref DbAppSecret, !Ref JwtSecret]
+          - Sid: DescifrarSoloAtravesDeSecretsManager
+            Effect: Allow
+            Action: kms:Decrypt
+            Resource: !GetAtt ProjectKey.Arn
+            Condition: { StringEquals: { kms:ViaService: !Sub "secretsmanager.${AWS::Region}.amazonaws.com" } }
+  ApiAvisosPolicy:
+    Type: AWS::IAM::ManagedPolicy
+    Properties:
+      ManagedPolicyName: EcoRAEE-API-Avisos-Publish
+      Description: La API solo publica en el tema ecoraee-avisos
+      PolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Sid: PublicarSoloEnElTemaDeAvisos
+            Effect: Allow
+            Action: sns:Publish
+            Resource: !Ref AvisosTopic
+  FrontendDeployPolicy:
+    Type: AWS::IAM::ManagedPolicy
+    Properties:
+      ManagedPolicyName: EcoRAEE-Frontend-Deploy
+      Description: Subir el frontend al bucket y refrescar la cache de CloudFront
+      PolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Sid: VerLaListaDeBucketsEnLaConsola
+            Effect: Allow
+            Action: [s3:ListAllMyBuckets, s3:GetBucketLocation]
+            Resource: "*"
+          - Sid: ListarElBucketDelFrontend
+            Effect: Allow
+            Action: s3:ListBucket
+            Resource: !GetAtt FrontendBucket.Arn
+          - Sid: SubirYReemplazarArchivosDelFrontend
+            Effect: Allow
+            Action: [s3:GetObject, s3:PutObject, s3:DeleteObject]
+            Resource: !Sub "${FrontendBucket.Arn}/*"
+          - Sid: RefrescarLaCacheDeCloudFront
+            Effect: Allow
+            Action: [cloudfront:CreateInvalidation, cloudfront:GetInvalidation, cloudfront:ListInvalidations]
+            Resource: !Sub "arn:${AWS::Partition}:cloudfront::${AWS::AccountId}:distribution/${Distribution}"
+  BackendOperacionPolicy:
+    Type: AWS::IAM::ManagedPolicy
+    Properties:
+      ManagedPolicyName: EcoRAEE-Backend-Operacion
+      Description: Entrar a las EC2 por Session Manager, cargar la base, escalar el ASG y revisar evidencias
+      PolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Sid: SessionManagerSoloEnEC2DelProyecto
+            Effect: Allow
+            Action: ssm:StartSession
+            Resource: !Sub "arn:${AWS::Partition}:ec2:${AWS::Region}:${AWS::AccountId}:instance/*"
+            Condition: { StringEquals: { aws:ResourceTag/Project: EcoRAEE } }
+          - Sid: DocumentoDeSesion
+            Effect: Allow
+            Action: ssm:StartSession
+            Resource: !Sub "arn:${AWS::Partition}:ssm:${AWS::Region}::document/SSM-SessionManagerRunShell"
+          - Sid: CerrarSoloSusSesiones
+            Effect: Allow
+            Action: [ssm:TerminateSession, ssm:ResumeSession]
+            Resource: !Sub "arn:${AWS::Partition}:ssm:*:${AWS::AccountId}:session/${!aws:username}-*"
+          - Sid: VerSesionesEInstancias
+            Effect: Allow
+            Action: [ssm:DescribeSessions, ssm:DescribeInstanceInformation, ssm:DescribeInstanceProperties, ssm:GetConnectionStatus]
+            Resource: "*"
+          - Sid: LeerSecretosDeLaBaseParaCargarScripts
+            Effect: Allow
+            Action: [secretsmanager:GetSecretValue, secretsmanager:DescribeSecret]
+            Resource: [!Ref DbMasterSecret, !Ref DbAppSecret]
+          - Sid: VerLaListaDeSecretos
+            Effect: Allow
+            Action: secretsmanager:ListSecrets
+            Resource: "*"
+          - Sid: EscalarSoloElASGDelProyecto
+            Effect: Allow
+            Action: [autoscaling:SetDesiredCapacity, autoscaling:UpdateAutoScalingGroup]
+            Resource: "*"
+            Condition: { StringEquals: { autoscaling:ResourceTag/Project: EcoRAEE } }
+          - Sid: LeerEvidencias
+            Effect: Allow
+            Action: [s3:ListBucket, s3:GetObject]
+            Resource: [!GetAtt EvidenceBucket.Arn, !Sub "${EvidenceBucket.Arn}/*"]
+          - Sid: DescifrarSoloAtravesDeS3YSecretsManager
+            Effect: Allow
+            Action: kms:Decrypt
+            Resource: !GetAtt ProjectKey.Arn
+            Condition:
+              StringEquals:
+                kms:ViaService: [!Sub "s3.${AWS::Region}.amazonaws.com", !Sub "secretsmanager.${AWS::Region}.amazonaws.com"]
+
+  # ------------------------------------------------------------------ IAM: grupos del equipo (los usuarios se crean en la consola)
+  AdminGroup:
+    Type: AWS::IAM::Group
+    Properties:
+      GroupName: EcoRAEE-Admin
+      ManagedPolicyArns:
+        - !Sub arn:${AWS::Partition}:iam::aws:policy/AdministratorAccess
+  FrontendGroup:
+    Type: AWS::IAM::Group
+    Properties:
+      GroupName: EcoRAEE-Frontend
+      ManagedPolicyArns:
+        - !Sub arn:${AWS::Partition}:iam::aws:policy/CloudFrontReadOnlyAccess
+        - !Sub arn:${AWS::Partition}:iam::aws:policy/IAMUserChangePassword
+        - !Ref FrontendDeployPolicy
+  BackendGroup:
+    Type: AWS::IAM::Group
+    Properties:
+      GroupName: EcoRAEE-Backend
+      ManagedPolicyArns:
+        - !Sub arn:${AWS::Partition}:iam::aws:policy/AmazonEC2ReadOnlyAccess
+        - !Sub arn:${AWS::Partition}:iam::aws:policy/AmazonRDSReadOnlyAccess
+        - !Sub arn:${AWS::Partition}:iam::aws:policy/CloudWatchReadOnlyAccess
+        - !Sub arn:${AWS::Partition}:iam::aws:policy/IAMUserChangePassword
+        - !Ref BackendOperacionPolicy
+
   # ------------------------------------------------------------------ IAM de la EC2 (minimo privilegio)
   ApiRole:
     Type: AWS::IAM::Role
@@ -404,42 +634,9 @@ Resources:
       ManagedPolicyArns:
         - !Sub arn:${AWS::Partition}:iam::aws:policy/AmazonSSMManagedInstanceCore
         - !Sub arn:${AWS::Partition}:iam::aws:policy/CloudWatchAgentServerPolicy
-      Policies:
-        - PolicyName: EcoRAEE-API-Evidence-RW
-          PolicyDocument:
-            Version: "2012-10-17"
-            Statement:
-              - Sid: LeerYSubirEvidencias
-                Effect: Allow
-                Action: [s3:GetObject, s3:PutObject]
-                Resource: !Sub "${EvidenceBucket.Arn}/evidencias/*"
-              - Sid: ListarSoloLaCarpetaEvidencias
-                Effect: Allow
-                Action: s3:ListBucket
-                Resource: !GetAtt EvidenceBucket.Arn
-                Condition: { StringLike: { s3:prefix: ["evidencias/*"] } }
-              - Sid: UsarLaLlaveKMSSoloAtravesDeS3
-                Effect: Allow
-                Action: [kms:GenerateDataKey, kms:Decrypt]
-                Resource: !GetAtt ProjectKey.Arn
-                Condition: { StringEquals: { kms:ViaService: !Sub "s3.${AWS::Region}.amazonaws.com" } }
-              - Sid: NuncaBorrarEvidencias
-                Effect: Deny
-                Action: [s3:DeleteObject, s3:DeleteObjectVersion]
-                Resource: !Sub "${EvidenceBucket.Arn}/*"
-        - PolicyName: EcoRAEE-API-SecretRead
-          PolicyDocument:
-            Version: "2012-10-17"
-            Statement:
-              - Sid: LeerSoloLosSecretosDeLaApp
-                Effect: Allow
-                Action: [secretsmanager:GetSecretValue, secretsmanager:DescribeSecret]
-                Resource: [!Ref DbAppSecret, !Ref JwtSecret]
-              - Sid: DescifrarSoloAtravesDeSecretsManager
-                Effect: Allow
-                Action: kms:Decrypt
-                Resource: !GetAtt ProjectKey.Arn
-                Condition: { StringEquals: { kms:ViaService: !Sub "secretsmanager.${AWS::Region}.amazonaws.com" } }
+        - !Ref ApiEvidencePolicy
+        - !Ref ApiSecretPolicy
+        - !Ref ApiAvisosPolicy
       Tags: [{ Key: Project, Value: EcoRAEE }]
   ApiInstanceProfile:
     Type: AWS::IAM::InstanceProfile
@@ -504,6 +701,8 @@ Resources:
               JWT_SECRET=$JWT
               EVIDENCE_BUCKET=${EvidenceBucket}
               AWS_REGION=${AWS::Region}
+              SNS_TOPIC_ARN=${AvisosTopic}
+              PROXY_SALTOS=2
               EOF
               mkdir -p /var/log/ecoraee /opt/ecoraee/app/backend/uploads
               chown -R ecoraee:ecoraee /opt/ecoraee /var/log/ecoraee
@@ -556,7 +755,7 @@ Resources:
       Tags: [{ Key: Project, Value: EcoRAEE }]
   LoadBalancer:
     Type: AWS::ElasticLoadBalancingV2::LoadBalancer
-    DependsOn: PublicDefaultRoute
+    DependsOn: [PublicDefaultRouteA, PublicDefaultRouteB]
     Properties:
       Name: ecoraee-alb
       Scheme: internet-facing
@@ -675,11 +874,25 @@ Resources:
 
 Outputs:
   AppUrl:
-    Description: Direccion de la aplicacion (abrir en el navegador)
-    Value: !Sub http://${LoadBalancer.DNSName}
+    Description: Direccion de la aplicacion (frontend en S3 por CloudFront, HTTPS)
+    Value: !Sub https://${Distribution.DomainName}
   HealthUrl:
     Description: Comprobacion de API y base (CP-10)
-    Value: !Sub http://${LoadBalancer.DNSName}/api/health
+    Value: !Sub https://${Distribution.DomainName}/api/health
+  AlbUrl:
+    Description: Balanceador directo (solo pruebas; la app oficial es AppUrl)
+    Value: !Sub http://${LoadBalancer.DNSName}
+  FrontendBucketName:
+    Description: Aqui se suben los archivos de la carpeta frontend/
+    Value: !Ref FrontendBucket
+  DistributionId:
+    Description: Para refrescar la cache (Invalidation /*) despues de subir el frontend
+    Value: !Ref Distribution
+  AvisosTopicArn:
+    Value: !Ref AvisosTopic
+  GruposIAM:
+    Description: Agregar los usuarios del equipo en IAM > User groups
+    Value: EcoRAEE-Admin, EcoRAEE-Frontend, EcoRAEE-Backend
   DbEndpoint:
     Description: Endpoint privado de RDS (solo accesible desde la VPC)
     Value: !GetAtt Database.Endpoint.Address
