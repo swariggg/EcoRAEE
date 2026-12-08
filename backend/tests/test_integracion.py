@@ -1,12 +1,12 @@
 """Pruebas de integración: API + SQL Server real (Parte 4 del segundo avance).
 
-Requisitos: la base EcoRaEE_CLOUD creada con 01_esquema, 02_datos y 05_usuarios_demo,
+Requisitos: la base EcoRaEE_CLOUD creada con 01_DDL, 02_DML y 12_usuarios_demo,
 y el archivo backend/.env configurado. Ejecutar desde backend/:
     python -m pytest -v
 Las pruebas crean sus propios datos (solicitud, equipos y un centro de acopio de
 prueba con capacidad amplia), así que se pueden repetir sin que se llene el
 Acopio Campus Norte de la demo. Para dejar la base limpia antes de presentar,
-vuelva a ejecutar 01_esquema, 02_datos y 05_usuarios_demo.
+vuelva a ejecutar 01_DDL, 02_DML y 12_usuarios_demo.
 """
 import io
 import struct

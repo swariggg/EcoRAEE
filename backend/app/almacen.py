@@ -39,7 +39,7 @@ def guardar(nombre: str, datos: bytes, tipo: str) -> None:
 
 
 def tiene_archivo(url: str) -> bool:
-    """False para los datos de ejemplo de 02_datos.sql, que no tienen archivo real."""
+    """False para los datos de ejemplo de 02_DML.sql, que no tienen archivo real."""
     return url.startswith("local://") or bool(config.EVIDENCE_BUCKET) and url.startswith(_prefijo_s3())
 
 
