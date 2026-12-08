@@ -2,8 +2,8 @@ from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel, Field
 
 from .. import config
-from ..db import ejecutar, get_db, uno
-from ..seguridad import crear_token, registrar_fallo, usuario_actual, verificar_bloqueo, verificar_password
+from ..db import auditar, get_db, uno
+from ..seguridad import SQL_SESION, crear_token, registrar_fallo, usuario_actual, verificar_bloqueo, verificar_password
 
 router = APIRouter(prefix="/api/auth", tags=["Autenticación"])
 
@@ -28,18 +28,14 @@ def login(datos: Login, request: Request, cn=Depends(get_db)):
     correo = datos.correo.strip().lower()
     claves = (correo, "ip:" + ip_cliente(request))
     verificar_bloqueo(*claves)
-    u = uno(cn, """SELECT u.id_usuario, u.id_rol, r.nombre_rol, u.nombres, u.apellidos,
-                          u.correo_institucional, u.hash_password, u.activo
-                   FROM usuario u JOIN rol r ON r.id_rol = u.id_rol
-                   WHERE LOWER(u.correo_institucional) = ?""", correo)
+    u = uno(cn, SQL_SESION.replace("u.activo", "u.activo, u.hash_password", 1)
+            + " WHERE LOWER(u.correo_institucional) = ?", correo)
     if not u or not u["activo"] or not verificar_password(datos.password, u["hash_password"]):
         # Mismo mensaje en todos los casos: no revela si el correo existe.
         registrar_fallo(*claves)
-        ejecutar(cn, "INSERT INTO auditoria (tabla_afectada, operacion, detalle, id_usuario) VALUES (?, ?, ?, ?)",
-                 "usuario", "LOGIN_FALLIDO", f"Intento fallido para {correo[:120]}", u["id_usuario"] if u else None)
+        auditar(cn, "usuario", "LOGIN_FALLIDO", f"Intento fallido para {correo[:120]}", u["id_usuario"] if u else None)
         raise HTTPException(401, "Correo o contraseña incorrectos.")
-    ejecutar(cn, "INSERT INTO auditoria (tabla_afectada, operacion, detalle, id_usuario) VALUES (?, ?, ?, ?)",
-             "usuario", "LOGIN", "Inicio de sesión", u["id_usuario"])
+    auditar(cn, "usuario", "LOGIN", "Inicio de sesión", u["id_usuario"])
     u.pop("hash_password")
     return {"token": crear_token(u), "usuario": u}
 

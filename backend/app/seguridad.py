@@ -28,11 +28,10 @@ ROLES = {
     "REA": "Reacondicionador/reciclador",
     "BEN": "Entidad beneficiaria",
 }
-PERSONAL = ("ADM", "OPE", "TEC", "COO", "REA", "BEN")      # todos menos el generador
 INTERNOS = ("ADM", "OPE", "TEC", "COO")                    # personal de la universidad
-EXTERNOS = ("REA", "BEN")
+EXTERNOS = ("REA", "BEN")                                  # entidades que reciben equipos
 # Quienes operan el proceso. El administrador gestiona catálogos, usuarios, roles, centros y parámetros (PDF 6.1), no opera.
-OPERAN = ("OPE", "TEC", "COO", "REA", "BEN")                                  # entidades que reciben equipos
+OPERAN = ("OPE", "TEC", "COO", "REA", "BEN")
 
 # RNF-10 (acceso proporcional): una entidad externa solo ve los equipos que se enviaron a su
 # organización. Fragmento para filtrar por d.id_dispositivo (un parámetro: id_organizacion).
@@ -42,6 +41,11 @@ SQL_ASIGNADO_A_ORG = """EXISTS (SELECT 1 FROM transferencia tx JOIN destino dx O
 
 def asignado_a_org(col: str = "d.id_dispositivo") -> str:
     return SQL_ASIGNADO_A_ORG.format(col=col)
+
+# Datos del usuario que la API usa en cada petición (login y token).
+SQL_SESION = """SELECT u.id_usuario, u.id_rol, r.nombre_rol, u.nombres, u.apellidos,
+       u.correo_institucional, u.id_organizacion, u.activo
+FROM usuario u JOIN rol r ON r.id_rol = u.id_rol"""
 
 _bearer = HTTPBearer(auto_error=False)
 _intentos: dict[str, deque] = defaultdict(deque)
@@ -94,9 +98,7 @@ def usuario_actual(cred: HTTPAuthorizationCredentials | None = Depends(_bearer),
         raise HTTPException(401, "La sesión expiró. Inicie sesión de nuevo.")
     except jwt.PyJWTError:
         raise HTTPException(401, "Token inválido.")
-    u = uno(cn, """SELECT u.id_usuario, u.id_rol, r.nombre_rol, u.nombres, u.apellidos,
-                          u.correo_institucional, u.id_organizacion, u.activo
-                   FROM usuario u JOIN rol r ON r.id_rol = u.id_rol WHERE u.id_usuario = ?""", datos["sub"])
+    u = uno(cn, SQL_SESION + " WHERE u.id_usuario = ?", datos["sub"])
     if not u or not u["activo"]:
         raise HTTPException(401, "El usuario no existe o está inactivo.")
     return u

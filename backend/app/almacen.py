@@ -8,16 +8,11 @@ El bucket es privado: la API lee el archivo y lo entrega solo si RN-07 lo permit
 from pathlib import Path
 
 from . import config
-
-_s3 = None
+from .aws import cliente
 
 
 def _cliente():
-    global _s3
-    if _s3 is None:
-        import boto3                         # solo hace falta en AWS
-        _s3 = boto3.client("s3", region_name=config.AWS_REGION or None)
-    return _s3
+    return cliente("s3")
 
 
 def _prefijo_s3() -> str:

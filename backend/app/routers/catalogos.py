@@ -87,10 +87,17 @@ def _guardar_categorias(cn, id_marca: str, categorias: list[str]):
 def _crear(nombre: str):
     c, Modelo = CATALOGOS[nombre], MODELOS[nombre]
 
-    def crear(datos: Modelo, cn=Depends(get_db), _: dict = Depends(requiere("ADM"))):  # type: ignore[valid-type]
+    def separar(datos: BaseModel) -> tuple[dict, list[str] | None]:
+        """Columnas de la tabla y, solo en marcas, la lista de categorías (va a categoria_marca)."""
         valores = _limpio(datos)
-        categorias = datos.model_dump().get("categorias") if nombre == "marcas" else None
         valores.pop("categorias", None)
+        return valores, (datos.model_dump().get("categorias") if nombre == "marcas" else None)
+
+    def leer(cn, id: str) -> dict:
+        return _marca(cn, id) if nombre == "marcas" else uno(cn, f"SELECT * FROM {c['tabla']} WHERE {c['pk']} = ?", id)
+
+    def crear(datos: Modelo, cn=Depends(get_db), _: dict = Depends(requiere("ADM"))):  # type: ignore[valid-type]
+        valores, categorias = separar(datos)
         nuevo = siguiente_id(cn, c["tabla"], c["pk"], c["prefijo"])
         cols = [c["pk"], *valores]
         with transaccion(cn):
@@ -98,19 +105,17 @@ def _crear(nombre: str):
                      nuevo, *valores.values())
             if categorias:
                 _guardar_categorias(cn, nuevo, categorias)
-        return _marca(cn, nuevo) if nombre == "marcas" else uno(cn, f"SELECT * FROM {c['tabla']} WHERE {c['pk']} = ?", nuevo)
+        return leer(cn, nuevo)
 
     def actualizar(id: str, datos: Modelo, cn=Depends(get_db), _: dict = Depends(requiere("ADM"))):  # type: ignore[valid-type]
-        valores = _limpio(datos)
-        categorias = datos.model_dump().get("categorias") if nombre == "marcas" else None
-        valores.pop("categorias", None)
+        valores, categorias = separar(datos)
         sets = ", ".join(f"{k} = ?" for k in valores)
         with transaccion(cn):
             if ejecutar(cn, f"UPDATE {c['tabla']} SET {sets} WHERE {c['pk']} = ?", *valores.values(), id) == 0:
                 raise HTTPException(404, "Registro no encontrado.")
             if categorias is not None:
                 _guardar_categorias(cn, id, categorias)
-        return _marca(cn, id) if nombre == "marcas" else uno(cn, f"SELECT * FROM {c['tabla']} WHERE {c['pk']} = ?", id)
+        return leer(cn, id)
 
     return crear, actualizar
 

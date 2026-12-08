@@ -71,6 +71,11 @@ def ver(id: str, cn=Depends(get_db), _: dict = Depends(requiere(*INTERNOS))):
     return _detalle(cn, id)
 
 
+def _insertar_arista(cn, id: str, nro: int, origen: str, destino: str, capacidad: Decimal):
+    ejecutar(cn, "INSERT INTO arista (id_escenario, nro_arista, id_nodo_origen, id_nodo_destino, capacidad_kg) VALUES (?, ?, ?, ?, ?)",
+             id, nro, origen, destino, capacidad)
+
+
 def _guardar_aristas(cn, id: str, aristas: list[Arista]):
     vistos = set()
     for i, a in enumerate(aristas, start=1):
@@ -78,8 +83,7 @@ def _guardar_aristas(cn, id: str, aristas: list[Arista]):
         if par in vistos:
             raise HTTPException(422, f"La arista {par[0]} -> {par[1]} está repetida.")
         vistos.add(par)
-        ejecutar(cn, "INSERT INTO arista (id_escenario, nro_arista, id_nodo_origen, id_nodo_destino, capacidad_kg) VALUES (?, ?, ?, ?, ?)",
-                 id, i, a.id_nodo_origen, a.id_nodo_destino, a.capacidad_kg)
+        _insertar_arista(cn, id, i, a.id_nodo_origen, a.id_nodo_destino, a.capacidad_kg)
 
 
 @router.post("/escenarios", status_code=201)
@@ -120,8 +124,7 @@ def actualizar(id: str, d: Escenario, cn=Depends(get_db), _: dict = Depends(requ
                              a.capacidad_kg, id, actuales[par])
                 else:
                     siguiente += 1
-                    ejecutar(cn, "INSERT INTO arista (id_escenario, nro_arista, id_nodo_origen, id_nodo_destino, capacidad_kg) VALUES (?, ?, ?, ?, ?)",
-                             id, siguiente, par[0], par[1], a.capacidad_kg)
+                    _insertar_arista(cn, id, siguiente, par[0], par[1], a.capacidad_kg)
     return _detalle(cn, id)
 
 

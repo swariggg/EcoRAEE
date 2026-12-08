@@ -20,8 +20,8 @@ logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name
 
 app = FastAPI(
     title="EcoRAEE Cloud API",
-    version="0.2.0",
-    description="API local del segundo avance: trazabilidad de RAEE con SQL Server.",
+    version="0.3.0",
+    description="API de EcoRAEE Cloud: trazabilidad de RAEE con SQL Server.",
 )
 app.add_middleware(CORSMiddleware, allow_origins=config.CORS_ORIGINS, allow_credentials=False,
                    allow_methods=["*"], allow_headers=["Authorization", "Content-Type"])

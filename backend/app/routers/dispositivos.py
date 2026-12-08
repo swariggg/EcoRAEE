@@ -6,7 +6,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field, model_validator
 
 from .. import avisos
-from ..db import ejecutar, get_db, siguiente_id, todos, uno
+from ..db import donde, ejecutar, get_db, siguiente_id, todos, uno
 from ..seguridad import EXTERNOS, asignado_a_org, requiere, usuario_actual
 
 router = APIRouter(prefix="/api/dispositivos", tags=["Dispositivos y trazabilidad"])
@@ -50,10 +50,6 @@ class DispositivoNuevo(BaseModel):
         elif self.peso_kg is None:
             raise ValueError("Indique el peso del equipo.")
         return self
-
-
-class DispositivoEditar(DispositivoNuevo):
-    pass
 
 
 class Ubicacion(BaseModel):
@@ -129,7 +125,7 @@ def listar(estado: Optional[str] = None, centro: Optional[str] = None, categoria
     if q:
         cond.append("(d.id_dispositivo LIKE ? OR d.codigo_qr LIKE ? OR d.numero_serie LIKE ? OR d.modelo LIKE ?)")
         p += [f"%{q.strip()}%"] * 4
-    sql = SQL_DISP + ((" WHERE " + " AND ".join(cond)) if cond else "")
+    sql = SQL_DISP + donde(cond)
     filas = todos(cn, f"SELECT * FROM ({sql}) x" + (" WHERE x.clasificacion = ?" if clasificacion else "")
                   + " ORDER BY LEN(x.id_dispositivo), x.id_dispositivo" + (" OFFSET 0 ROWS FETCH NEXT ? ROWS ONLY" if limite else ""),
                   *p, *([clasificacion] if clasificacion else []), *([limite] if limite else []))
@@ -182,12 +178,10 @@ def ver(id: str, cn=Depends(get_db), u: dict = Depends(usuario_actual)):
 
 
 @router.put("/{id}")
-def actualizar(id: str, d: DispositivoEditar, cn=Depends(get_db), u: dict = Depends(requiere("GEN", "OPE"))):
-    actual = obtener(cn, id, u)
+def actualizar(id: str, d: DispositivoNuevo, cn=Depends(get_db), u: dict = Depends(requiere("GEN", "OPE"))):
+    actual = obtener(cn, id, u)              # un generador solo llega aquí con sus propios equipos (403 si no)
     if actual["estado_actual"] != "Registrado":
         raise HTTPException(409, "Solo se editan los datos de un equipo en estado Registrado (antes de recolectarlo).")
-    if u["id_rol"] == "GEN" and actual["id_usuario_generador"] != u["id_usuario"]:
-        raise HTTPException(403, "Solo el generador puede editar su equipo.")
     validar_marca(cn, d.id_categoria, d.id_marca)
     ejecutar(cn, """UPDATE dispositivo SET id_categoria = ?, id_marca = ?, numero_serie = ?, modelo = ?, peso_kg = ?
                     WHERE id_dispositivo = ? AND estado_actual = 'Registrado'""",

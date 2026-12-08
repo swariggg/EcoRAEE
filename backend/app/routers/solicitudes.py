@@ -1,17 +1,16 @@
 """Solicitudes de entrega, lotes, recolección y recepción en el centro."""
 from datetime import date, datetime
-from decimal import Decimal
 from typing import Literal, Optional
 
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 
-from ..db import ejecutar, get_db, siguiente_id, todos, transaccion, uno
-from ..seguridad import requiere, usuario_actual
+from ..db import auditar, donde, ejecutar, get_db, siguiente_id, todos, transaccion, uno
+from ..seguridad import requiere
+from .dispositivos import DispositivoNuevo, insertar_dispositivo
 
 # Las entidades externas (REA, BEN) no participan en las solicitudes (RNF-10).
 VEN_SOLICITUDES = ("GEN", "OPE", "TEC", "COO")
-from .dispositivos import DispositivoNuevo, insertar_dispositivo
 
 router = APIRouter(prefix="/api/solicitudes", tags=["Solicitudes, lotes y recepción"])
 
@@ -97,8 +96,7 @@ def listar(estado: Optional[str] = None, cn=Depends(get_db), u: dict = Depends(r
         cond.append("s.id_usuario_generador = ?"); p.append(u["id_usuario"])
     if estado:
         cond.append("s.estado_solicitud = ?"); p.append(estado)
-    where = (" WHERE " + " AND ".join(cond)) if cond else ""
-    return todos(cn, SQL_SOL + where + " ORDER BY s.fecha_solicitud DESC, s.id_solicitud DESC", *p)
+    return todos(cn, SQL_SOL + donde(cond) + " ORDER BY s.fecha_solicitud DESC, s.id_solicitud DESC", *p)
 
 
 @router.get("/{id}")
@@ -169,8 +167,7 @@ def cancelar(id: str, cn=Depends(get_db), u: dict = Depends(requiere("GEN", "OPE
     s = obtener_solicitud(cn, id, u)
     _pendiente_y_propia(s, u)
     ejecutar(cn, "UPDATE solicitud SET estado_solicitud = 'Cancelada' WHERE id_solicitud = ?", id)
-    ejecutar(cn, "INSERT INTO auditoria (tabla_afectada, operacion, detalle, id_usuario) VALUES ('solicitud', 'CANCELAR', ?, ?)",
-             f"Solicitud {id} cancelada", u["id_usuario"])
+    auditar(cn, "solicitud", "CANCELAR", f"Solicitud {id} cancelada", u["id_usuario"])
     return {"id_solicitud": id, "estado_solicitud": "Cancelada"}
 
 

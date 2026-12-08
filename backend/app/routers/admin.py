@@ -5,7 +5,7 @@ from typing import Optional
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 
-from ..db import ejecutar, get_db, siguiente_id, todos, transaccion, uno
+from ..db import auditar, donde, ejecutar, get_db, siguiente_id, todos, transaccion, uno
 from ..seguridad import ROLES, hash_password, requiere, usuario_actual
 
 router = APIRouter(prefix="/api", tags=["Centros, destinos y usuarios"])
@@ -149,14 +149,10 @@ def _validar_rol(rol: str):
 @router.get("/usuarios")
 def listar_usuarios(rol: Optional[str] = None, cn=Depends(get_db), u: dict = Depends(requiere("ADM", "OPE", "COO"))):
     # Los coordinadores y operadores necesitan ver técnicos/operadores para asignar tareas.
-    if u["id_rol"] == "ADM":
-        sql, p = SQL_USUARIOS, []
-    else:
-        sql, p = SQL_USUARIOS + " WHERE u.activo = 1", []
+    cond, p = ([] if u["id_rol"] == "ADM" else ["u.activo = 1"]), []
     if rol:
-        sql += (" AND" if "WHERE" in sql else " WHERE") + " u.id_rol = ?"
-        p.append(rol)
-    return todos(cn, sql + " ORDER BY u.id_rol, u.apellidos", *p)
+        cond.append("u.id_rol = ?"); p.append(rol)
+    return todos(cn, SQL_USUARIOS + donde(cond) + " ORDER BY u.id_rol, u.apellidos", *p)
 
 
 @router.post("/usuarios", status_code=201)
@@ -195,6 +191,5 @@ def desactivar_usuario(id: str, cn=Depends(get_db), yo: dict = Depends(requiere(
         raise HTTPException(409, "No puede desactivarse a sí mismo.")
     if ejecutar(cn, "UPDATE usuario SET activo = 0 WHERE id_usuario = ?", id) == 0:
         raise HTTPException(404, "Usuario no encontrado.")
-    ejecutar(cn, "INSERT INTO auditoria (tabla_afectada, operacion, detalle, id_usuario) VALUES ('usuario', 'DESACTIVAR', ?, ?)",
-             f"Usuario {id} desactivado", yo["id_usuario"])
+    auditar(cn, "usuario", "DESACTIVAR", f"Usuario {id} desactivado", yo["id_usuario"])
     return {"id_usuario": id, "activo": False}

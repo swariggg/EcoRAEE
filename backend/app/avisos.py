@@ -7,17 +7,9 @@ Si SNS falla, el cierre del dispositivo igual queda guardado: el aviso es inform
 import logging
 
 from . import config
+from .aws import cliente
 
 log = logging.getLogger("ecoraee.avisos")
-_sns = None
-
-
-def _cliente():
-    global _sns
-    if _sns is None:
-        import boto3                         # solo hace falta en AWS
-        _sns = boto3.client("sns", region_name=config.AWS_REGION or None)
-    return _sns
 
 
 def enviar(asunto: str, mensaje: str) -> bool:
@@ -25,7 +17,7 @@ def enviar(asunto: str, mensaje: str) -> bool:
     if not config.SNS_TOPIC_ARN:
         return False
     try:
-        _cliente().publish(TopicArn=config.SNS_TOPIC_ARN, Subject=asunto[:100], Message=mensaje)
+        cliente("sns").publish(TopicArn=config.SNS_TOPIC_ARN, Subject=asunto[:100], Message=mensaje)
         return True
     except Exception:                         # noqa: BLE001  el aviso nunca rompe la operación
         log.exception("No se pudo enviar el aviso SNS")

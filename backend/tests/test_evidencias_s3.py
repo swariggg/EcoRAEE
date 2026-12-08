@@ -11,7 +11,9 @@ from fastapi.testclient import TestClient
 moto = pytest.importorskip("moto")
 import boto3  # noqa: E402
 
-from app import almacen, config  # noqa: E402
+from app.aws import cliente as aws_cliente  # noqa: E402
+
+from app import config  # noqa: E402
 from app.db import conectar, uno  # noqa: E402
 from app.main import app  # noqa: E402
 from test_integracion import COO, h, png_unico  # noqa: E402
@@ -25,10 +27,10 @@ def s3(monkeypatch):
     monkeypatch.setenv("AWS_SECRET_ACCESS_KEY", "prueba")
     monkeypatch.setattr(config, "EVIDENCE_BUCKET", BUCKET)
     monkeypatch.setattr(config, "AWS_REGION", "us-east-1")
-    monkeypatch.setattr(almacen, "_s3", None)
+    aws_cliente.cache_clear()
     with moto.mock_aws():
         yield boto3.client("s3", region_name="us-east-1")
-    almacen._s3 = None
+    aws_cliente.cache_clear()
 
 
 def _subir(cliente, datos):

@@ -34,8 +34,7 @@ def cadena_conexion() -> str:
 
 
 def conectar() -> pyodbc.Connection:
-    cn = pyodbc.connect(cadena_conexion(), autocommit=True, timeout=10)
-    return cn
+    return pyodbc.connect(cadena_conexion(), autocommit=True, timeout=10)
 
 
 def get_db():
@@ -73,6 +72,17 @@ def ejecutar(cn, sql: str, *params) -> int:
     while cur.nextset():
         pass
     return n
+
+
+def donde(cond: list[str]) -> str:
+    """Arma el WHERE de los listados con filtros opcionales ('' si no hay filtros)."""
+    return (" WHERE " + " AND ".join(cond)) if cond else ""
+
+
+def auditar(cn, tabla: str, operacion: str, detalle: str, id_usuario: str | None) -> None:
+    """Deja constancia en la tabla auditoria (7.6). detalle se corta a 300 caracteres (largo de la columna)."""
+    ejecutar(cn, "INSERT INTO auditoria (tabla_afectada, operacion, detalle, id_usuario) VALUES (?, ?, ?, ?)",
+             tabla, operacion, detalle[:300], id_usuario)
 
 
 @contextmanager
