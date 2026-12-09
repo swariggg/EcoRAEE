@@ -5,7 +5,7 @@ from typing import Literal, Optional
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field, model_validator
 
-from .. import avisos
+from .. import almacen, avisos
 from ..db import donde, ejecutar, get_db, siguiente_id, todos, uno
 from ..seguridad import EXTERNOS, asignado_a_org, requiere, usuario_actual
 
@@ -168,12 +168,17 @@ def ver(id: str, cn=Depends(get_db), u: dict = Depends(usuario_actual)):
                                        WHERE t.id_dispositivo = ? ORDER BY t.fecha_transferencia""", i)
     if u["id_rol"] != "GEN":
         d["evidencias"] = todos(cn, """SELECT ev.id_evidencia, ev.tipo_documento, ev.nivel_acceso, ev.fecha_carga,
-                                             ev.id_transferencia, ev.id_evaluacion, ev.id_movimiento
+                                             ev.id_transferencia, ev.id_evaluacion, ev.id_movimiento, ev.url_s3
                                       FROM evidencia ev
                                       WHERE ev.id_evaluacion IN (SELECT id_evaluacion FROM evaluacion WHERE id_dispositivo = ?)
                                          OR ev.id_movimiento IN (SELECT id_movimiento FROM movimiento WHERE id_dispositivo = ?)
                                          OR ev.id_transferencia IN (SELECT id_transferencia FROM transferencia WHERE id_dispositivo = ?)
                                       ORDER BY ev.fecha_carga""", i, i, i)
+        for ev in d["evidencias"]:
+            # El tipo de archivo sale de la extensión guardada: solo una foto reemplaza el dibujo del equipo en la ficha.
+            url = ev.pop("url_s3")
+            ev["archivo_local"] = almacen.tiene_archivo(url)
+            ev["es_imagen"] = url.lower().endswith((".jpg", ".jpeg", ".png"))
     return d
 
 

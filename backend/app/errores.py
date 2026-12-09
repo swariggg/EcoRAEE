@@ -4,11 +4,15 @@ import logging
 import re
 
 import pyodbc
-from fastapi import FastAPI, HTTPException, Request
+from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
-from fastapi.responses import JSONResponse
+from fastapi.responses import FileResponse, JSONResponse
+from starlette.exceptions import HTTPException
+
+from . import config
 
 log = logging.getLogger("ecoraee")
+PAGINA_ERROR = config.FRONTEND_DIR / "error.html"
 
 # Mensajes amigables para las restricciones CHECK con nombre.
 RESTRICCIONES = {
@@ -67,7 +71,10 @@ def registrar_manejadores(app: FastAPI) -> None:
         return JSONResponse(status_code=status, content={"detalle": msg, "codigo": numero})
 
     @app.exception_handler(HTTPException)
-    async def _http(_: Request, exc: HTTPException):
+    async def _http(request: Request, exc: HTTPException):
+        # Una página del sitio que no existe (no la API) muestra la pantalla "Estás perdido".
+        if exc.status_code == 404 and not request.url.path.startswith("/api") and PAGINA_ERROR.exists():
+            return FileResponse(PAGINA_ERROR, status_code=404)
         return JSONResponse(status_code=exc.status_code, content={"detalle": exc.detail},
                             headers=getattr(exc, "headers", None))
 

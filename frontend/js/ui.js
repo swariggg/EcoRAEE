@@ -1,7 +1,7 @@
 // Utilidades de interfaz: escapar texto, formatos, insignias, tablas, modales con
 // formularios validados, confirmaciones y notificaciones.
-import { ErrorApi } from "./api.js?v=20261207c";
-import { icono, VACIO } from "./ilustraciones.js?v=20261207c";
+import { ErrorApi } from "./api.js?v=20261208a";
+import { icono, VACIO } from "./ilustraciones.js?v=20261208a";
 
 export const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 
@@ -118,6 +118,12 @@ export function formulario({ titulo, subtitulo, campos, valores = {}, boton = "G
   m.raiz.querySelector("[data-cancelar]").onclick = m.cerrar;
   form.addEventListener("submit", (e) => { e.preventDefault(); botonEnviar.click(); });
   form.querySelectorAll("input, select, textarea").forEach((el) => el.addEventListener("input", () => limpiarError(el)));
+  // La primera letra siempre en mayúscula, aunque la persona escriba en minúsculas.
+  form.querySelectorAll("[data-mayuscula]").forEach((el) => el.addEventListener("input", () => {
+    const v = el.value, i = el.selectionStart;
+    if (v && v[0] !== v[0].toUpperCase()) { el.value = v[0].toUpperCase() + v.slice(1); el.setSelectionRange(i, i); }
+  }));
+  form.querySelectorAll('input[type="file"]').forEach(vistaPreviaArchivo);
   setTimeout(() => form.querySelector("input, select, textarea")?.focus(), 30);
 
   botonEnviar.onclick = async () => {
@@ -143,6 +149,29 @@ export function formulario({ titulo, subtitulo, campos, valores = {}, boton = "G
   return m;
 }
 
+/** Muestra el nombre y una vista previa del archivo elegido: miniatura si es imagen, visor si es PDF. */
+function vistaPreviaArchivo(input) {
+  const campo = input.closest(".campo");
+  const nombre = campo.querySelector(".nombre-archivo"), caja = campo.querySelector(".vista-previa");
+  let url = null;
+  input.addEventListener("change", () => {
+    if (url) { URL.revokeObjectURL(url); url = null; }
+    const f = input.files[0];
+    caja.hidden = !f;
+    caja.replaceChildren();
+    nombre.textContent = f ? `${f.name} · ${f.size < 1048576 ? Math.max(1, Math.round(f.size / 1024)) + " KB" : (f.size / 1048576).toFixed(1) + " MB"}` : "Ningún archivo seleccionado";
+    if (!f) return;
+    url = URL.createObjectURL(f);
+    if (f.type.startsWith("image/")) {
+      const img = new Image(); img.src = url; img.alt = `Vista previa de ${f.name}`; caja.append(img);
+    } else if (f.type === "application/pdf") {
+      const pdf = document.createElement("embed"); pdf.src = url; pdf.type = "application/pdf"; caja.append(pdf);
+    } else {
+      caja.textContent = "No hay vista previa para este tipo de archivo.";
+    }
+  });
+}
+
 function campoHtml(c, valor) {
   const req = c.req ? "required" : "";
   const attrs = [
@@ -153,7 +182,8 @@ function campoHtml(c, valor) {
     c.msgPatron ? `data-msg-patron="${esc(c.msgPatron)}"` : "",
   ].join(" ");
   const id = `f-${c.n}`;
-  const etiqueta = `<label for="${id}">${esc(c.l)}${c.req ? '<span class="req">*</span>' : ""}</label>`;
+  const info = c.info ? `<span class="info" tabindex="0" role="img" aria-label="Información">${icono("info")}<span class="tip" role="tooltip">${esc(c.info)}</span></span>` : "";
+  const etiqueta = `<label for="${id}">${esc(c.l)}${c.req ? '<span class="req">*</span>' : ""}${info}</label>`;
   let control;
   if (c.tipo === "select") {
     control = `<select id="${id}" name="${c.n}" ${req}><option value="">${c.req ? "Seleccione…" : "(ninguno)"}</option>${(c.opciones || [])
@@ -162,8 +192,13 @@ function campoHtml(c, valor) {
     control = `<textarea id="${id}" name="${c.n}" ${req} ${attrs}>${esc(valor ?? "")}</textarea>`;
   } else if (c.tipo === "checkbox") {
     return `<div class="campo check ${c.completo ? "completo" : ""}"><input type="checkbox" id="${id}" name="${c.n}" ${valor ?? true ? "checked" : ""}>${etiqueta}</div>`;
+  } else if (c.tipo === "file") {
+    // El selector nativo queda oculto: un botón propio, el nombre del archivo y su vista previa (imagen o PDF).
+    control = `<div class="subida"><input id="${id}" name="${c.n}" type="file" class="sr-only" ${req} ${attrs}>
+      <label for="${id}" class="btn suave chico">${icono("mas")}Elegir archivo</label><span class="nombre-archivo">Ningún archivo seleccionado</span></div>
+      <div class="vista-previa" hidden></div>`;
   } else {
-    control = `<input id="${id}" name="${c.n}" type="${c.tipo || "text"}" ${req} ${attrs} value="${c.tipo === "file" ? "" : esc(valor ?? "")}">`;
+    control = `<input id="${id}" name="${c.n}" type="${c.tipo || "text"}" ${req} ${attrs} ${c.mayuscula ? "data-mayuscula" : ""} value="${esc(valor ?? "")}">`;
   }
   return `<div class="campo ${c.completo ? "completo" : ""}">${etiqueta}${control}${c.ayuda ? `<span class="ayuda">${esc(c.ayuda)}</span>` : ""}<span class="msg" aria-live="polite"></span></div>`;
 }
@@ -215,6 +250,7 @@ function leer(form, campos) {
     if (c.tipo === "checkbox") datos[c.n] = el.checked;
     else if (c.tipo === "file") datos[c.n] = el.files[0] || null;
     else if (c.tipo === "number") datos[c.n] = el.value === "" ? null : Number(el.value);
+    else if (c.mayuscula && el.value.trim()) datos[c.n] = el.value.trim()[0].toUpperCase() + el.value.trim().slice(1);
     else datos[c.n] = el.value.trim() === "" ? null : el.value.trim();
   }
   return datos;

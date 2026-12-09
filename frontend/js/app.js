@@ -1,7 +1,7 @@
 // Aplicación de una sola página: menú por rol, barra superior y rutas (#/ruta/id).
-import { api, cerrarSesion, sesion } from "./api.js?v=20261207c";
-import { icono, LOGO, NOMBRE } from "./ilustraciones.js?v=20261207c";
-import { esc, esqueleto, fmt, mostrarError } from "./ui.js?v=20261207c";
+import { api, cerrarSesion, sesion } from "./api.js?v=20261208a";
+import { icono, LOGO, NOMBRE } from "./ilustraciones.js?v=20261208a";
+import { esc, esqueleto, fmt, mostrarError } from "./ui.js?v=20261208a";
 
 const s = sesion();
 if (!s?.token) location.href = "login.html";
@@ -28,21 +28,21 @@ const MENU = [
   ["auditoria", "Auditoría", "auditoria", ["ADM"], "Administración"],
 ];
 const VISTAS = {
-  panel: () => import("./views/panel.js?v=20261207c"),
-  solicitudes: () => import("./views/solicitudes.js?v=20261207c"),
-  dispositivos: () => import("./views/dispositivos.js?v=20261207c"),
-  evaluaciones: () => import("./views/evaluaciones.js?v=20261207c"),
-  movimientos: () => import("./views/movimientos.js?v=20261207c"),
-  transferencias: () => import("./views/transferencias.js?v=20261207c"),
-  evidencias: () => import("./views/evidencias.js?v=20261207c"),
-  indicadores: () => import("./views/indicadores.js?v=20261207c"),
-  red: () => import("./views/red.js?v=20261207c"),
-  centros: () => import("./views/centros.js?v=20261207c"),
-  destinos: () => import("./views/destinos.js?v=20261207c"),
-  catalogos: () => import("./views/catalogos.js?v=20261207c"),
-  usuarios: () => import("./views/usuarios.js?v=20261207c"),
-  auditoria: () => import("./views/auditoria.js?v=20261207c"),
-  alertas: () => import("./views/alertas.js?v=20261207c"),
+  panel: () => import("./views/panel.js?v=20261208a"),
+  solicitudes: () => import("./views/solicitudes.js?v=20261208a"),
+  dispositivos: () => import("./views/dispositivos.js?v=20261208a"),
+  evaluaciones: () => import("./views/evaluaciones.js?v=20261208a"),
+  movimientos: () => import("./views/movimientos.js?v=20261208a"),
+  transferencias: () => import("./views/transferencias.js?v=20261208a"),
+  evidencias: () => import("./views/evidencias.js?v=20261208a"),
+  indicadores: () => import("./views/indicadores.js?v=20261208a"),
+  red: () => import("./views/red.js?v=20261208a"),
+  centros: () => import("./views/centros.js?v=20261208a"),
+  destinos: () => import("./views/destinos.js?v=20261208a"),
+  catalogos: () => import("./views/catalogos.js?v=20261208a"),
+  usuarios: () => import("./views/usuarios.js?v=20261208a"),
+  auditoria: () => import("./views/auditoria.js?v=20261208a"),
+  alertas: () => import("./views/alertas.js?v=20261208a"),
 };
 const puede = (roles) => !roles || roles.includes(rol);
 
@@ -156,8 +156,20 @@ export async function refrescarContadores() {
 }
 
 // ------------------------------------------------------------------ rutas
+/** Dirección inexistente o sección sin permiso: mensaje claro y un botón para volver al inicio. */
+function paginaPerdida(vista, codigo, motivo) {
+  document.title = "Estás perdido · EcoRAEE Cloud";
+  vista.classList.remove("entra");
+  vista.innerHTML = `<section class="perdido"><span class="numero">${esc(codigo)}</span><h1>Estás perdido</h1>
+    <p>${esc(motivo)} Puede volver al inicio y continuar desde ahí.</p>
+    <a class="btn" href="#/panel">Redirigir al inicio</a></section>`;
+  void vista.offsetWidth;
+  vista.classList.add("entra");
+}
+
 async function navegar() {
-  const [ruta = "panel", id] = location.hash.replace(/^#\/?/, "").split("?")[0].split("/");
+  const [ruta0, id] = location.hash.replace(/^#\/?/, "").split("?")[0].split("/");
+  const ruta = ruta0 || "panel";
   const params = new URLSearchParams(location.hash.split("?")[1] || "");
   const nombre = VISTAS[ruta] ? ruta : "panel";
   const item = MENU.find((m) => m[0] === nombre);
@@ -166,10 +178,8 @@ async function navegar() {
   nav.querySelectorAll(".grupo").forEach((g) => g.classList.remove("abierto"));
   nav.querySelectorAll("a").forEach((a) => a.classList.toggle("activo", a.dataset.ruta === nombre));
   nav.querySelectorAll(".grupo").forEach((g) => g.classList.toggle("activo", !!g.querySelector("a.activo")));
-  if (item && !puede(item[3])) {
-    vista.innerHTML = `<div class="cabecera"><div><h1>Sin permiso</h1></div></div><div class="tarjeta"><p class="muted">Su rol (${esc(usuario.nombre_rol)}) no puede ver esta sección.</p></div>`;
-    return;
-  }
+  if (!VISTAS[ruta]) return paginaPerdida(vista, "404", "La dirección que abrió no existe en EcoRAEE Cloud.");
+  if (item && !puede(item[3])) return paginaPerdida(vista, "403", `Su rol (${usuario.nombre_rol}) no puede ver esta sección.`);
   vista.classList.remove("entra");
   vista.innerHTML = esqueleto();
   document.title = `${item ? item[1] : "Alertas"} · EcoRAEE Cloud`;

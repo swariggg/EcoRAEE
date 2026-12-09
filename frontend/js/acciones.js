@@ -1,6 +1,6 @@
 // Acciones del ciclo de vida que se usan desde varias pantallas.
-import { api, API_BASE, catalogo, limpiarCache, sesion } from "./api.js?v=20261207c";
-import { fmt, formulario, opciones, toast } from "./ui.js?v=20261207c";
+import { api, API_BASE, catalogo, limpiarCache, sesion } from "./api.js?v=20261208a";
+import { fmt, formulario, opciones, toast } from "./ui.js?v=20261208a";
 
 export async function evaluar(idDispositivo, alTerminar) {
   const [conds, clas, previas] = await Promise.all([catalogo("/api/catalogos/condiciones"), catalogo("/api/catalogos/clasificaciones"),
@@ -66,10 +66,11 @@ export function subirEvidencia(origen, alTerminar) {
   const [clave, id] = Object.entries(origen)[0];
   const nombre = { id_transferencia: "la transferencia", id_movimiento: "el movimiento", id_evaluacion: "la evaluación" }[clave];
   formulario({
-    titulo: "Subir evidencia", subtitulo: `Foto o acta que respalda ${nombre} ${id}. En local se guarda en backend/uploads (luego irá a S3).`, boton: "Subir",
+    titulo: "Subir evidencia", subtitulo: `Respalda ${nombre} ${id}.`, boton: "Subir",
     campos: [
-      { n: "archivo", l: "Archivo (JPG, PNG o PDF, máx. 5 MB)", tipo: "file", req: true, accept: "image/jpeg,image/png,application/pdf", completo: true },
-      { n: "tipo_documento", l: "Tipo de documento", req: true, minlength: 3, maxlength: 50, placeholder: "Acta de entrega, foto, guía de traslado…" },
+      { n: "archivo", l: "Archivo", tipo: "file", req: true, accept: "image/jpeg,image/png,application/pdf", completo: true,
+        info: "Foto (JPG o PNG) o acta en PDF, de hasta 5 MB. Se guarda en el almacenamiento privado y la base registra su huella SHA-256 para detectar cambios. Si es una foto, reemplaza el dibujo del equipo en su ficha." },
+      { n: "tipo_documento", l: "Tipo de documento", req: true, minlength: 3, maxlength: 50, mayuscula: true, placeholder: "Acta de entrega, foto, guía de traslado…" },
       { n: "nivel_acceso", l: "Acceso", tipo: "select", req: true, valor: "Interno", opciones: [{ v: "Interno", t: "Interno" }, { v: "Restringido", t: "Restringido (solo coordinación)" }] },
     ],
     enviar: async (d) => {
@@ -86,11 +87,16 @@ export function subirEvidencia(origen, alTerminar) {
   });
 }
 
+/** Descarga el archivo de una evidencia con el token de la sesión (el bucket es privado). */
+export async function archivoEvidencia(id) {
+  const r = await fetch(`${API_BASE}/api/evidencias/${encodeURIComponent(id)}/archivo`, { headers: { Authorization: `Bearer ${sesion()?.token}` } });
+  if (!r.ok) throw new Error((await r.json()).detalle);
+  return r.blob();
+}
+
 export async function verEvidencia(id) {
   try {
-    const r = await fetch(`${API_BASE}/api/evidencias/${encodeURIComponent(id)}/archivo`, { headers: { Authorization: `Bearer ${sesion()?.token}` } });
-    if (!r.ok) throw new Error((await r.json()).detalle);
-    const url = URL.createObjectURL(await r.blob());
+    const url = URL.createObjectURL(await archivoEvidencia(id));
     window.open(url, "_blank", "noopener");
     setTimeout(() => URL.revokeObjectURL(url), 60000);
   } catch (e) {

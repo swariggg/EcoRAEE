@@ -1,8 +1,8 @@
-import { api, catalogo } from "../api.js?v=20261207c";
-import { asignarDestino, evaluar, mover, subirEvidencia, verEvidencia } from "../acciones.js?v=20261207c";
-import { icono, iconoCategoria } from "../ilustraciones.js?v=20261207c";
-import { confirmar, enlazarTabla, esc, estado, fmt, formulario, mostrarError, tabla, toast, vacio } from "../ui.js?v=20261207c";
-import { CAMPOS_DISP, enlazarMarcas, enlazarPeso, unidadesPeso } from "./solicitudes.js?v=20261207c";
+import { api, catalogo } from "../api.js?v=20261208a";
+import { archivoEvidencia, asignarDestino, evaluar, mover, subirEvidencia, verEvidencia } from "../acciones.js?v=20261208a";
+import { icono, iconoCategoria } from "../ilustraciones.js?v=20261208a";
+import { confirmar, enlazarTabla, esc, estado, fmt, formulario, mostrarError, tabla, toast, vacio } from "../ui.js?v=20261208a";
+import { CAMPOS_DISP, enlazarMarcas, enlazarPeso, unidadesPeso } from "./solicitudes.js?v=20261208a";
 
 const ESTADOS = ["Registrado", "Recolectado", "Evaluado", "Reacondicionamiento", "Asignado", "Reciclaje", "Valorizado", "Disposicion", "Cerrado"];
 const POR_PAGINA = 120;
@@ -160,6 +160,18 @@ async function detalle(v, ctx) {
         { t: "Fecha", v: (x) => fmt.fechaHora(x.fecha_carga) }], { vacioTexto: "Sin evidencias.", acciones: (x) => `<button class="btn suave chico" data-ver="${esc(x.id_evidencia)}">${icono("bajar")}Ver</button>` })}</div>` : ""}`;
 
   const recargar = () => ctx.refrescar();
+  // Si el equipo tiene una foto como evidencia (JPG o PNG, no PDF), la última reemplaza el dibujo de la categoría.
+  const foto = (d.evidencias || []).filter((x) => x.es_imagen && x.archivo_local).at(-1);
+  if (foto) {
+    archivoEvidencia(foto.id_evidencia).then((blob) => {
+      const caja = v.querySelector(".ficha .foto");
+      if (!caja || !v.isConnected) return;
+      const img = new Image();
+      img.className = "foto-evidencia"; img.alt = `Foto de ${d.nombre_categoria} ${id}`;
+      img.src = URL.createObjectURL(blob);
+      caja.replaceChildren(img);
+    }).catch(() => { /* sin permiso o sin archivo: se queda el dibujo */ });
+  }
   const acciones = {
     editar: async () => {
       const [cats, marcas, unidades] = await Promise.all([catalogo("/api/catalogos/categorias"), catalogo("/api/catalogos/marcas"), unidadesPeso()]);

@@ -431,3 +431,12 @@ def test_operador_registra_a_nombre_del_generador():
     r = c.post("/api/solicitudes", headers=h(OPE), json={"id_centro_destino": centro_prueba(), "id_usuario_generador": "U-COO1",
                "dispositivos": [{"id_categoria": "CAT-CEL", "id_marca": "M-SAM", "peso_kg": 0.2}]})
     assert r.status_code == 400
+
+
+def test_ficha_marca_cuales_evidencias_son_foto():
+    """La ficha del equipo indica el tipo de archivo: solo las fotos (JPG/PNG) reemplazan el dibujo."""
+    r = subir_evidencia(COO, id_movimiento="MOV-001")
+    assert r.status_code == 201, r.text
+    ficha = c.get("/api/dispositivos/DSP-001", headers=h(COO)).json()
+    nueva = next(e for e in ficha["evidencias"] if e["id_evidencia"] == r.json()["id_evidencia"])
+    assert nueva["es_imagen"] is True and nueva["archivo_local"] is True and "url_s3" not in nueva
