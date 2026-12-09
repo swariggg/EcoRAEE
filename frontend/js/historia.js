@@ -1,8 +1,8 @@
 // Portada del inicio: título a la izquierda y una franja de fotos que avanza sola de derecha a izquierda.
 // La página se baja con el scroll normal; la franja no depende del scroll.
 // Se detiene al pasar el mouse o al enfocarla con el teclado, y queda quieta con "reducir movimiento".
-import { icono } from "./ilustraciones.js?v=20261122k";
-import { esc } from "./ui.js?v=20261122k";
+import { icono } from "./ilustraciones.js?v=20261207c";
+import { esc } from "./ui.js?v=20261207c";
 
 export const FOTOS = [
   { src: "assets/img/raee-contenedor-lleno.webp", alt: "Contenedor de reciclaje verde lleno de celulares, monitores, teclados y cables en desuso" },
@@ -23,7 +23,7 @@ export function portadaHtml({ cifras, acciones }) {
   return `<section class="hz" aria-label="Portada">
     <div class="hz-texto">
       <h1>Dale una <em>nueva</em> vida a cada <em>equipo</em></h1>
-      <div class="hz-acciones">${acciones.map((a) => `<a class="btn ${a.clase || ""}" href="${a.href}">${esc(a.texto)} ${icono("flechaDer")}</a>`).join("")}</div>
+      <div class="hz-acciones">${acciones.map((a) => `<a class="btn ${a.clase || ""}" href="${a.href}">${esc(a.texto)}</a>`).join("")}</div>
     </div>
     <div class="hz-banda">
       <div class="hz-pista">${tarjetas(false)}${tarjetas(true)}</div>

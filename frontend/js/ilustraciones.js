@@ -51,13 +51,11 @@ export function icono(nombre, clase = "i") {
   return `<svg class="${clase}" viewBox="0 0 24 24" aria-hidden="true">${P[nombre] || ""}</svg>`;
 }
 
-export const LOGO = `<svg class="logo" viewBox="0 0 48 48" aria-hidden="true">
-  <rect width="48" height="48" rx="14" fill="#910048"/>
-  <path d="M14 31h20l-2 6H16z" fill="#FCEEF4"/>
-  <path d="M24 31v-7" stroke="#FCEEF4" stroke-width="3" stroke-linecap="round"/>
-  <path d="M24 24c-1-5-6-8-11-7 0 5 5 8 11 7z" fill="#F6D5E3"/>
-  <path d="M24 22c1-5 6-8 11-7 0 5-5 8-11 7z" fill="#EBB0C9"/>
-</svg>`;
+// Logo de EcoRAEE: laptop con la órbita de reciclaje. Es una máscara (assets/img/logo-marca.png),
+// así toma el color del texto que la rodea y se ve bien en fondo claro, oscuro o azul.
+export const LOGO = `<span class="logo" aria-hidden="true"></span>`;
+// Nombre con los colores del logo, ajustados para que se lean (contraste AA).
+export const NOMBRE = `<b class="nombre-eco"><span class="eco">Eco</span>RAEE</b>`;
 
 // Ilustración del panel: equipos que vuelven a la vida (estilo de la referencia 3)
 export const HERO = `<svg class="ilustracion" viewBox="0 0 420 230" aria-hidden="true">

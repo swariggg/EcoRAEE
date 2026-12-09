@@ -1,7 +1,7 @@
 // Filas desplegables nativas (<details>/<summary>) con apertura animada, para listas como centros, destinos y usuarios.
 // Sin JavaScript siguen funcionando como <details> normales.
 // Cada fila guarda intent, from, to, value y su avance; un solo requestAnimationFrame mientras hay movimiento.
-import { esc } from "./ui.js?v=20261122k";
+import { esc } from "./ui.js?v=20261207c";
 
 /**
  * filas: datos; conf: { icono(f), titulo(f), sub(f), meta(f) (HTML sin controles), detalle(f) (HTML), acciones(f) (HTML con botones) }

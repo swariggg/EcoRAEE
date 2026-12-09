@@ -117,8 +117,13 @@ svg.i { width: 18px; height: 18px; flex: none; stroke: currentColor; fill: none;
 }
 .barra.sombra { border-bottom-color: var(--line); }
 .marca { display: flex; align-items: center; gap: 10px; text-decoration: none; color: var(--ink); flex: none; }
-.marca .logo { width: 36px; height: 36px; }
-.marca b { font-family: var(--font-display); font-size: 21px; font-weight: 700; letter-spacing: -.2px; }
+.marca .logo { width: 44px; height: 44px; }
+/* Logo: máscara que se pinta con --logo-marca. Claro: azul UIDE; oscuro y fondos azules: blanco. */
+.logo { display: inline-block; flex: none; background: var(--logo-marca, #002D72);
+  -webkit-mask: url("../assets/img/logo-marca.png") center / contain no-repeat; mask: url("../assets/img/logo-marca.png") center / contain no-repeat; }
+.nombre-eco { font-family: var(--font-display); font-size: 21px; font-weight: 800; letter-spacing: -.2px; color: var(--logo-raee, #0450B4); }
+.nombre-eco .eco { color: var(--logo-eco, #007C91); }
+:root[data-tema=oscuro] { --logo-marca: #FFFFFF; --logo-eco: #8DF0FB; --logo-raee: #9DC3FF; }
 .nav { display: flex; align-items: center; gap: 6px; margin: 0 auto; }
 .nav > a, .nav .grupo > button {
   display: inline-flex; align-items: center; gap: 6px; padding: 10px 18px; border-radius: 999px; border: 0; background: none;
@@ -258,7 +263,7 @@ svg.i { width: 18px; height: 18px; flex: none; stroke: currentColor; fill: none;
 .cinta { position: relative; z-index: 3; background: var(--g900); color: #fff; margin: -62px calc(50% - 50vw - 30px) 0; padding: 12px 0; overflow: hidden; white-space: nowrap;
   rotate: -1.2deg; box-shadow: 0 14px 30px -18px rgba(60, 0, 30, .55); }
 .cinta div { display: inline-flex; gap: 26px; animation: cinta 40s linear infinite; padding-left: 26px; }
-.cinta span { display: inline-flex; align-items: center; gap: 26px; font-family: var(--font-display); font-weight: 700; text-transform: uppercase; letter-spacing: .02em; font-size: 15px; }
+.cinta span { display: inline-flex; align-items: center; gap: 26px; font-family: var(--font-display); font-weight: 700; letter-spacing: 0; font-size: 16px; }
 .cinta span::after { content: "✺"; color: var(--oro); }
 @keyframes cinta { to { transform: translateX(-50%); } }
 @media (prefers-reduced-motion: reduce) { .cinta div, .cifra::before, .cifra-fondo, .cifra-barra i, .cab-eco, .cab-banda::before, .cab-banda::after { animation: none; } }
@@ -290,7 +295,7 @@ svg.i { width: 18px; height: 18px; flex: none; stroke: currentColor; fill: none;
 /* ---------------------------------------------------------------- tablas (sin caja: solo líneas) */
 .tabla-caja { overflow-x: auto; background: var(--surface); }
 table.tabla { width: 100%; border-collapse: collapse; font-size: 13.5px; }
-.tabla th { text-align: left; font-size: 12px; text-transform: uppercase; letter-spacing: .05em; color: var(--ink-3); font-weight: 600;
+.tabla th { text-align: left; font-size: 13px; color: var(--ink-3); font-weight: 600;
   padding: 12px 14px; background: none; border-bottom: 1.5px solid var(--ink); white-space: nowrap; }
 .tabla td { padding: 14px; border-bottom: 1px solid var(--line); vertical-align: middle; }
 .tabla tbody tr:hover td { background: var(--bg); }
@@ -329,7 +334,7 @@ table.tabla { width: 100%; border-collapse: collapse; font-size: 13.5px; }
 .ficha .foto svg { width: 70%; }
 .datos { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 18px; margin: 0; }
 .datos div { min-width: 0; }
-.datos dt { font-size: 11.5px; color: var(--ink-3); text-transform: uppercase; letter-spacing: .05em; font-weight: 600; }
+.datos dt { font-size: 13px; color: var(--ink-3); font-weight: 600; }
 .datos dd { margin: 2px 0 0; font-weight: 600; overflow-wrap: anywhere; }
 .linea-vida { list-style: none; padding: 0; margin: 0; position: relative; }
 .linea-vida li { position: relative; padding: 0 0 18px 34px; }
@@ -432,10 +437,12 @@ table.tabla { width: 100%; border-collapse: collapse; font-size: 13.5px; }
 
 /* Tarjeta de vidrio con el formulario */
 .lg-vidrio { padding: 30px 34px 22px; background: var(--lg-vidrio); border: 1px solid var(--lg-borde);
-  -webkit-backdrop-filter: blur(22px) saturate(1.2); backdrop-filter: blur(22px) saturate(1.2); box-shadow: 0 30px 60px -30px rgba(0, 10, 40, .6); }
+  -webkit-backdrop-filter: blur(22px) saturate(1.2); backdrop-filter: blur(22px) saturate(1.2);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .55), inset 0 0 26px rgba(255, 255, 255, .08), 0 30px 60px -30px rgba(0, 10, 40, .6); }
 .lg-cab { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .login .marca-login { font-family: var(--font-display); font-size: 20px; font-weight: 600; display: flex; align-items: center; gap: 8px; color: #fff; }
-.login .marca-login svg { background: #fff; border-radius: 50%; padding: 3px; }
+.login .marca-login { --logo-marca: #FFFFFF; --logo-eco: #8DF0FB; --logo-raee: #CFE0FF; }
+.login .marca-login .logo { width: 40px; height: 40px; }
 .lg-chip { font-size: 11.5px; border: 1px solid var(--lg-borde); border-radius: 99px; padding: 5px 12px; color: rgba(255, 255, 255, .9); white-space: nowrap; }
 .lg-vidrio h1 { font-family: var(--font-display); font-weight: 500; font-size: 34px; letter-spacing: -.02em; color: #fff; margin: 34px 0 20px; }
 .login .campo { gap: 4px; margin-bottom: 12px; }
@@ -767,10 +774,11 @@ a.cifra:hover::after { transform: translateX(120%); }
 @media (max-width: 1180px) { .ficha { grid-template-columns: 1fr; gap: 24px; } .ficha-raya { width: auto; height: 1px; background: linear-gradient(90deg, transparent, var(--g200) 10%, var(--g200) 90%, transparent); } }
 
 /* ---------------------------------------------------------------- indicadores (RF-INT-05) */
-.ind-kpis { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; margin-bottom: 34px; }
-.ind-kpi { background: var(--surface); border: 1px solid var(--line); border-radius: 22px; padding: 18px 20px; display: flex; flex-direction: column; gap: 4px; }
-.ind-kpi .ind-k { font-size: 12.5px; font-weight: 600; color: var(--ink-3); text-transform: uppercase; letter-spacing: .04em; }
-.ind-kpi b { font-family: var(--font-display); font-size: 36px; line-height: 1.1; color: var(--ink); }
+.ind-kpis { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); margin-bottom: 38px; border-top: 2px solid var(--ink); border-bottom: 1px solid var(--line); }
+.ind-kpi { padding: 18px 22px 20px; display: flex; flex-direction: column; gap: 4px; }
+.ind-kpi + .ind-kpi { border-left: 1px solid var(--line); }
+.ind-kpi .ind-k { font-size: 14px; font-weight: 600; color: var(--ink-2); }
+.ind-kpi b { font-family: var(--font-display); font-size: 40px; line-height: 1.1; color: var(--ink); }
 .ind-kpi .ind-pie { font-size: 13px; color: var(--ink-2); }
 .ind-bloque { margin-bottom: 38px; }
 .ind-bloque .seccion-t { flex-wrap: wrap; }
@@ -806,9 +814,84 @@ a.cifra:hover::after { transform: translateX(120%); }
 .ind-leyenda i.media { background: var(--oro); } .ind-leyenda i.alta { background: var(--danger); }
 :root[data-tema="oscuro"] .ind-leyenda i.azul { background: #5B86D6; }
 .ind-corte { background: var(--danger-bg); border-radius: 14px; padding: 12px 16px; margin: 0 0 16px; font-size: 13.5px; color: var(--ink); }
-@media (max-width: 1180px) { .ind-kpis, .ind-rutas { grid-template-columns: repeat(2, minmax(0, 1fr)); } .ind-dos { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 1180px) { .ind-kpis, .ind-rutas { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .ind-kpi:nth-child(odd) { border-left: 0; } .ind-kpi:nth-child(n+3) { border-top: 1px solid var(--line); } .ind-dos { grid-template-columns: minmax(0, 1fr); } }
 @media (max-width: 620px) {
   .ind-kpi b { font-size: 28px; }
   .ind-fila, .ind-barras.ancha .ind-fila { grid-template-columns: minmax(0, 1fr) auto; gap: 4px 10px; }
   .ind-fila .ind-pista { grid-column: 1 / -1; grid-row: 2; }
+}
+
+/* ---------------------------------------------------------------- vidrio líquido (liquid glass)
+   Superficie translúcida que desenfoca y satura lo que pasa por detrás, con un borde de luz arriba
+   y un brillo interior, como una lámina de vidrio curvo. Se usa en lo que flota sobre el contenido:
+   la barra superior, los menús, el aviso de la campana y los controles sobre las bandas azules. */
+:root {
+  --vidrio: rgba(255, 255, 255, .46);
+  --vidrio-fuerte: rgba(255, 255, 255, .93);
+  --vidrio-borde: rgba(255, 255, 255, .7);
+  --vidrio-brillo: linear-gradient(160deg, rgba(255, 255, 255, .55) 0%, rgba(255, 255, 255, .08) 42%, rgba(255, 255, 255, 0) 60%, rgba(255, 255, 255, .22) 100%);
+  --vidrio-sombra: inset 0 1px 0 rgba(255, 255, 255, .9), inset 0 -1px 0 rgba(255, 255, 255, .28), inset 0 0 22px rgba(255, 255, 255, .22), 0 14px 34px -16px rgba(0, 29, 74, .32);
+  --vidrio-filtro: blur(18px) saturate(190%) brightness(1.04);
+}
+:root[data-tema=oscuro] {
+  --vidrio: rgba(34, 34, 44, .48);
+  --vidrio-fuerte: rgba(30, 30, 38, .95);
+  --vidrio-borde: rgba(255, 255, 255, .16);
+  --vidrio-brillo: linear-gradient(160deg, rgba(255, 255, 255, .14) 0%, rgba(255, 255, 255, .02) 45%, rgba(255, 255, 255, 0) 60%, rgba(255, 255, 255, .06) 100%);
+  --vidrio-sombra: inset 0 1px 0 rgba(255, 255, 255, .22), inset 0 -1px 0 rgba(255, 255, 255, .06), inset 0 0 22px rgba(255, 255, 255, .05), 0 14px 34px -16px rgba(0, 0, 0, .8);
+  --vidrio-filtro: blur(18px) saturate(160%) brightness(.95);
+}
+
+/* Barra superior: cápsula de vidrio que flota; el contenido pasa por debajo al hacer scroll. */
+.barra {
+  top: 10px; margin: 10px max(16px, calc((100vw - 1360px) / 2)) 18px; padding: 10px 12px 10px 22px; border-radius: 999px;
+  background: var(--vidrio-brillo), var(--vidrio); border: 1px solid var(--vidrio-borde); box-shadow: var(--vidrio-sombra);
+  -webkit-backdrop-filter: var(--vidrio-filtro); backdrop-filter: var(--vidrio-filtro);
+}
+.barra.sombra { border-color: var(--vidrio-borde); }
+.barra .btn-icono, .barra .buscador input, .barra .perfil, .nav > a.activo, .nav .grupo.activo > button {
+  background: rgba(255, 255, 255, .38); border-color: rgba(255, 255, 255, .6); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .8);
+}
+:root[data-tema=oscuro] .barra .btn-icono, :root[data-tema=oscuro] .barra .buscador input, :root[data-tema=oscuro] .barra .perfil,
+:root[data-tema=oscuro] .nav > a.activo, :root[data-tema=oscuro] .nav .grupo.activo > button {
+  background: rgba(255, 255, 255, .08); border-color: rgba(255, 255, 255, .14); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .12);
+}
+.nav > a.activo, .nav .grupo.activo > button { color: var(--g900); }
+:root[data-tema=oscuro] .nav > a.activo, :root[data-tema=oscuro] .nav .grupo.activo > button { color: var(--ink); }
+/* Menús desplegables y aviso de la campana: vidrio casi opaco para que el texto se lea bien.
+   Están dentro de la barra, que ya desenfoca, y el navegador no puede desenfocar dos veces lo de atrás. */
+.nav .desplegable, .pop-alertas {
+  background: var(--vidrio-brillo), var(--vidrio-fuerte); border: 1px solid var(--vidrio-borde); box-shadow: var(--vidrio-sombra);
+  -webkit-backdrop-filter: var(--vidrio-filtro); backdrop-filter: var(--vidrio-filtro);
+}
+.nav .desplegable a:hover { background: rgba(255, 255, 255, .5); }
+:root[data-tema=oscuro] .nav .desplegable a:hover { background: rgba(255, 255, 255, .08); }
+
+/* Controles sobre las bandas azules: vidrio claro sobre el azul. */
+.cab-banda .btn.secundario, .cab-banda .volver, .hz .btn.secundario, .cab-banda .vista-modo {
+  background: linear-gradient(160deg, rgba(255, 255, 255, .28), rgba(255, 255, 255, .06) 55%, rgba(255, 255, 255, .14)), rgba(255, 255, 255, .08);
+  border: 1px solid rgba(255, 255, 255, .38); color: #fff;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .55), inset 0 0 14px rgba(255, 255, 255, .1), 0 10px 24px -14px rgba(0, 0, 0, .5);
+  -webkit-backdrop-filter: blur(12px) saturate(170%); backdrop-filter: blur(12px) saturate(170%);
+}
+.cab-banda .volver { padding: 7px 14px 7px 8px; }
+.cab-banda .volver:hover, .cab-banda .btn.secundario:hover, .hz .btn.secundario:hover { background-color: rgba(255, 255, 255, .2); color: #fff; }
+.cab-banda .vista-modo button { color: rgba(255, 255, 255, .85); }
+.cab-banda .vista-modo button[aria-pressed="true"] { background: rgba(255, 255, 255, .92); color: var(--azul); box-shadow: 0 2px 8px -2px rgba(0, 0, 0, .35); }
+
+/* Filtros en cápsula (chips) y cambio tarjetas/tabla fuera de las bandas. */
+.chip, .vista-modo {
+  background: var(--vidrio-brillo), var(--vidrio); border-color: var(--vidrio-borde); box-shadow: var(--vidrio-sombra);
+  -webkit-backdrop-filter: var(--vidrio-filtro); backdrop-filter: var(--vidrio-filtro);
+}
+.chip.activo { background: linear-gradient(160deg, rgba(255, 255, 255, .3), rgba(255, 255, 255, 0) 55%), var(--g900); border-color: var(--g900); }
+
+@media (max-width: 1180px) { .barra { border-radius: 28px; } }
+/* Si el sistema pide menos transparencia, o el navegador no desenfoca, las superficies son sólidas. */
+@media (prefers-reduced-transparency: reduce) {
+  .barra, .nav .desplegable, .pop-alertas, .chip, .vista-modo { background: var(--surface); -webkit-backdrop-filter: none; backdrop-filter: none; }
+}
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .barra, .nav .desplegable, .pop-alertas, .chip:not(.activo), .vista-modo { background: var(--surface); }
 }

@@ -1,10 +1,10 @@
-import { api, ErrorApi, guardarSesion, sesion } from "./api.js?v=20261122k";
-import { icono, LOGO } from "./ilustraciones.js?v=20261122k";
-import { FOTOS } from "./historia.js?v=20261122k";
+import { api, ErrorApi, guardarSesion, sesion } from "./api.js?v=20261207c";
+import { icono, LOGO, NOMBRE } from "./ilustraciones.js?v=20261207c";
+import { FOTOS } from "./historia.js?v=20261207c";
 
 if (sesion()?.token) location.href = "index.html";
 
-document.getElementById("logo").innerHTML = LOGO.replace('class="logo"', 'width="34" height="34"');
+document.getElementById("logo").outerHTML = `${LOGO}${NOMBRE}`;
 document.getElementById("c-correo").insertAdjacentHTML("afterbegin", icono("correo"));
 document.getElementById("c-pass").insertAdjacentHTML("afterbegin", icono("candado"));
 // Fondo: la misma franja de fotos del inicio (dos copias para que el bucle no se corte). Es decorativa.

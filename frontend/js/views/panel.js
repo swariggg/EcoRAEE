@@ -1,8 +1,8 @@
 // Inicio: portada con fotos que avanzan solas, cifras del rol, accesos rápidos y actividad reciente.
-import { api } from "../api.js?v=20261122k";
-import { icono } from "../ilustraciones.js?v=20261122k";
-import { esc, estado, fmt, tabla } from "../ui.js?v=20261122k";
-import { activarPortada, portadaHtml } from "../historia.js?v=20261122k";
+import { api } from "../api.js?v=20261207c";
+import { icono } from "../ilustraciones.js?v=20261207c";
+import { esc, estado, fmt, tabla } from "../ui.js?v=20261207c";
+import { activarPortada, portadaHtml } from "../historia.js?v=20261207c";
 
 // Botones de la portada según lo que cada rol hace más seguido.
 const PORTADA = {
@@ -87,7 +87,7 @@ export async function render(v, { rol }) {
   const atajos = (ATAJOS[rol] || []).map(([h, ic, t, s], i) =>
     `<a class="atajo" href="${h}" style="--i:${i}"><span class="ic">${icono(ic)}</span><span><b>${esc(t)}</b></span><span class="sub">${esc(s)}</span></a>`).join("");
   const actividad = p.ultimos_cambios ? `<section>
-      <div class="seccion-t"><h2>Últimos cambios de estado</h2><a class="btn texto" href="#/dispositivos">Ver equipos ${icono("flechaDer")}</a></div>
+      <div class="seccion-t"><h2>Últimos cambios de estado</h2><a class="btn texto" href="#/dispositivos">Ver equipos</a></div>
       ${tabla(p.ultimos_cambios, [
         { t: "Equipo", v: (f) => `<a href="#/dispositivos/${esc(f.id_dispositivo)}"><b>${esc(f.id_dispositivo)}</b></a>` },
         { t: "Nuevo estado", v: (f) => estado(f.estado_nuevo) },

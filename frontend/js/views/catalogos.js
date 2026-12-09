@@ -1,6 +1,6 @@
-import { api } from "../api.js?v=20261122k";
-import { esc, tabla } from "../ui.js?v=20261122k";
-import { crud } from "./crud.js?v=20261122k";
+import { api } from "../api.js?v=20261207c";
+import { esc, tabla } from "../ui.js?v=20261207c";
+import { crud } from "./crud.js?v=20261207c";
 
 const CONF = {
   categorias: { t: "Categorías", pk: "id_categoria", campos: [{ n: "nombre_categoria", l: "Nombre", req: true, maxlength: 50, completo: true }], nombre: "nombre_categoria" },

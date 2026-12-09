@@ -1,6 +1,6 @@
-import { api, catalogo } from "../api.js?v=20261122k";
-import { icono } from "../ilustraciones.js?v=20261122k";
-import { confirmar, enlazarTabla, esc, estado, fmt, formulario, mostrarError, opciones, tabla, toast, validar } from "../ui.js?v=20261122k";
+import { api, catalogo } from "../api.js?v=20261207c";
+import { icono } from "../ilustraciones.js?v=20261207c";
+import { confirmar, enlazarTabla, esc, estado, fmt, formulario, mostrarError, opciones, tabla, toast, validar } from "../ui.js?v=20261207c";
 
 // Unidades de peso: se piden a la API (GET /api/dispositivos/unidades-peso). La conversión que vale
 // es la del backend; aquí el factor solo sirve para mostrar el equivalente en kg mientras se escribe.

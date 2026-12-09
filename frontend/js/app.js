@@ -1,7 +1,7 @@
 // Aplicación de una sola página: menú por rol, barra superior y rutas (#/ruta/id).
-import { api, cerrarSesion, sesion } from "./api.js?v=20261122k";
-import { icono, LOGO } from "./ilustraciones.js?v=20261122k";
-import { esc, esqueleto, fmt, mostrarError } from "./ui.js?v=20261122k";
+import { api, cerrarSesion, sesion } from "./api.js?v=20261207c";
+import { icono, LOGO, NOMBRE } from "./ilustraciones.js?v=20261207c";
+import { esc, esqueleto, fmt, mostrarError } from "./ui.js?v=20261207c";
 
 const s = sesion();
 if (!s?.token) location.href = "login.html";
@@ -28,28 +28,28 @@ const MENU = [
   ["auditoria", "Auditoría", "auditoria", ["ADM"], "Administración"],
 ];
 const VISTAS = {
-  panel: () => import("./views/panel.js?v=20261122k"),
-  solicitudes: () => import("./views/solicitudes.js?v=20261122k"),
-  dispositivos: () => import("./views/dispositivos.js?v=20261122k"),
-  evaluaciones: () => import("./views/evaluaciones.js?v=20261122k"),
-  movimientos: () => import("./views/movimientos.js?v=20261122k"),
-  transferencias: () => import("./views/transferencias.js?v=20261122k"),
-  evidencias: () => import("./views/evidencias.js?v=20261122k"),
-  indicadores: () => import("./views/indicadores.js?v=20261122k"),
-  red: () => import("./views/red.js?v=20261122k"),
-  centros: () => import("./views/centros.js?v=20261122k"),
-  destinos: () => import("./views/destinos.js?v=20261122k"),
-  catalogos: () => import("./views/catalogos.js?v=20261122k"),
-  usuarios: () => import("./views/usuarios.js?v=20261122k"),
-  auditoria: () => import("./views/auditoria.js?v=20261122k"),
-  alertas: () => import("./views/alertas.js?v=20261122k"),
+  panel: () => import("./views/panel.js?v=20261207c"),
+  solicitudes: () => import("./views/solicitudes.js?v=20261207c"),
+  dispositivos: () => import("./views/dispositivos.js?v=20261207c"),
+  evaluaciones: () => import("./views/evaluaciones.js?v=20261207c"),
+  movimientos: () => import("./views/movimientos.js?v=20261207c"),
+  transferencias: () => import("./views/transferencias.js?v=20261207c"),
+  evidencias: () => import("./views/evidencias.js?v=20261207c"),
+  indicadores: () => import("./views/indicadores.js?v=20261207c"),
+  red: () => import("./views/red.js?v=20261207c"),
+  centros: () => import("./views/centros.js?v=20261207c"),
+  destinos: () => import("./views/destinos.js?v=20261207c"),
+  catalogos: () => import("./views/catalogos.js?v=20261207c"),
+  usuarios: () => import("./views/usuarios.js?v=20261207c"),
+  auditoria: () => import("./views/auditoria.js?v=20261207c"),
+  alertas: () => import("./views/alertas.js?v=20261207c"),
 };
 const puede = (roles) => !roles || roles.includes(rol);
 
 // ------------------------------------------------------------------ menú superior con grupos desplegables
 const nav = document.getElementById("nav");
 const grupos = ["Operación", "Análisis", "Administración"];
-document.getElementById("marca").innerHTML = `${LOGO}<b>EcoRAEE</b>`;
+document.getElementById("marca").innerHTML = `${LOGO}${NOMBRE}`;
 nav.innerHTML = `<a href="#/panel" data-ruta="panel">Inicio</a>${grupos.map((g) => {
   const items = MENU.filter((m) => m[4] === g && m[0] !== "panel" && puede(m[3]));
   return items.length ? `<div class="grupo" data-grupo="${g}">
@@ -204,22 +204,11 @@ refrescarContadores();
 function decorarCabecera(vista) {
   const cab = vista.querySelector(":scope > .cabecera");
   const h1 = cab?.querySelector("h1");
-  if (!cab || !h1 || cab.querySelector(".cab-eco")) return;
+  if (!cab || !h1 || cab.querySelector(".cab-equipo")) return;
   cab.classList.add("cab-banda");
   const migas = vista.querySelector(":scope > .migas"), volver = vista.querySelector(":scope > .volver");
   if (migas) cab.prepend(migas);
   if (volver) cab.prepend(volver);
-  const texto = h1.firstChild;
-  if (texto?.nodeType === Node.TEXT_NODE) {
-    const m = texto.textContent.match(/^(.*\S)\s+(\S+)(\s*)$/);
-    if (m && !/^[·\-–]$/.test(m[2])) {
-      const em = document.createElement("em");
-      em.textContent = m[2];
-      texto.textContent = `${m[1]} `;
-      texto.after(em, m[3] || "");
-    }
-  }
-  const palabra = esc(h1.textContent.split("·")[0].trim());
-  cab.insertAdjacentHTML("beforeend", `<div class="cab-eco" aria-hidden="true">${`<span>${palabra}</span>`.repeat(8)}</div>
-    <img class="cab-equipo" src="assets/img/equipo-recorte.webp" alt="" aria-hidden="true" decoding="async">`);
+  // Diseño: la banda azul y el título bastan; sin palabra resaltada ni texto gigante de fondo.
+  cab.insertAdjacentHTML("beforeend", `<img class="cab-equipo" src="assets/img/equipo-recorte.webp" alt="" aria-hidden="true" decoding="async">`);
 }
