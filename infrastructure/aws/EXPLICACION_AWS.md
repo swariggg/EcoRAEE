@@ -34,7 +34,7 @@ En AWS, SQL Server se usa con **Amazon RDS for SQL Server**. RDS es un SQL Serve
 | Acceso público | **No** | La base nunca se expone a internet. |
 | Security group | `SG-DB`: entrada TCP **1433** solo desde `SG-API` | Solo las EC2 de la API pueden conectarse. |
 | Almacenamiento | 20 GB gp3, cifrado con KMS | Mínimo de RDS. Cifrado en reposo. |
-| Backups | Automáticos, 7 días | Permite restaurar a cualquier minuto de la última semana. |
+| Backups | Automáticos, 1 día | Es lo máximo que permite el plan gratuito de AWS (con plan pagado pueden subirlo a 7). Permite restaurar a cualquier minuto del último día. |
 
 **Límites de Express que deben mencionar en el informe:**
 - **No tiene Multi-AZ.** La disponibilidad de la base se justifica con backups automáticos y snapshots (RPO de unos 5 minutos, RTO de lo que tarde restaurar, unos 20 a 30 minutos). Si necesitaran Multi-AZ, tendrían que pasar a **Standard**, que es bastante más cara.
@@ -56,12 +56,12 @@ RDS no tiene escritorio remoto. La base está en una subred privada, así que de
      --parameters host=<endpoint-de-RDS>,portNumber=1433,localPortNumber=1433
    ```
 3. En SQL Server Management Studio conéctense a `localhost,1433` con el usuario maestro (lo ven en Secrets Manager).
-4. Ejecuten en orden: `01_esquema_sin_borrar.sql`, `02_datos.sql` y `03_pruebas.sql`.
+4. Ejecuten en orden: `01_DDL.sql`, `02_DML.sql` y `03_pruebas.sql`.
 
 **Opción B: desde la EC2 con `sqlcmd`.** Entren con Session Manager, instalen `mssql-tools18` y ejecuten
-`sqlcmd -S <endpoint>,1433 -U admin -C -i 01_esquema_sin_borrar.sql`.
+`sqlcmd -S <endpoint>,1433 -U admin -C -i 01_DDL.sql`.
 
-Usen `01_esquema_sin_borrar.sql` en RDS: la primera vez no hay nada que borrar, y así se evita el `ALTER DATABASE ... SINGLE_USER`.
+Usen `01_DDL.sql` en RDS: la primera vez no hay nada que borrar, y así se evita el `ALTER DATABASE ... SINGLE_USER`.
 
 ### 1.3 Usuario de la aplicación (mínimo privilegio)
 

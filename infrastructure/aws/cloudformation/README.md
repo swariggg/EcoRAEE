@@ -10,7 +10,7 @@ La plantilla no lleva claves ni contraseñas: Secrets Manager las genera dentro 
 | Red | VPC `10.0.0.0/16`, Internet Gateway, 4 subredes: 2 públicas (`10.0.1.0/24`, `10.0.2.0/24`) y 2 privadas (`10.0.11.0/24`, `10.0.12.0/24`), cada una con su tabla de rutas; un solo NAT Gateway (en la pública A) y endpoint de S3 |
 | Seguridad | `SG-ALB` (80 y 443 desde internet), `SG-API` (8000 solo desde el ALB), `SG-DB` (1433 solo desde la API); llave KMS `alias/ecoraee` |
 | Secretos | `ecoraee/rds/master` (usuario `admin`), `ecoraee/rds/app` (usuario `app_api`) y `ecoraee/jwt/clave` |
-| Base de datos | RDS SQL Server Express `db.t3.micro` en la subred privada A (su subnet group usa las 2 privadas), 20 GB, sin acceso público, copias 7 días; al borrar la pila deja un snapshot |
+| Base de datos | RDS SQL Server Express `db.t3.micro` en la subred privada A (su subnet group usa las 2 privadas), 20 GB, sin acceso público, copias automáticas de 1 día (lo máximo del plan gratuito; parámetro `BackupRetentionDays`); al borrar la pila deja un snapshot |
 | Frontend | Bucket privado `ecoraee-frontend-<cuenta>` y CloudFront delante (HTTPS). CloudFront manda la página desde S3 y todo lo que empieza con `/api/*` al Load Balancer, así que la app y la API salen de la misma dirección y no hace falta CORS |
 | Evidencias | Bucket privado `ecoraee-evidencias-<cuenta>` con versiones, cifrado KMS, solo HTTPS y sin permiso de borrar |
 | Cómputo | Launch template (Amazon Linux 2023, IMDSv2, disco cifrado), Auto Scaling mín 1, deseado 2, máx 4, regla CPU 60 %, Load Balancer en las subredes públicas |
@@ -20,7 +20,7 @@ La plantilla no lleva claves ni contraseñas: Secrets Manager las genera dentro 
 | CloudWatch | Grupo de logs `/ecoraee/api` (30 días), métricas de memoria y disco, alarmas de errores 5xx, instancias no sanas, CPU de RDS y espacio de RDS |
 | Costos | Presupuesto mensual con aviso por correo (opcional) |
 
-Cada EC2 nueva instala Python 3.11 y el ODBC Driver 18, clona el repositorio, escribe `backend/.env` con los secretos y arranca la API con systemd. El log de arranque queda en CloudWatch (`<instancia>/arranque`).
+Cada EC2 nueva instala Docker, clona el repositorio, construye la imagen con el `Dockerfile` de la raíz, escribe los secretos en `/opt/ecoraee/ecoraee.env` (fuera de la imagen) y arranca la API como el contenedor `ecoraee-api`. Los logs quedan en CloudWatch: el de la API en `<instancia>/api` y el de arranque en `<instancia>/arranque`.
 
 ## Antes de empezar
 
@@ -37,7 +37,12 @@ Cada EC2 nueva instala Python 3.11 y el ODBC Driver 18, clona el repositorio, es
 5. Si pusieron `AvisosEmail`, llega un correo de AWS Notifications: den clic en **Confirm subscription**.
 6. Esperen `CREATE_COMPLETE`. RDS y CloudFront son lo que más tarda.
 
-Si la creación falla en `Database` con un mensaje de cifrado no soportado, borren la pila y créenla otra vez con `EncryptDatabase = false`.
+Si la creación falla:
+1. Borren la pila (**Delete**) y esperen `DELETE_COMPLETE`.
+2. En **S3**, si quedó el bucket `ecoraee-evidencias-<cuenta>` (la pila lo conserva a propósito), bórrenlo: está vacío.
+3. Corrijan y creen la pila otra vez.
+
+Errores conocidos: si falla `Database` con un mensaje de cifrado no soportado, usen `EncryptDatabase = false`. Si dice *backup retention period exceeds the maximum available to free tier customers*, dejen `BackupRetentionDays = 1`.
 
 ## 2. Usuarios y grupos IAM (Parte 5)
 
@@ -59,6 +64,8 @@ Para cada usuario:
 
 No creen **access keys** para nadie: todo se hace desde la consola y las EC2 usan su rol. En el código no hay ninguna clave.
 
+**Cómo arranca la API en cada EC2.** Al crearse, la EC2 clona el repositorio, construye la imagen con el `Dockerfile` de la raíz (la misma que se usa en local con Docker) y la ejecuta como el contenedor `ecoraee-api`, con los secretos leídos de Secrets Manager. El primer arranque tarda unos 4 o 5 minutos. Para revisar una instancia por Session Manager: `sudo docker ps` y `sudo docker logs ecoraee-api`; el log también está en CloudWatch, grupo `/ecoraee/api`.
+
 ## 3. Cargar la base de datos
 
 La base está en una subred privada. Se entra por una EC2 con **Session Manager**, sin abrir puertos ni usar llaves.
@@ -68,11 +75,11 @@ La base está en una subred privada. Se entra por una EC2 con **Session Manager*
 3. En la terminal:
    ```bash
    sudo -i
-   dnf install -y mssql-tools18
+   ACCEPT_EULA=Y dnf install -y mssql-tools18
    cd /opt/ecoraee/app/database
    export SQLCMDPASSWORD='<contraseña de admin>'
    H=<DbEndpoint de la pestaña Outputs>
-   for f in 01_esquema_sin_borrar.sql 02_datos.sql 05_usuarios_demo.sql; do
+   for f in 01_DDL.sql 02_DML.sql 12_usuarios_demo.sql; do
      /opt/mssql-tools18/bin/sqlcmd -S $H,1433 -U admin -C -b -f 65001 -i $f || break
    done
    ```
@@ -110,7 +117,7 @@ No hay que cambiar nada en el código: con CloudFront la app llama a `/api/...` 
 | CP-12 | La pila en `CREATE_COMPLETE`, la pestaña **Resources**; borrar la pila y crearla otra vez |
 | Parte 4 (SNS) | Con `coo1` cierren la trazabilidad de un dispositivo listo para cerrar y muestren el correo que llega |
 | Parte 5 (IAM) | Los 3 usuarios en sus grupos; entrar con el usuario de Frontend y ver que puede subir al bucket del frontend pero que **EC2 → Terminate** o **S3 → bucket de evidencias → Delete** dan error de permisos |
-| CP-13 | CloudWatch Logs `/ecoraee/api`, la métrica `CPUUtilization` del grupo y una alarma cambiando de estado (por ejemplo, detengan la API de una instancia con `sudo systemctl stop ecoraee-api` y vean `ecoraee-api-ec2-no-sanas`) |
+| CP-13 | CloudWatch Logs `/ecoraee/api`, la métrica `CPUUtilization` del grupo y una alarma cambiando de estado (por ejemplo, detengan la API de una instancia con `sudo docker stop ecoraee-api` y vean `ecoraee-api-ec2-no-sanas`) |
 
 ## 7. Costos
 
