@@ -1,8 +1,8 @@
 // Inicio: portada con fotos que avanzan solas, cifras del rol, accesos rápidos y actividad reciente.
-import { api } from "../api.js?v=20261208a";
-import { icono } from "../ilustraciones.js?v=20261208a";
-import { esc, estado, fmt, tabla } from "../ui.js?v=20261208a";
-import { activarPortada, portadaHtml } from "../historia.js?v=20261208a";
+import { api } from "../api.js?v=20261210a";
+import { icono } from "../ilustraciones.js?v=20261210a";
+import { esc, estado, fmt, tabla } from "../ui.js?v=20261210a";
+import { activarPortada, portadaHtml } from "../historia.js?v=20261210a";
 
 // Botones de la portada según lo que cada rol hace más seguido.
 const PORTADA = {

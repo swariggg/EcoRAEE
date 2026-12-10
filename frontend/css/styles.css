@@ -678,15 +678,31 @@ a.cifra:hover::after { transform: translateX(120%); }
 .disp .pie-disp .lugar { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 /* ---------------------------------------------------------------- Skeleton de carga y animaciones de entrada */
-.esqueleto { display: flex; flex-direction: column; gap: 22px; }
+.esqueleto { display: flex; flex-direction: column; gap: 28px; }
 .esq { background: linear-gradient(90deg, var(--surface-2) 0%, var(--line) 40%, var(--surface-2) 80%); background-size: 300% 100%; border-radius: 14px; animation: esq 1.3s ease-in-out infinite; }
 @keyframes esq { from { background-position: 100% 0; } to { background-position: -50% 0; } }
 .esq.titulo { height: 44px; width: min(360px, 70%); border-radius: 12px; }
 .esq.linea { height: 14px; width: min(520px, 90%); }
 .esq-fila { display: flex; gap: 10px; flex-wrap: wrap; }
-.esq.pildora { height: 40px; width: 150px; border-radius: 99px; }
+.esq.pildora { height: 40px; width: 120px; border-radius: 99px; }
 .esq-rejilla { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 16px; }
-.esq.tarjeta { height: 230px; border-radius: 22px; }
+.esq.tarjeta { height: 260px; border-radius: 22px; }
+.esq-tabla, .esq-lista { display: flex; flex-direction: column; gap: 10px; }
+.esq.fila { height: 46px; border-radius: 10px; }
+.esq.fila-grande { height: 68px; border-radius: 18px; }
+.esq-ficha { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 36px; align-items: start; }
+.esq-ficha .esq.foto { aspect-ratio: 1 / .9; border-radius: 26px; grid-row: span 2; }
+.esq-col { display: flex; flex-direction: column; gap: 12px; }
+.esq-kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 18px; }
+.esq.kpi { height: 96px; border-radius: 12px; }
+.esq.barra { height: 22px; border-radius: 99px; }
+.esq.lienzo { height: 380px; border-radius: 22px; }
+/* La banda azul y la portada se ven igual que las de verdad; sólo los textos brillan. */
+.esq-banda, .esq-portada { margin: -18px calc(50% - 50vw) 0; background: var(--azul); display: flex; flex-direction: column; justify-content: flex-end; gap: 14px;
+  padding: 70px max(28px, calc((100vw - 1320px) / 2 + 28px)) 38px; min-height: 230px; border-radius: 0 0 40px 40px; }
+.esq-portada { min-height: 440px; }
+.esq-banda .esq, .esq-portada .esq { background: linear-gradient(90deg, rgba(255, 255, 255, .14) 0%, rgba(255, 255, 255, .28) 40%, rgba(255, 255, 255, .14) 80%); background-size: 300% 100%; }
+.esq-portada .esq.titulo { height: 90px; width: min(460px, 80%); }
 @keyframes entrar { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
 .entra > * { animation: entrar .45s cubic-bezier(.2, .7, .2, 1) both; }
 .entra > *:nth-child(2) { animation-delay: .05s; } .entra > *:nth-child(3) { animation-delay: .1s; } .entra > *:nth-child(4) { animation-delay: .15s; } .entra > *:nth-child(n+5) { animation-delay: .2s; }
@@ -712,6 +728,7 @@ a.cifra:hover::after { transform: translateX(120%); }
   .filtros select, .filtros input { min-width: 0; width: 100%; }
     .esq-rejilla { grid-template-columns: 1fr 1fr; }
   .esq.tarjeta { height: 190px; }
+  .esq-ficha { grid-template-columns: 1fr; }
 }
 @media (max-width: 620px) {
   .cab-banda { padding: 62px 16px 26px; min-height: 0; border-radius: 0 0 28px 28px; }
@@ -922,3 +939,30 @@ a.cifra:hover::after { transform: translateX(120%); }
 .perdido .numero { font-family: var(--font-display); font-size: clamp(72px, 14vw, 140px); font-weight: 700; line-height: 1; color: var(--g900); }
 .perdido h1 { font-family: var(--font-display); font-size: clamp(24px, 4vw, 34px); margin: 0; }
 .perdido p { margin: 0 0 12px; color: var(--ink-3); max-width: 46ch; }
+
+
+/* ---------------------------------------------------------------- Ajuste de tamaño de letra y contraste */
+body { font-size: 13.5px; }
+.cabecera h1 { font-size: 36px; }
+.cab-banda h1 { font-size: clamp(30px, 4vw, 54px); }
+.tarjeta h3 { font-size: 19px; }
+.nav > a, .nav .grupo > button { font-size: 13.5px; }
+.disp .cod b { font-size: 14px; }
+.disp .marca { font-size: 12.5px; }
+.tabla th { font-size: 12px; }
+.tabla td { font-size: 13px; }
+.btn { font-size: 13px; }
+.mono { font-size: 12px; }
+:root { --ink-3: #5F5F69; }
+:root[data-tema="oscuro"] { --ink-3: #B4B4BF; --ink-2: #D8D8DF; }
+input::placeholder, textarea::placeholder { color: var(--ink-3); opacity: 1; }
+:root[data-tema="oscuro"] .login .control input::placeholder { color: #B4B4BF; }
+/* Etiquetas del grafo: un halo del color del fondo para que se lean sobre las líneas. */
+.red-svg g:not(.nodo) text { paint-order: stroke; stroke: var(--surface); stroke-width: 4px; stroke-linejoin: round; fill: var(--ink); }
+:root[data-tema="oscuro"] .red-svg .nodo rect { fill: #24242D; }
+:root[data-tema="oscuro"] .red-svg .nodo.FUENTE rect, :root[data-tema="oscuro"] .red-svg .nodo.SUMIDERO rect { fill: var(--azul); }
+:root[data-tema="oscuro"] .red-svg .nodo.CENTRO rect { fill: #3A1027; }
+:root[data-tema="oscuro"] .red-svg .nodo.DESTINO rect { fill: #3A2E0C; }
+/* Todo lo que está sobre la banda azul se lee claro, aunque un estilo propio diga otra cosa. */
+.cab-banda a:not(.btn), .cab-banda .cab-sub, .cab-banda small { color: inherit; }
+.cab-banda p a { color: var(--oro); text-decoration-color: rgba(234, 170, 0, .6); }

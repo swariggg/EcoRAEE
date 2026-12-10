@@ -1,7 +1,7 @@
 // Utilidades de interfaz: escapar texto, formatos, insignias, tablas, modales con
 // formularios validados, confirmaciones y notificaciones.
-import { ErrorApi } from "./api.js?v=20261208a";
-import { icono, VACIO } from "./ilustraciones.js?v=20261208a";
+import { ErrorApi } from "./api.js?v=20261210a";
+import { icono, VACIO } from "./ilustraciones.js?v=20261210a";
 
 export const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 
@@ -29,11 +29,23 @@ export function estado(valor, tono) {
 export function cargando(texto = "Cargando…") {
   return `<div class="cargando"><div class="spinner"></div>${esc(texto)}</div>`;
 }
-// Esqueleto mientras carga una pantalla: título, filtros y tarjetas grises que brillan.
-export function esqueleto(tarjetas = 8) {
-  return `<div class="esqueleto" role="status" aria-label="Cargando"><div class="esq titulo"></div><div class="esq linea"></div>
-    <div class="esq-fila"><div class="esq pildora"></div><div class="esq pildora"></div><div class="esq pildora"></div></div>
-    <div class="esq-rejilla">${'<div class="esq tarjeta"></div>'.repeat(tarjetas)}</div></div>`;
+// Esqueleto mientras carga una pantalla: repite la forma de lo que va a aparecer (banda azul + contenido),
+// así no salta de "tres cuadros" a otra cosa. tipo: tabla | tarjetas | lista | ficha | tablero | red | inicio.
+const ESQ = (c) => `<div class="esq ${c}"></div>`;
+const esqFilas = (n, c) => Array.from({ length: n }, () => ESQ(c)).join("");
+const ESQ_BANDA = `<div class="esq-banda"><div class="esq titulo"></div><div class="esq linea"></div></div>`;
+const ESQ_PILDORAS = (n) => `<div class="esq-fila">${esqFilas(n, "pildora")}</div>`;
+const ESQ_CUERPO = {
+  tabla: () => `${ESQ_PILDORAS(4)}<div class="esq-tabla">${esqFilas(7, "fila")}</div>`,
+  tarjetas: () => `${ESQ_PILDORAS(5)}<div class="esq-rejilla">${esqFilas(10, "tarjeta")}</div>`,
+  lista: () => `<div class="esq-lista">${esqFilas(6, "fila-grande")}</div>`,
+  ficha: () => `${ESQ_PILDORAS(6)}<div class="esq-ficha">${ESQ("foto")}<div class="esq-col">${esqFilas(6, "linea")}</div><div class="esq-col">${esqFilas(5, "fila")}</div></div>`,
+  tablero: () => `<div class="esq-kpis">${esqFilas(4, "kpi")}</div>${ESQ("barra")}<div class="esq-kpis">${esqFilas(4, "kpi")}</div>`,
+  red: () => `${ESQ_PILDORAS(5)}${ESQ("lienzo")}`,
+};
+export function esqueleto(tipo = "tabla") {
+  if (tipo === "inicio") return `<div class="esqueleto" role="status" aria-label="Cargando"><div class="esq-portada"><div class="esq titulo"></div><div class="esq linea"></div><div class="esq pildora"></div></div><div class="esq-kpis">${esqFilas(4, "kpi")}</div></div>`;
+  return `<div class="esqueleto" role="status" aria-label="Cargando">${ESQ_BANDA}${(ESQ_CUERPO[tipo] || ESQ_CUERPO.tabla)()}</div>`;
 }
 export function vacio(texto = "No hay registros todavía.") {
   return `<div class="vacio">${VACIO}<div>${esc(texto)}</div></div>`;

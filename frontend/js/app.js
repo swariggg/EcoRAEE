@@ -1,7 +1,7 @@
 // Aplicación de una sola página: menú por rol, barra superior y rutas (#/ruta/id).
-import { api, cerrarSesion, sesion } from "./api.js?v=20261208a";
-import { icono, LOGO, NOMBRE } from "./ilustraciones.js?v=20261208a";
-import { esc, esqueleto, fmt, mostrarError } from "./ui.js?v=20261208a";
+import { api, cerrarSesion, sesion } from "./api.js?v=20261210a";
+import { icono, LOGO, NOMBRE } from "./ilustraciones.js?v=20261210a";
+import { esc, esqueleto, fmt, mostrarError } from "./ui.js?v=20261210a";
 
 const s = sesion();
 if (!s?.token) location.href = "login.html";
@@ -28,21 +28,21 @@ const MENU = [
   ["auditoria", "Auditoría", "auditoria", ["ADM"], "Administración"],
 ];
 const VISTAS = {
-  panel: () => import("./views/panel.js?v=20261208a"),
-  solicitudes: () => import("./views/solicitudes.js?v=20261208a"),
-  dispositivos: () => import("./views/dispositivos.js?v=20261208a"),
-  evaluaciones: () => import("./views/evaluaciones.js?v=20261208a"),
-  movimientos: () => import("./views/movimientos.js?v=20261208a"),
-  transferencias: () => import("./views/transferencias.js?v=20261208a"),
-  evidencias: () => import("./views/evidencias.js?v=20261208a"),
-  indicadores: () => import("./views/indicadores.js?v=20261208a"),
-  red: () => import("./views/red.js?v=20261208a"),
-  centros: () => import("./views/centros.js?v=20261208a"),
-  destinos: () => import("./views/destinos.js?v=20261208a"),
-  catalogos: () => import("./views/catalogos.js?v=20261208a"),
-  usuarios: () => import("./views/usuarios.js?v=20261208a"),
-  auditoria: () => import("./views/auditoria.js?v=20261208a"),
-  alertas: () => import("./views/alertas.js?v=20261208a"),
+  panel: () => import("./views/panel.js?v=20261210a"),
+  solicitudes: () => import("./views/solicitudes.js?v=20261210a"),
+  dispositivos: () => import("./views/dispositivos.js?v=20261210a"),
+  evaluaciones: () => import("./views/evaluaciones.js?v=20261210a"),
+  movimientos: () => import("./views/movimientos.js?v=20261210a"),
+  transferencias: () => import("./views/transferencias.js?v=20261210a"),
+  evidencias: () => import("./views/evidencias.js?v=20261210a"),
+  indicadores: () => import("./views/indicadores.js?v=20261210a"),
+  red: () => import("./views/red.js?v=20261210a"),
+  centros: () => import("./views/centros.js?v=20261210a"),
+  destinos: () => import("./views/destinos.js?v=20261210a"),
+  catalogos: () => import("./views/catalogos.js?v=20261210a"),
+  usuarios: () => import("./views/usuarios.js?v=20261210a"),
+  auditoria: () => import("./views/auditoria.js?v=20261210a"),
+  alertas: () => import("./views/alertas.js?v=20261210a"),
 };
 const puede = (roles) => !roles || roles.includes(rol);
 
@@ -167,6 +167,9 @@ function paginaPerdida(vista, codigo, motivo) {
   vista.classList.add("entra");
 }
 
+// Forma del esqueleto de cada pantalla (ver esqueleto() en ui.js).
+const ESQ_TIPO = { panel: "inicio", dispositivos: "ficha-si-id", centros: "lista", destinos: "lista", usuarios: "lista", indicadores: "tablero", red: "red" };
+
 async function navegar() {
   const [ruta0, id] = location.hash.replace(/^#\/?/, "").split("?")[0].split("/");
   const ruta = ruta0 || "panel";
@@ -181,7 +184,7 @@ async function navegar() {
   if (!VISTAS[ruta]) return paginaPerdida(vista, "404", "La dirección que abrió no existe en EcoRAEE Cloud.");
   if (item && !puede(item[3])) return paginaPerdida(vista, "403", `Su rol (${usuario.nombre_rol}) no puede ver esta sección.`);
   vista.classList.remove("entra");
-  vista.innerHTML = esqueleto();
+  vista.innerHTML = esqueleto(ESQ_TIPO[nombre] === "ficha-si-id" ? (id ? "ficha" : "tarjetas") : ESQ_TIPO[nombre]);
   document.title = `${item ? item[1] : "Alertas"} · EcoRAEE Cloud`;
   try {
     const mod = await VISTAS[nombre]();

@@ -1,8 +1,8 @@
 // Portada del inicio: título a la izquierda y una franja de fotos que avanza sola de derecha a izquierda.
 // La página se baja con el scroll normal; la franja no depende del scroll.
 // Se detiene al pasar el mouse o al enfocarla con el teclado, y queda quieta con "reducir movimiento".
-import { icono } from "./ilustraciones.js?v=20261208a";
-import { esc } from "./ui.js?v=20261208a";
+import { icono } from "./ilustraciones.js?v=20261210a";
+import { esc } from "./ui.js?v=20261210a";
 
 export const FOTOS = [
   { src: "assets/img/raee-contenedor-lleno.webp", alt: "Contenedor de reciclaje verde lleno de celulares, monitores, teclados y cables en desuso" },

@@ -1,8 +1,8 @@
 // Pantalla genérica de lista + crear/editar/eliminar (centros, destinos, catálogos, usuarios).
-import { api, limpiarCache } from "../api.js?v=20261208a";
-import { icono } from "../ilustraciones.js?v=20261208a";
-import { confirmar, esc, formulario, mostrarError, tabla, toast, vacio } from "../ui.js?v=20261208a";
-import { activarDesplegables, listaDesplegable } from "../desplegables.js?v=20261208a";
+import { api, limpiarCache } from "../api.js?v=20261210a";
+import { icono } from "../ilustraciones.js?v=20261210a";
+import { confirmar, esc, formulario, mostrarError, tabla, toast, vacio } from "../ui.js?v=20261210a";
+import { activarDesplegables, listaDesplegable } from "../desplegables.js?v=20261210a";
 
 /**
  * conf: { titulo, sub, ruta, pk, columnas, campos (o async fn), puedeEditar, textoBorrar, nombre(fila), cache, alClic, sinBorrar }
