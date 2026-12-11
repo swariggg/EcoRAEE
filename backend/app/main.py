@@ -1,8 +1,11 @@
-"""EcoRAEE Cloud - API local (FastAPI).
+"""EcoRAEE Cloud - API (FastAPI).
 
 Ejecutar desde la carpeta backend/:
     uvicorn app.main:app --reload
 y abrir http://localhost:8000 (frontend) o http://localhost:8000/docs (documentación de la API).
+
+Variable SERVICIO (ver servicios.py): vacía = "todos", un solo proceso con toda la API y el frontend (modo local);
+identidad, operacion, evidencias o analitica = solo los routers de ese servicio (modo microservicios, en AWS).
 """
 import logging
 import time
@@ -16,14 +19,15 @@ from . import config
 from .db import driver_odbc, get_db, uno
 from .errores import registrar_manejadores
 from .seguridad import requiere
-from .routers import admin, auth, catalogos, dispositivos, evidencias, panel, procesos, red, solicitudes
+from .servicios import SERVICIOS, TODOS, routers_de
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
 
 app = FastAPI(
-    title="EcoRAEE Cloud API",
-    version="0.3.0",
-    description="API de EcoRAEE Cloud: trazabilidad de RAEE con SQL Server.",
+    title="EcoRAEE Cloud API" + ("" if config.SERVICIO == TODOS else f" · servicio {config.SERVICIO}"),
+    version="0.4.0",
+    description="API de EcoRAEE Cloud: trazabilidad de RAEE con SQL Server."
+                + ("" if config.SERVICIO == TODOS else " " + SERVICIOS[config.SERVICIO]["resumen"]),
 )
 app.add_middleware(CORSMiddleware, allow_origins=config.CORS_ORIGINS, allow_credentials=False,
                    allow_methods=["*"], allow_headers=["Authorization", "Content-Type"])
@@ -51,8 +55,8 @@ async def cache_y_tiempos(request, call_next):
         respuesta.headers["Cache-Control"] = "no-cache"
     return respuesta
 
-for r in (auth, catalogos, admin, solicitudes, dispositivos, procesos, evidencias, red, panel):
-    app.include_router(r.router)
+for modulo in routers_de(config.SERVICIO):
+    app.include_router(modulo.router)
 
 
 @app.middleware("http")
@@ -80,6 +84,6 @@ def salud_detalle(cn=Depends(get_db), _: dict = Depends(requiere("ADM"))):
             "sql_server": fila["version"].split("\n")[0]}
 
 
-# El frontend (HTML + JS) se sirve desde la misma API: http://localhost:8000
-if config.FRONTEND_DIR.exists():
+# El frontend (HTML + JS) se sirve desde la misma API solo en modo local: en AWS lo entrega S3 con CloudFront.
+if config.SERVICIO == TODOS and config.FRONTEND_DIR.exists():
     app.mount("/", StaticFiles(directory=config.FRONTEND_DIR, html=True), name="frontend")

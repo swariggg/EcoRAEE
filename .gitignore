@@ -28,3 +28,4 @@ docs/arquitectura-empresarial/**/*.pdf
 database/entregas/**/*.docx
 database/entregas/**/*.pdf
 database/entregas/**/*.zip
+node_modules/

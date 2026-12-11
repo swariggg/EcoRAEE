@@ -9,17 +9,20 @@ Acopio Campus Norte de la demo. Para dejar la base limpia antes de presentar,
 vuelva a ejecutar 01_DDL, 02_DML y 12_usuarios_demo.
 """
 import io
+import os
 import struct
 import uuid
 import zlib
 
-import pytest
+import httpx
 from fastapi.testclient import TestClient
 
 from app.main import app
 
 CLAVE = "EcoRaee2026!"
-c = TestClient(app)
+# Con ECORAEE_URL (p. ej. http://localhost:8000, el gateway de levantar_servicios.py) las mismas pruebas corren por HTTP
+# contra los servicios separados, cada uno con su usuario de SQL; sin ella, contra la API en un solo proceso.
+c = httpx.Client(base_url=os.environ["ECORAEE_URL"], timeout=60) if os.environ.get("ECORAEE_URL") else TestClient(app)
 _tokens: dict[str, str] = {}
 
 
@@ -483,8 +486,9 @@ def test_serie_existe_no_revela_ids_a_externos():
 
 
 def test_subida_enorme_se_rechaza_por_content_length():
-    r = c.post("/api/evidencias", headers={**h(COO), "Content-Length": str(50 * 1024 * 1024)}, content=b"x")
+    r = c.post("/api/evidencias", headers=h(COO), content=b"x" * (7 * 1024 * 1024))
     assert r.status_code == 413
+
 
 
 def test_login_tarda_parecido_exista_o_no_el_correo():

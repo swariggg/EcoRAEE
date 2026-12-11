@@ -127,3 +127,13 @@ def requiere(*roles: str):
             raise HTTPException(403, "Su rol no tiene permiso para esta acción.")
         return u
     return _dep
+
+
+def puede_ver_evidencia(ev: dict, u: dict) -> bool:
+    """RN-07: las evidencias restringidas solo las ven el coordinador, el administrador y quien las subió."""
+    if ev["id_usuario_carga"] == u["id_usuario"]:
+        return True
+    # RNF-10: una entidad externa solo ve las evidencias de las entregas a su organización.
+    if u["id_rol"] in EXTERNOS:
+        return ev["org_destino"] == u["id_organizacion"] and ev["nivel_acceso"] == "Interno"
+    return ev["nivel_acceso"] == "Interno" or u["id_rol"] == "COO"

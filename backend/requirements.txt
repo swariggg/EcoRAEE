@@ -9,4 +9,4 @@ boto3>=1.34              # evidencias en S3 (solo se usa si EVIDENCE_BUCKET tien
 # pruebas
 pytest>=8.0
 httpx>=0.27
-moto[s3,sns,sqs]>=5.0   # simula S3 y SNS en las pruebas, sin cuenta de AWS
+moto[s3,sns,sqs,server]>=5.0   # simula S3, SNS y SQS en las pruebas (con servidor local para el servicio Node), sin cuenta de AWS

@@ -16,6 +16,9 @@ DB_USER = os.getenv("DB_USER", "")
 DB_PASSWORD = os.getenv("DB_PASSWORD", "")
 DB_DRIVER = os.getenv("DB_DRIVER", "")                      # vacío = se detecta solo
 
+# ---- Servicio: "todos" = un solo proceso (local); identidad | operacion | evidencias | analitica (ver servicios.py) ----
+SERVICIO = os.getenv("SERVICIO", "").strip().lower() or "todos"
+
 # ---- Seguridad ----
 JWT_SECRET = os.getenv("JWT_SECRET", "")
 JWT_MINUTOS = int(os.getenv("JWT_MINUTOS", "120"))
@@ -28,6 +31,8 @@ EVIDENCE_BUCKET = os.getenv("EVIDENCE_BUCKET", "").strip()
 AWS_REGION = os.getenv("AWS_REGION", "").strip()
 # ---- Avisos: vacío = sin avisos; con el ARN del tema SNS = correo al cerrar un dispositivo (AWS) ----
 SNS_TOPIC_ARN = os.getenv("SNS_TOPIC_ARN", "").strip()
+# ---- Eventos: con el ARN del tema de eventos, los hechos del negocio se publican ahí y los atiende el servicio "eventos" (Node.js) ----
+EVENTOS_TOPIC_ARN = os.getenv("EVENTOS_TOPIC_ARN", "").strip()
 UPLOAD_DIR = Path(os.getenv("UPLOAD_DIR", BASE_DIR / "uploads"))
 MAX_MB_EVIDENCIA = 5
 TIPOS_EVIDENCIA = {"image/jpeg": ".jpg", "image/png": ".png", "application/pdf": ".pdf"}

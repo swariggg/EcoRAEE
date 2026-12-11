@@ -6,8 +6,8 @@ from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 
 from ..db import auditar, donde, ejecutar, get_db, siguiente_id, todos, transaccion, uno
+from ..equipos import DispositivoNuevo, insertar_dispositivo
 from ..seguridad import requiere
-from .dispositivos import DispositivoNuevo, insertar_dispositivo
 
 # Las entidades externas (REA, BEN) no participan en las solicitudes (RNF-10).
 VEN_SOLICITUDES = ("GEN", "OPE", "TEC", "COO")
