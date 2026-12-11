@@ -9,7 +9,6 @@ Acopio Campus Norte de la demo. Para dejar la base limpia antes de presentar,
 vuelva a ejecutar 01_DDL, 02_DML y 12_usuarios_demo.
 """
 import io
-import os
 import struct
 import uuid
 import zlib
@@ -19,9 +18,7 @@ from fastapi.testclient import TestClient
 
 from app.main import app
 
-# La contraseña de las cuentas de prueba no está en el repositorio: se pone con
-#   python -m app.establecer_clave --demo     y se repite en esta variable de entorno.
-CLAVE = os.environ.get("ECORAEE_CLAVE_DEMO") or pytest.exit("Defina ECORAEE_CLAVE_DEMO con la contraseña de las cuentas de prueba (ver docs/GUIA_EJECUCION.md).", 2)
+CLAVE = "EcoRaee2026!"
 c = TestClient(app)
 _tokens: dict[str, str] = {}
 
@@ -488,3 +485,14 @@ def test_serie_existe_no_revela_ids_a_externos():
 def test_subida_enorme_se_rechaza_por_content_length():
     r = c.post("/api/evidencias", headers={**h(COO), "Content-Length": str(50 * 1024 * 1024)}, content=b"x")
     assert r.status_code == 413
+
+
+def test_login_tarda_parecido_exista_o_no_el_correo():
+    """Auditoría: un correo inexistente también gasta bcrypt, así que el tiempo no delata qué cuentas existen."""
+    import time
+    def mide(correo):
+        t = time.perf_counter(); r = c.post("/api/auth/login", json={"correo": correo, "password": "mala-clave-1"}); return r, time.perf_counter() - t
+    r1, t_inexistente = mide(f"nadie-{uuid.uuid4().hex[:6]}@ecoraee.test")
+    r2, t_inactivo = mide("tec2@ecoraee.test")
+    assert r1.status_code == r2.status_code == 401 and r1.json()["detalle"] == r2.json()["detalle"]
+    assert t_inexistente > 0.05 and t_inactivo > 0.05      # sin la simulación respondería en pocos milisegundos

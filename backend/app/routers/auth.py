@@ -3,7 +3,7 @@ from pydantic import BaseModel, Field
 
 from .. import config
 from ..db import auditar, get_db, uno
-from ..seguridad import SQL_SESION, crear_token, registrar_fallo, usuario_actual, verificar_bloqueo, verificar_password
+from ..seguridad import SQL_SESION, crear_token, registrar_fallo, usuario_actual, verificar_bloqueo, verificar_password_o_simular
 
 router = APIRouter(prefix="/api/auth", tags=["Autenticación"])
 
@@ -30,7 +30,8 @@ def login(datos: Login, request: Request, cn=Depends(get_db)):
     verificar_bloqueo(*claves)
     u = uno(cn, SQL_SESION.replace("u.activo", "u.activo, u.hash_password", 1)
             + " WHERE LOWER(u.correo_institucional) = ?", correo)
-    if not u or not u["activo"] or not verificar_password(datos.password, u["hash_password"]):
+    activa = bool(u and u["activo"])
+    if not verificar_password_o_simular(datos.password, u["hash_password"] if activa else None) or not activa:
         # Mismo mensaje en todos los casos: no revela si el correo existe.
         registrar_fallo(*claves)
         auditar(cn, "usuario", "LOGIN_FALLIDO", f"Intento fallido para {correo[:120]}", u["id_usuario"] if u else None)

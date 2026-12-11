@@ -3,6 +3,7 @@ import logging
 import secrets
 import time
 from collections import defaultdict, deque
+from functools import lru_cache
 from datetime import datetime, timedelta, timezone
 
 import bcrypt
@@ -53,6 +54,20 @@ _intentos: dict[str, deque] = defaultdict(deque)
 
 def hash_password(clave: str) -> str:
     return bcrypt.hashpw(clave.encode(), bcrypt.gensalt(12)).decode()
+
+
+@lru_cache(maxsize=1)
+def _hash_ficticio() -> str:
+    return hash_password("contraseña-que-nadie-usa")
+
+
+def verificar_password_o_simular(clave: str, hash_guardado: str | None) -> bool:
+    """Siempre gasta el mismo tiempo de bcrypt, exista o no la cuenta, para que el tiempo de respuesta
+    del login no delate qué correos están registrados."""
+    if hash_guardado is None:
+        verificar_password(clave, _hash_ficticio())
+        return False
+    return verificar_password(clave, hash_guardado)
 
 
 def verificar_password(clave: str, hash_guardado: str) -> bool:
