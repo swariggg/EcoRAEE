@@ -66,6 +66,12 @@ export async function render(v, ctx) {
           <div class="ind-ruta-v"><b>${pct(r.pct)}</b><span class="muted">${fmt.num(r.n)} eq. · ${fmt.kg(r.kg)}</span></div></div>`).join("")}</div>
     </section>
 
+    <section class="ind-bloque"><div class="seccion-t"><div><h2>Kilogramos gestionados por mes</h2>
+        <p class="muted">Registrados: kg que llegaron al sistema · Gestionados: kg con destino final confirmado (cierre de trazabilidad)</p></div></div>
+      ${t.por_periodo.length ? `<div class="tabla-caja"><table class="tabla"><thead><tr><th>Mes</th><th>Equipos registrados</th><th>Kg registrados</th><th>Equipos gestionados</th><th>Kg gestionados</th></tr></thead>
+        <tbody>${t.por_periodo.map((p) => `<tr><td><b>${esc(p.periodo)}</b></td><td>${fmt.num(p.n_registrados)}</td><td>${fmt.kg(p.kg_registrados)}</td><td>${fmt.num(p.n_gestionados)}</td><td><b>${fmt.kg(p.kg_gestionados)}</b></td></tr>`).join("")}</tbody></table></div>` : `<p class="muted">Todavía no hay equipos registrados.</p>`}
+    </section>
+
     <div class="ind-dos">
       <section class="ind-bloque"><div class="seccion-t"><h2>Peso por categoría</h2></div>
         ${barras(t.por_categoria, { valor: (f) => f.kg, etiqueta: (f) => f.nombre, texto: (f) => `${fmt.kg(f.kg)} <small>${fmt.num(f.n)} eq.</small>` })}</section>

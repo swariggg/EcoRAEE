@@ -36,6 +36,50 @@ function enlazarMarcas(raiz, marcas) {
   cat.addEventListener("change", pintar); pintar();
 }
 
+const OTRO = "__otro";
+const modeloDe = (f) => {
+  const sel = f.querySelector("[name=modelo_sel]").value;
+  return (sel === OTRO ? f.querySelector("[name=modelo]").value : sel).trim() || null;
+};
+/** Lista de modelos ya registrados de la marca elegida, con "Otro…" para escribir uno nuevo. */
+function enlazarModelo(f) {
+  const marca = f.querySelector("[name=id_marca]"), cat = f.querySelector("[name=id_categoria]");
+  const sel = f.querySelector("[name=modelo_sel]"), otro = f.querySelector("[name=modelo]");
+  const cambio = () => { otro.hidden = sel.value !== OTRO; if (otro.hidden) otro.value = ""; else otro.focus(); };
+  sel.addEventListener("change", cambio);
+  const cargar = async () => {
+    if (!marca.value) { sel.disabled = true; sel.innerHTML = '<option value="">Modelo…</option>'; otro.hidden = true; return; }
+    let lista = [];
+    try { lista = await api.get(`/api/dispositivos/modelos?id_marca=${encodeURIComponent(marca.value)}&id_categoria=${encodeURIComponent(cat.value)}`); } catch { /* se puede escribir uno */ }
+    sel.innerHTML = `<option value="">Modelo…</option>${lista.map((x) => `<option value="${esc(x)}">${esc(x)}</option>`).join("")}<option value="${OTRO}">Otro…</option>`;
+    sel.disabled = false; if (!lista.length) sel.value = OTRO; cambio();
+  };
+  marca.addEventListener("change", cargar);
+}
+/** Avisa al escribir si el número de serie ya existe en la base o en otra fila del mismo formulario. */
+function enlazarSerie(f, raiz) {
+  const campo = f.querySelector("[name=numero_serie]"), msg = campo.closest(".campo").querySelector(".msg");
+  let t;
+  const revisar = async () => {
+    const v = campo.value.trim(); campo.removeAttribute("data-serie-repetida"); msg.textContent = "";
+    if (!v) return;
+    const repetida = [...raiz.querySelectorAll("[name=numero_serie]")].some((o) => o !== campo && o.value.trim().toLowerCase() === v.toLowerCase());
+    let donde = repetida ? "en otra fila de esta solicitud" : "";
+    if (!repetida) { try { const r = await api.get(`/api/dispositivos/serie-existe?serie=${encodeURIComponent(v)}`); if (r.existe) donde = `en ${r.id_dispositivo}`; } catch { return; } }
+    if (campo.value.trim() !== v) return;
+    if (donde) { campo.setAttribute("data-serie-repetida", ""); msg.textContent = `Este número de serie ya está registrado ${donde}.`; }
+  };
+  campo.addEventListener("input", () => { clearTimeout(t); t = setTimeout(revisar, 350); });
+}
+/** Reparte el peso total en partes iguales; el último equipo absorbe el redondeo para que la suma sea exacta. */
+function repartirTotal(dispositivos, total, unidad, unidades) {
+  if (!(total > 0)) throw new Error("Escriba el peso total del lote.");
+  const kg = enKg(total, unidad, unidades), n = dispositivos.length;
+  const parte = Math.floor((kg / n) * 100) / 100;
+  if (parte < 0.01) throw new Error("El peso total es muy pequeño para repartirlo entre tantos equipos.");
+  dispositivos.forEach((d, i) => { d.peso = i === n - 1 ? Math.round((kg - parte * (n - 1)) * 100) / 100 : parte; d.unidad = "kg"; });
+}
+
 const CAMPOS_DISP = (cats, marcas, unidades) => [
   { n: "id_categoria", l: "Categoría", tipo: "select", req: true, opciones: opciones(cats, "id_categoria", "nombre_categoria") },
   { n: "id_marca", l: "Marca", tipo: "select", req: true, opciones: opciones(marcas, "id_marca", "nombre_marca") },
@@ -88,7 +132,8 @@ async function nueva(ctx) {
       <div class="campo"><select name="id_categoria" required aria-label="Categoría"><option value="">Categoría…</option>${cats.map((c) => `<option value="${esc(c.id_categoria)}">${esc(c.nombre_categoria)}</option>`).join("")}</select><span class="msg"></span></div>
       <div class="campo"><select name="id_marca" required aria-label="Marca" disabled>${opcionesMarca(marcas, "")}</select><span class="msg"></span></div>
       <div class="campo"><input name="numero_serie" maxlength="100" pattern="[A-Za-z0-9\\-_/\\.]*" data-msg-patron="Solo letras, números, - _ / ." placeholder="N.º de serie" aria-label="Número de serie"><span class="msg"></span></div>
-      <div class="campo"><input name="modelo" maxlength="100" placeholder="Modelo" aria-label="Modelo"><span class="msg"></span></div>
+      <div class="campo"><select name="modelo_sel" aria-label="Modelo" disabled><option value="">Modelo…</option></select>
+        <input name="modelo" maxlength="100" placeholder="Escriba el modelo" aria-label="Otro modelo" hidden><span class="msg"></span></div>
       <div class="campo peso-unidad"><div class="par"><input name="peso" type="number" min="0.01" step="any" required placeholder="Peso" aria-label="Peso">
         <select name="unidad" aria-label="Unidad de peso">${unidades.map((u) => `<option value="${esc(u.unidad)}">${esc(u.unidad)}</option>`).join("")}</select></div>
         <span class="ayuda" data-equivale></span><span class="msg"></span></div>
@@ -103,16 +148,22 @@ async function nueva(ctx) {
     titulo: "Nueva solicitud",
     subtitulo: ctx.rol === "GEN" ? "" : "Para un generador que trae sus equipos al centro y no puede registrarlos él mismo",
     ancho: true, campos, boton: "Registrar solicitud",
-    extra: `<div class="campo completo"><label>Equipos a entregar</label><div class="filas-disp" id="filas">${filaHtml()}</div>
+    extra: `<div class="campo completo"><label>Equipos a entregar</label>
+      <label class="check-total"><input type="checkbox" id="solo-total"> Solo conozco el peso total del lote (se reparte en partes iguales entre los equipos)</label>
+      <div class="par-total" id="par-total" hidden><input id="total-peso" type="number" min="0.01" step="any" placeholder="Peso total" aria-label="Peso total del lote">
+        <select id="total-unidad" aria-label="Unidad del peso total">${unidades.map((u) => `<option value="${esc(u.unidad)}">${esc(u.unidad)}</option>`).join("")}</select>
+        <span class="ayuda">El peso por equipo será una estimación; el técnico puede corregirlo al evaluar.</span></div><div class="filas-disp" id="filas">${filaHtml()}</div>
       <button type="button" class="btn suave chico" id="otra" style="justify-self:start;margin-top:4px">${icono("mas")}Agregar otro equipo</button></div>`,
     enviar: async (datos, form) => {
       const filas = [...form.querySelectorAll(".fila-disp")];
       if (!filas.length) throw new Error("Agregue al menos un equipo.");
+      if (form.querySelector(".fila-disp [data-serie-repetida]")) throw new Error("Hay un número de serie repetido. Corríjalo o déjelo vacío.");
       const dispositivos = filas.map((f) => ({
         id_categoria: f.querySelector("[name=id_categoria]").value, id_marca: f.querySelector("[name=id_marca]").value,
-        numero_serie: f.querySelector("[name=numero_serie]").value.trim() || null, modelo: f.querySelector("[name=modelo]").value.trim() || null,
+        numero_serie: f.querySelector("[name=numero_serie]").value.trim() || null, modelo: modeloDe(f),
         peso: Number(f.querySelector("[name=peso]").value), unidad: f.querySelector("[name=unidad]").value,
       }));
+      if (form.querySelector("#solo-total").checked) repartirTotal(dispositivos, Number(form.querySelector("#total-peso").value), form.querySelector("#total-unidad").value, unidades);
       const r = await api.post("/api/solicitudes", { ...datos, dispositivos });
       toast(`Solicitud ${r.id_solicitud} registrada con ${r.n_dispositivos} equipos.`);
       location.hash = `#/solicitudes/${r.id_solicitud}`;
@@ -120,7 +171,14 @@ async function nueva(ctx) {
     },
   });
   const filas = m.raiz.querySelector("#filas");
-  const enlazarFila = (f) => { enlazarPeso(f, unidades); enlazarMarcas(f, marcas); };
+  const enlazarFila = (f) => { enlazarPeso(f, unidades); enlazarMarcas(f, marcas); enlazarModelo(f); enlazarSerie(f, m.raiz); aplicarModoTotal(); };
+  const aplicarModoTotal = () => {
+    const on = m.raiz.querySelector("#solo-total").checked;
+    m.raiz.querySelector("#par-total").hidden = !on;
+    m.raiz.querySelector("#total-peso").required = on;
+    m.raiz.querySelectorAll(".fila-disp .peso-unidad").forEach((c) => { c.hidden = on; c.querySelector("[name=peso]").required = !on; });
+  };
+  m.raiz.querySelector("#solo-total").addEventListener("change", aplicarModoTotal);
   enlazarFila(filas.lastElementChild);
   m.raiz.querySelector("#otra").onclick = () => { filas.insertAdjacentHTML("beforeend", filaHtml()); enlazarFila(filas.lastElementChild); };
   filas.addEventListener("click", (e) => {

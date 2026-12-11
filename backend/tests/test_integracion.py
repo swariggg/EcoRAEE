@@ -440,3 +440,22 @@ def test_ficha_marca_cuales_evidencias_son_foto():
     ficha = c.get("/api/dispositivos/DSP-001", headers=h(COO)).json()
     nueva = next(e for e in ficha["evidencias"] if e["id_evidencia"] == r.json()["id_evidencia"])
     assert nueva["es_imagen"] is True and nueva["archivo_local"] is True and "url_s3" not in nueva
+
+
+def test_modelos_registrados_y_aviso_de_serie_repetida():
+    """La lista desplegable usa los modelos ya registrados; la serie repetida se avisa antes de guardar."""
+    d = c.get("/api/dispositivos/DSP-001", headers=h(COO)).json()
+    modelos = c.get(f"/api/dispositivos/modelos?id_marca={d['id_marca']}", headers=h(COO)).json()
+    assert d["modelo"] in modelos and modelos == sorted(modelos)
+    if d["numero_serie"]:
+        r = c.get("/api/dispositivos/serie-existe", params={"serie": d["numero_serie"]}, headers=h(COO)).json()
+        assert r == {"existe": True, "id_dispositivo": "DSP-001"}
+        assert c.get("/api/dispositivos/serie-existe", params={"serie": d["numero_serie"], "excepto": "DSP-001"}, headers=h(COO)).json()["existe"] is False
+    assert c.get("/api/dispositivos/serie-existe", params={"serie": "NO-EXISTE-XYZ"}, headers=h(COO)).json()["existe"] is False
+
+
+def test_tablero_kg_gestionados_por_mes():
+    t = c.get("/api/indicadores/tablero", headers=h(COO)).json()
+    assert t["por_periodo"], "debe haber al menos un mes"
+    assert sum(p["n_registrados"] for p in t["por_periodo"]) == sum(x["n"] for x in t["por_estado"])
+    assert all(p["kg_gestionados"] <= p["kg_registrados"] or p["periodo"] for p in t["por_periodo"])

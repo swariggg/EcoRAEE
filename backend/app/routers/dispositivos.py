@@ -138,6 +138,23 @@ def unidades_peso(_: dict = Depends(usuario_actual)):
     return [{"unidad": k, "nombre": v["nombre"], "factor_kg": float(v["factor_kg"])} for k, v in UNIDADES_PESO.items()]
 
 
+@router.get("/modelos")
+def modelos(id_marca: Optional[str] = None, id_categoria: Optional[str] = None, cn=Depends(get_db), _: dict = Depends(usuario_actual)):
+    """Modelos ya registrados (para la lista desplegable del formulario), de la marca y categoría pedidas."""
+    cond, par = ["d.modelo IS NOT NULL", "d.modelo <> ''"], []
+    if id_marca: cond.append("d.id_marca = ?"); par.append(id_marca)
+    if id_categoria: cond.append("d.id_categoria = ?"); par.append(id_categoria)
+    filas = todos(cn, f"SELECT DISTINCT d.modelo FROM dispositivo d{donde(cond)} ORDER BY d.modelo", *par)
+    return [f["modelo"] for f in filas]
+
+
+@router.get("/serie-existe")
+def serie_existe(serie: str = Query(..., max_length=100), excepto: Optional[str] = None, cn=Depends(get_db), _: dict = Depends(usuario_actual)):
+    """Avisa al escribir el número de serie si ya hay un equipo con ese valor (la base no permite repetirlo)."""
+    d = uno(cn, "SELECT id_dispositivo FROM dispositivo WHERE numero_serie = ? AND id_dispositivo <> ?", serie.strip(), excepto or "")
+    return {"existe": bool(d), "id_dispositivo": d["id_dispositivo"] if d else None}
+
+
 @router.get("/estados")
 def estados(_: dict = Depends(usuario_actual)):
     return ESTADOS

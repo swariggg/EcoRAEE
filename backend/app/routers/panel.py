@@ -90,6 +90,16 @@ def tablero(escenario: Optional[str] = None, cn=Depends(get_db), _: dict = Depen
     t["por_categoria"] = todos(cn, """SELECT c.nombre_categoria AS nombre, COUNT(d.id_dispositivo) AS n, ISNULL(SUM(d.peso_kg), 0) AS kg
         FROM categoria c LEFT JOIN dispositivo d ON d.id_categoria = c.id_categoria
         GROUP BY c.nombre_categoria ORDER BY kg DESC, c.nombre_categoria""")
+    # Valor de negocio: kg que llegaron y kg que ya tienen destino final confirmado, por mes.
+    t["por_periodo"] = todos(cn, """SELECT p.periodo, ISNULL(r.n, 0) AS n_registrados, ISNULL(r.kg, 0) AS kg_registrados,
+            ISNULL(g.n, 0) AS n_gestionados, ISNULL(g.kg, 0) AS kg_gestionados
+        FROM (SELECT FORMAT(fecha_registro, 'yyyy-MM') AS periodo FROM dispositivo
+              UNION SELECT FORMAT(fecha_confirmacion_cierre, 'yyyy-MM') FROM transferencia WHERE estado_cierre = 'Cerrado') p
+        LEFT JOIN (SELECT FORMAT(fecha_registro, 'yyyy-MM') AS periodo, COUNT(*) AS n, SUM(peso_kg) AS kg FROM dispositivo GROUP BY FORMAT(fecha_registro, 'yyyy-MM')) r ON r.periodo = p.periodo
+        LEFT JOIN (SELECT FORMAT(c.fecha, 'yyyy-MM') AS periodo, COUNT(*) AS n, SUM(d.peso_kg) AS kg
+                   FROM (SELECT id_dispositivo, MIN(fecha_confirmacion_cierre) AS fecha FROM transferencia WHERE estado_cierre = 'Cerrado' GROUP BY id_dispositivo) c
+                   JOIN dispositivo d ON d.id_dispositivo = c.id_dispositivo GROUP BY FORMAT(c.fecha, 'yyyy-MM')) g ON g.periodo = p.periodo
+        WHERE p.periodo IS NOT NULL ORDER BY p.periodo""")
     t["por_estado"] = todos(cn, """SELECT estado_actual AS nombre, COUNT(*) AS n, ISNULL(SUM(peso_kg), 0) AS kg
         FROM dispositivo GROUP BY estado_actual ORDER BY n DESC""")
     t["por_centro"] = todos(cn, """SELECT c.id_centro, c.nombre_centro AS nombre, c.capacidad_unidades, c.ocupacion_actual_unidades,
