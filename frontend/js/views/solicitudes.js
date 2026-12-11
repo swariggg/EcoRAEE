@@ -71,15 +71,6 @@ function enlazarSerie(f, raiz) {
   };
   campo.addEventListener("input", () => { clearTimeout(t); t = setTimeout(revisar, 350); });
 }
-/** Reparte el peso total en partes iguales; el último equipo absorbe el redondeo para que la suma sea exacta. */
-function repartirTotal(dispositivos, total, unidad, unidades) {
-  if (!(total > 0)) throw new Error("Escriba el peso total del lote.");
-  const kg = enKg(total, unidad, unidades), n = dispositivos.length;
-  const parte = Math.floor((kg / n) * 100) / 100;
-  if (parte < 0.01) throw new Error("El peso total es muy pequeño para repartirlo entre tantos equipos.");
-  dispositivos.forEach((d, i) => { d.peso = i === n - 1 ? Math.round((kg - parte * (n - 1)) * 100) / 100 : parte; d.unidad = "kg"; });
-}
-
 const CAMPOS_DISP = (cats, marcas, unidades) => [
   { n: "id_categoria", l: "Categoría", tipo: "select", req: true, opciones: opciones(cats, "id_categoria", "nombre_categoria") },
   { n: "id_marca", l: "Marca", tipo: "select", req: true, opciones: opciones(marcas, "id_marca", "nombre_marca") },
@@ -148,11 +139,7 @@ async function nueva(ctx) {
     titulo: "Nueva solicitud",
     subtitulo: ctx.rol === "GEN" ? "" : "Para un generador que trae sus equipos al centro y no puede registrarlos él mismo",
     ancho: true, campos, boton: "Registrar solicitud",
-    extra: `<div class="campo completo"><label>Equipos a entregar</label>
-      <label class="check-total"><input type="checkbox" id="solo-total"> Solo conozco el peso total del lote (se reparte en partes iguales entre los equipos)</label>
-      <div class="par-total" id="par-total" hidden><input id="total-peso" type="number" min="0.01" step="any" placeholder="Peso total" aria-label="Peso total del lote">
-        <select id="total-unidad" aria-label="Unidad del peso total">${unidades.map((u) => `<option value="${esc(u.unidad)}">${esc(u.unidad)}</option>`).join("")}</select>
-        <span class="ayuda">El peso por equipo será una estimación; el técnico puede corregirlo al evaluar.</span></div><div class="filas-disp" id="filas">${filaHtml()}</div>
+    extra: `<div class="campo completo"><label>Equipos a entregar</label><div class="filas-disp" id="filas">${filaHtml()}</div>
       <button type="button" class="btn suave chico" id="otra" style="justify-self:start;margin-top:4px">${icono("mas")}Agregar otro equipo</button></div>`,
     enviar: async (datos, form) => {
       const filas = [...form.querySelectorAll(".fila-disp")];
@@ -163,7 +150,6 @@ async function nueva(ctx) {
         numero_serie: f.querySelector("[name=numero_serie]").value.trim() || null, modelo: modeloDe(f),
         peso: Number(f.querySelector("[name=peso]").value), unidad: f.querySelector("[name=unidad]").value,
       }));
-      if (form.querySelector("#solo-total").checked) repartirTotal(dispositivos, Number(form.querySelector("#total-peso").value), form.querySelector("#total-unidad").value, unidades);
       const r = await api.post("/api/solicitudes", { ...datos, dispositivos });
       toast(`Solicitud ${r.id_solicitud} registrada con ${r.n_dispositivos} equipos.`);
       location.hash = `#/solicitudes/${r.id_solicitud}`;
@@ -171,14 +157,7 @@ async function nueva(ctx) {
     },
   });
   const filas = m.raiz.querySelector("#filas");
-  const enlazarFila = (f) => { enlazarPeso(f, unidades); enlazarMarcas(f, marcas); enlazarModelo(f); enlazarSerie(f, m.raiz); aplicarModoTotal(); };
-  const aplicarModoTotal = () => {
-    const on = m.raiz.querySelector("#solo-total").checked;
-    m.raiz.querySelector("#par-total").hidden = !on;
-    m.raiz.querySelector("#total-peso").required = on;
-    m.raiz.querySelectorAll(".fila-disp .peso-unidad").forEach((c) => { c.hidden = on; c.querySelector("[name=peso]").required = !on; });
-  };
-  m.raiz.querySelector("#solo-total").addEventListener("change", aplicarModoTotal);
+  const enlazarFila = (f) => { enlazarPeso(f, unidades); enlazarMarcas(f, marcas); enlazarModelo(f); enlazarSerie(f, m.raiz); };
   enlazarFila(filas.lastElementChild);
   m.raiz.querySelector("#otra").onclick = () => { filas.insertAdjacentHTML("beforeend", filaHtml()); enlazarFila(filas.lastElementChild); };
   filas.addEventListener("click", (e) => {

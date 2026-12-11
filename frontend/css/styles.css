@@ -968,11 +968,6 @@ input::placeholder, textarea::placeholder { color: var(--ink-3); opacity: 1; }
 .cab-banda p a { color: var(--oro); text-decoration-color: rgba(234, 170, 0, .6); }
 
 /* ---------------------------------------------------------------- Solicitud: peso total del lote y modelo */
-.check-total { display: flex; gap: 8px; align-items: center; font-weight: 500; font-size: 13px; color: var(--ink-2); margin: 2px 0 8px; cursor: pointer; }
-.check-total input { width: auto; }
-.par-total { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-bottom: 10px; }
-.par-total input { max-width: 170px; }
-.par-total .ayuda { flex-basis: 100%; }
 .fila-disp .campo select + input { margin-top: 6px; }
 .fila-disp [data-serie-repetida] { border-color: var(--danger); }
 .fila-disp [data-serie-repetida] ~ .msg { color: var(--danger); }
@@ -986,6 +981,3 @@ input::placeholder, textarea::placeholder { color: var(--ink-3); opacity: 1; }
 .privacidad h2 { font-family: var(--font-display); font-size: 19px; margin: 18px 0 0; }
 .privacidad .btn { align-self: flex-start; }
 .privacidad li { margin-bottom: 4px; }
-.par-total { display: grid; grid-template-columns: 170px 110px; gap: 8px; }
-.par-total input, .par-total select { width: 100%; max-width: none; }
-.par-total .ayuda { grid-column: 1 / -1; }
