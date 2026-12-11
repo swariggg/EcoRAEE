@@ -6,8 +6,9 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field, model_validator
 
 from .. import almacen, avisos
+from .evidencias import _puede_ver as puede_ver_evidencia
 from ..db import donde, ejecutar, get_db, siguiente_id, todos, uno
-from ..seguridad import EXTERNOS, asignado_a_org, requiere, usuario_actual
+from ..seguridad import EXTERNOS, INTERNOS, asignado_a_org, requiere, usuario_actual
 
 router = APIRouter(prefix="/api/dispositivos", tags=["Dispositivos y trazabilidad"])
 
@@ -149,10 +150,11 @@ def modelos(id_marca: Optional[str] = None, id_categoria: Optional[str] = None, 
 
 
 @router.get("/serie-existe")
-def serie_existe(serie: str = Query(..., max_length=100), excepto: Optional[str] = None, cn=Depends(get_db), _: dict = Depends(usuario_actual)):
-    """Avisa al escribir el número de serie si ya hay un equipo con ese valor (la base no permite repetirlo)."""
+def serie_existe(serie: str = Query(..., max_length=100), excepto: Optional[str] = None, cn=Depends(get_db), u: dict = Depends(usuario_actual)):
+    """Avisa al escribir el número de serie si ya hay un equipo con ese valor (la base no permite repetirlo).
+    Solo el personal interno recibe además el id del equipo: a un generador no se le revela un equipo ajeno."""
     d = uno(cn, "SELECT id_dispositivo FROM dispositivo WHERE numero_serie = ? AND id_dispositivo <> ?", serie.strip(), excepto or "")
-    return {"existe": bool(d), "id_dispositivo": d["id_dispositivo"] if d else None}
+    return {"existe": bool(d), "id_dispositivo": d["id_dispositivo"] if d and u["id_rol"] in INTERNOS else None}
 
 
 @router.get("/estados")
@@ -182,16 +184,23 @@ def ver(id: str, cn=Depends(get_db), u: dict = Depends(usuario_actual)):
                                        FROM transferencia t JOIN destino de ON de.id_destino = t.id_destino
                                        JOIN tipo_destino td ON td.id_tipo_destino = de.id_tipo_destino
                                        LEFT JOIN tratamiento tr ON tr.id_transferencia = t.id_transferencia
-                                       WHERE t.id_dispositivo = ? ORDER BY t.fecha_transferencia""", i)
+                                       WHERE t.id_dispositivo = ?""" + (" AND de.id_organizacion = ?" if u["id_rol"] in EXTERNOS else "")
+                                    + " ORDER BY t.fecha_transferencia", i, *([u["id_organizacion"]] if u["id_rol"] in EXTERNOS else []))
     if u["id_rol"] != "GEN":
         d["evidencias"] = todos(cn, """SELECT ev.id_evidencia, ev.tipo_documento, ev.nivel_acceso, ev.fecha_carga,
-                                             ev.id_transferencia, ev.id_evaluacion, ev.id_movimiento, ev.url_s3
+                                             ev.id_transferencia, ev.id_evaluacion, ev.id_movimiento, ev.url_s3,
+                                             ev.id_usuario_carga, dd.id_organizacion AS org_destino
                                       FROM evidencia ev
+                                      LEFT JOIN transferencia tt ON tt.id_transferencia = ev.id_transferencia
+                                      LEFT JOIN destino dd ON dd.id_destino = tt.id_destino
                                       WHERE ev.id_evaluacion IN (SELECT id_evaluacion FROM evaluacion WHERE id_dispositivo = ?)
                                          OR ev.id_movimiento IN (SELECT id_movimiento FROM movimiento WHERE id_dispositivo = ?)
                                          OR ev.id_transferencia IN (SELECT id_transferencia FROM transferencia WHERE id_dispositivo = ?)
                                       ORDER BY ev.fecha_carga""", i, i, i)
+        # RN-07 y RNF-10: la ficha lista solo las evidencias que esta persona podría abrir.
+        d["evidencias"] = [ev for ev in d["evidencias"] if puede_ver_evidencia(ev, u)]
         for ev in d["evidencias"]:
+            ev.pop("id_usuario_carga"); ev.pop("org_destino")
             # El tipo de archivo sale de la extensión guardada: solo una foto reemplaza el dibujo del equipo en la ficha.
             url = ev.pop("url_s3")
             ev["archivo_local"] = almacen.tiene_archivo(url)

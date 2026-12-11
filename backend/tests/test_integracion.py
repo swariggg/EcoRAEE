@@ -9,6 +9,7 @@ Acopio Campus Norte de la demo. Para dejar la base limpia antes de presentar,
 vuelva a ejecutar 01_DDL, 02_DML y 12_usuarios_demo.
 """
 import io
+import os
 import struct
 import uuid
 import zlib
@@ -18,7 +19,9 @@ from fastapi.testclient import TestClient
 
 from app.main import app
 
-CLAVE = "EcoRaee2026!"
+# La contraseña de las cuentas de prueba no está en el repositorio: se pone con
+#   python -m app.establecer_clave --demo     y se repite en esta variable de entorno.
+CLAVE = os.environ.get("ECORAEE_CLAVE_DEMO") or pytest.exit("Defina ECORAEE_CLAVE_DEMO con la contraseña de las cuentas de prueba (ver docs/GUIA_EJECUCION.md).", 2)
 c = TestClient(app)
 _tokens: dict[str, str] = {}
 
@@ -69,7 +72,10 @@ def subir_evidencia(correo, **origen):
 def test_health_frontend_backend_bd():
     r = c.get("/api/health")
     assert r.status_code == 200
-    assert r.json()["base"] == "EcoRaEE_CLOUD"
+    assert r.json() == {"estado": "ok"}              # anónimo: sin versión ni nombre de la base
+    assert c.get("/api/health/detalle").status_code == 401
+    assert c.get("/api/health/detalle", headers=h(COO)).status_code == 403
+    assert c.get("/api/health/detalle", headers=h(ADM)).json()["base"] == "EcoRaEE_CLOUD"
     assert c.get("/").status_code == 200            # el frontend se sirve
 
 
@@ -459,3 +465,26 @@ def test_tablero_kg_gestionados_por_mes():
     assert t["por_periodo"], "debe haber al menos un mes"
     assert sum(p["n_registrados"] for p in t["por_periodo"]) == sum(x["n"] for x in t["por_estado"])
     assert all(p["kg_gestionados"] <= p["kg_registrados"] or p["periodo"] for p in t["por_periodo"])
+
+
+def test_externos_y_generadores_no_ven_equipos_ajenos_en_centros():
+    """Hallazgo de auditoría: la ficha de centro respeta RNF-10 (inventario filtrado, sin kg del centro)."""
+    todo = c.get("/api/centros/C-NOR", headers=h(COO)).json()
+    assert todo["inventario"] and todo["kg_en_centro"] is not None
+    for rol_ in (GEN, REA, BEN):
+        vista = c.get("/api/centros/C-NOR", headers=h(rol_)).json()
+        assert len(vista["inventario"]) < len(todo["inventario"]) and vista["kg_en_centro"] is None
+        assert all(f["kg_en_centro"] is None for f in c.get("/api/centros", headers=h(rol_)).json())
+    assert all(f["kg_en_centro"] is not None for f in c.get("/api/centros", headers=h(COO)).json())
+
+
+def test_serie_existe_no_revela_ids_a_externos():
+    d = c.get("/api/dispositivos/DSP-001", headers=h(COO)).json()
+    if d["numero_serie"]:
+        r = c.get("/api/dispositivos/serie-existe", params={"serie": d["numero_serie"]}, headers=h(GEN)).json()
+        assert r == {"existe": True, "id_dispositivo": None}
+
+
+def test_subida_enorme_se_rechaza_por_content_length():
+    r = c.post("/api/evidencias", headers={**h(COO), "Content-Length": str(50 * 1024 * 1024)}, content=b"x")
+    assert r.status_code == 413

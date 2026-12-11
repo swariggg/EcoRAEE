@@ -6,7 +6,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 
 from ..db import auditar, donde, ejecutar, get_db, siguiente_id, todos, transaccion, uno
-from ..seguridad import ROLES, hash_password, requiere, usuario_actual
+from ..seguridad import EXTERNOS, INTERNOS, ROLES, asignado_a_org, hash_password, requiere, usuario_actual
 
 router = APIRouter(prefix="/api", tags=["Centros, destinos y usuarios"])
 
@@ -30,19 +30,32 @@ FROM centro c JOIN tipo_centro tc ON tc.id_tipo_centro = c.id_tipo_centro"""
 
 
 @router.get("/centros")
-def listar_centros(cn=Depends(get_db), _: dict = Depends(usuario_actual)):
-    return todos(cn, SQL_CENTROS + " ORDER BY c.nombre_centro")
+def listar_centros(cn=Depends(get_db), u: dict = Depends(usuario_actual)):
+    filas = todos(cn, SQL_CENTROS + " ORDER BY c.nombre_centro")
+    if u["id_rol"] not in INTERNOS:        # RNF-10: el peso guardado suma equipos de otras personas y organizaciones
+        for f in filas:
+            f["kg_en_centro"] = None
+    return filas
 
 
 @router.get("/centros/{id}")
-def ver_centro(id: str, cn=Depends(get_db), _: dict = Depends(usuario_actual)):
+def ver_centro(id: str, cn=Depends(get_db), u: dict = Depends(usuario_actual)):
     c = uno(cn, SQL_CENTROS + " WHERE c.id_centro = ?", id)
     if not c:
         raise HTTPException(404, "Centro no encontrado.")
-    c["inventario"] = todos(cn, """SELECT d.id_dispositivo, cat.nombre_categoria, d.peso_kg, d.ubicacion_centro,
+    # RNF-10: el personal interno ve todo el inventario; un generador solo sus equipos y una entidad externa solo los asignados a su organización.
+    cond, par = ["d.id_centro_actual = ?"], [id]
+    if u["id_rol"] == "GEN":
+        cond.append("d.id_lote IN (SELECT l.id_lote FROM lote l JOIN solicitud s ON s.id_solicitud = l.id_solicitud WHERE s.id_usuario_generador = ?)")
+        par.append(u["id_usuario"])
+    elif u["id_rol"] in EXTERNOS:
+        cond.append(asignado_a_org()); par.append(u["id_organizacion"])
+    if u["id_rol"] not in INTERNOS:
+        c["kg_en_centro"] = None
+    c["inventario"] = todos(cn, f"""SELECT d.id_dispositivo, cat.nombre_categoria, d.peso_kg, d.ubicacion_centro,
                                          d.estado_actual, d.fecha_ingreso_centro
                                   FROM dispositivo d JOIN categoria cat ON cat.id_categoria = d.id_categoria
-                                  WHERE d.id_centro_actual = ? ORDER BY d.id_dispositivo""", id)
+                                  {donde(cond)} ORDER BY d.id_dispositivo""", *par)
     return c
 
 

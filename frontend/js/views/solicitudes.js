@@ -65,7 +65,7 @@ function enlazarSerie(f, raiz) {
     if (!v) return;
     const repetida = [...raiz.querySelectorAll("[name=numero_serie]")].some((o) => o !== campo && o.value.trim().toLowerCase() === v.toLowerCase());
     let donde = repetida ? "en otra fila de esta solicitud" : "";
-    if (!repetida) { try { const r = await api.get(`/api/dispositivos/serie-existe?serie=${encodeURIComponent(v)}`); if (r.existe) donde = `en ${r.id_dispositivo}`; } catch { return; } }
+    if (!repetida) { try { const r = await api.get(`/api/dispositivos/serie-existe?serie=${encodeURIComponent(v)}`); if (r.existe) donde = r.id_dispositivo ? `en ${r.id_dispositivo}` : "en otro equipo"; } catch { return; } }
     if (campo.value.trim() !== v) return;
     if (donde) { campo.setAttribute("data-serie-repetida", ""); msg.textContent = `Este número de serie ya está registrado ${donde}.`; }
   };
