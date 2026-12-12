@@ -29,9 +29,13 @@ ECORAEE_URL=http://localhost:8000 python -m pytest tests/test_integracion.py
 ```
 `gateway.py` enruta `/api/*` por prefijo (`servicio_de`) y sirve el frontend. Con `SVC_<NOMBRE>_USER/_PASSWORD` cada servicio entra con su login.
 
+## Imágenes
+
+Un solo `Dockerfile` con `ARG SERVICIO` produce una imagen distinta por servicio (`sh docker/construir_imagenes.sh [prefijo-ECR]` arma `ecoraee-identidad`, `-operacion`, `-evidencias` y `-analitica`). Cada imagen lleva solo los routers de su servicio (sin `gateway.py` ni frontend) y solo las librerías que usa (boto3 solo en operación y evidencias). Sin `SERVICIO` sale la imagen completa de siempre (`ecoraee-api`, modo local). El código común (`db.py`, `seguridad.py`, `config.py`...) se copia en las cuatro: es el acoplamiento que se acepta.
+
 ## AWS (plan)
 
-Misma imagen Docker; `SERVICIO` por tarea de ECS. El ALB reparte por prefijo (una regla y un target group por servicio) y `eventos` corre como un quinto servicio sin regla de ALB. Eventos: la API publica en SNS `eventos` → SQS (+DLQ) → Node → SNS `avisos` (correo). Sin `EVENTOS_TOPIC_ARN` se conserva el aviso directo. Esto aún no está desplegado.
+Una imagen por servicio en ECR; `SERVICIO` ya viene fijado en cada imagen. El ALB reparte por prefijo (una regla y un target group por servicio) y `eventos` corre como un quinto servicio sin regla de ALB. Eventos: la API publica en SNS `eventos` → SQS (+DLQ) → Node → SNS `avisos` (correo). Sin `EVENTOS_TOPIC_ARN` se conserva el aviso directo. Esto aún no está desplegado.
 
 ## Límites honestos
 
