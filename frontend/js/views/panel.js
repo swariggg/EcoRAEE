@@ -1,8 +1,8 @@
-// Inicio: portada con fotos que avanzan solas, cifras del rol, accesos rápidos y actividad reciente.
-import { api } from "../api.js?v=20261210a";
-import { icono } from "../ilustraciones.js?v=20261210a";
-import { esc, estado, fmt, tabla } from "../ui.js?v=20261210a";
-import { activarPortada, portadaHtml } from "../historia.js?v=20261210a";
+// Inicio: portada con carrusel de fondo, cifras del rol que se animan al verse, accesos rápidos y actividad reciente.
+import { api } from "../api.js?v=20261212a";
+import { icono } from "../ilustraciones.js?v=20261212a";
+import { esc, estado, fmt, tabla } from "../ui.js?v=20261212a";
+import { activarPortada, portadaHtml } from "../historia.js?v=20261212a";
 
 // Botones de la portada según lo que cada rol hace más seguido.
 const PORTADA = {
@@ -58,22 +58,22 @@ export async function render(v, { rol }) {
   let fotos, cifras;
   if (gen) {
     const e = resumen(p.por_estado);
-    fotos = [{ palabra: "Entregar", valor: e.n, unidad: "equipos" }, { palabra: "Recuperar", valor: fmt.num(e.kg, 1), unidad: "kg" }, { palabra: "Cerrar", valor: e.cerrados, unidad: "con destino" }];
+    fotos = [{ palabra: "Entregar", valor: e.n, unidad: "equipos" }, { palabra: "Recuperar", valor: e.kg, dec: 1, unidad: "kg" }, { palabra: "Cerrar", valor: e.cerrados, unidad: "con destino" }];
     cifras = [cifra({ valor: p.solicitudes, texto: "solicitudes registradas", enlace: "#/solicitudes", ic: "solicitud" }),
       cifra({ valor: e.n, texto: "equipos entregados por usted", enlace: "#/dispositivos", ic: "dispositivo" }),
       cifra({ valor: e.kg, dec: 1, unidad: "kg", texto: "que no fueron a la basura", ic: "peso" }),
       cifra({ valor: e.cerrados, texto: "equipos con destino final", enlace: "#/dispositivos?estado=Cerrado", ic: "check", pct: pctDe(e.cerrados, e.n), barra: `${fmt.num(pctDe(e.cerrados, e.n), 0)} % de sus equipos` })];
   } else if (p.externo) {
     const e = resumen(p.por_estado);
-    fotos = [{ palabra: "Recibir", valor: e.n, unidad: "equipos" }, { palabra: "Confirmar", valor: p.por_confirmar, unidad: "pendientes" }, { palabra: "Renovar", valor: fmt.num(e.kg, 1), unidad: "kg" }];
+    fotos = [{ palabra: "Recibir", valor: e.n, unidad: "equipos" }, { palabra: "Confirmar", valor: p.por_confirmar, unidad: "pendientes" }, { palabra: "Renovar", valor: e.kg, dec: 1, unidad: "kg" }];
     cifras = [cifra({ valor: p.por_confirmar, texto: "equipos esperan que confirme la recepción", enlace: "#/transferencias", ic: "transferencia" }),
       rol === "REA" ? cifra({ valor: p.por_tratar, texto: "equipos esperan su tratamiento", enlace: "#/transferencias", ic: "reciclar" })
         : cifra({ valor: e.cerrados, texto: "entregas ya cerradas", ic: "check", pct: pctDe(e.cerrados, e.n), barra: `${fmt.num(pctDe(e.cerrados, e.n), 0)} % de lo asignado` }),
       cifra({ valor: e.n, texto: "equipos asignados a su organización", enlace: "#/dispositivos", ic: "dispositivo" }),
       cifra({ valor: e.kg, dec: 1, unidad: "kg", texto: "recibidos por su organización", ic: "peso" })];
   } else {
-    fotos = [{ palabra: "Registrar", valor: p.total_dispositivos, unidad: "equipos" }, { palabra: "Recuperar", valor: fmt.num(p.kg_recuperados, 1), unidad: "kg" },
-      { palabra: "Trazar", valor: `${fmt.num(p.trazabilidad_pct, 0)} %`, unidad: "cerrados" }];
+    fotos = [{ palabra: "Registrar", valor: p.total_dispositivos, unidad: "equipos" }, { palabra: "Recuperar", valor: p.kg_recuperados, dec: 1, unidad: "kg" },
+      { palabra: "Trazar", valor: p.trazabilidad_pct, unidad: "% cerrados" }];
     cifras = [cifra({ valor: p.total_dispositivos, texto: "equipos registrados", enlace: "#/dispositivos", ic: "dispositivo",
         pct: pctDe(p.en_inventario, p.total_dispositivos), barra: `${p.en_inventario} hoy en un centro de acopio` }),
       cifra({ valor: p.kg_recuperados, dec: 1, unidad: "kg", texto: "reutilizados o valorizados", ic: "reciclar",
@@ -102,7 +102,7 @@ export async function render(v, { rol }) {
     <div class="cinta" aria-hidden="true"><div>${Array(16).fill("<span>Cada equipo cuenta</span>").join("")}</div></div>
     <section class="bloque-cifras" aria-labelledby="t-cifras">
       <div class="seccion-t"><h2 id="t-cifras">${gen ? "Su aporte" : p.externo ? "Su organización" : "El sistema hoy"}</h2></div>
-      <div class="cifras escalon">${cifras.map((c, i) => c.replace('class="cifra"', `style="--i:${i}" class="cifra"`)).join("")}</div>
+      <div class="cifras">${cifras.map((c, i) => c.replace('class="cifra"', `style="--i:${i}" class="cifra"`)).join("")}</div>
     </section>
     <div class="inicio-dos">
       <section><div class="seccion-t"><h2>Accesos rápidos</h2></div><div class="atajos escalon">${atajos}</div></section>
@@ -112,15 +112,26 @@ export async function render(v, { rol }) {
   contar(v);
 }
 
-// Animación de conteo de 0 al valor (900 ms, desaceleración cúbica).
+// Animación al verse: cada número sube desde 0 con desaceleración y cada tarjeta entra escalonada (las de la portada
+// empiezan al cargar). Con "reducir movimiento" se muestran los valores finales sin animar.
 function contar(raiz) {
-  const els = raiz.querySelectorAll("[data-contar]");
-  if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-  const t0 = performance.now(), dur = 900;
-  const paso = (t) => {
-    const k = Math.min(1, (t - t0) / dur), e = 1 - (1 - k) ** 3;
-    els.forEach((el) => { el.textContent = fmt.num(Number(el.dataset.contar) * e, Number(el.dataset.dec)); });
-    if (k < 1 && raiz.isConnected) requestAnimationFrame(paso);
+  const final = (el) => fmt.num(Number(el.dataset.contar), Number(el.dataset.dec));
+  const quieto = matchMedia("(prefers-reduced-motion: reduce)").matches || !("IntersectionObserver" in window);
+  if (quieto) { raiz.querySelectorAll("[data-contar]").forEach((el) => { el.textContent = final(el); }); raiz.querySelectorAll(".cifra").forEach((c) => c.classList.add("vista")); return; }
+  const correr = (el, retraso) => {
+    const dur = 1500, t0 = performance.now() + retraso;
+    const paso = (t) => {
+      const k = Math.max(0, Math.min(1, (t - t0) / dur)), e = 1 - (1 - k) ** 4;
+      el.textContent = fmt.num(Number(el.dataset.contar) * e, Number(el.dataset.dec));
+      if (k < 1 && raiz.isConnected) requestAnimationFrame(paso); else el.textContent = final(el);
+    };
+    requestAnimationFrame(paso);
   };
-  requestAnimationFrame(paso);
+  const io = new IntersectionObserver((entradas) => entradas.forEach((en) => {
+    if (!en.isIntersecting) return;
+    io.unobserve(en.target);
+    en.target.classList.add("vista");
+    en.target.querySelectorAll("[data-contar]").forEach((el) => correr(el, Number(en.target.style.getPropertyValue("--i") || 0) * 120));
+  }), { threshold: 0.35 });
+  raiz.querySelectorAll(".cifra, .ph").forEach((el) => io.observe(el));
 }

@@ -1,7 +1,7 @@
 // Utilidades de interfaz: escapar texto, formatos, insignias, tablas, modales con
 // formularios validados, confirmaciones y notificaciones.
-import { ErrorApi } from "./api.js?v=20261210a";
-import { icono, VACIO } from "./ilustraciones.js?v=20261210a";
+import { ErrorApi } from "./api.js?v=20261212a";
+import { icono, VACIO } from "./ilustraciones.js?v=20261212a";
 
 export const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 

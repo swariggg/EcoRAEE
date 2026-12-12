@@ -1,7 +1,7 @@
-import { catalogo } from "../api.js?v=20261210a";
-import { esc, estado, opciones } from "../ui.js?v=20261210a";
-import { icono } from "../ilustraciones.js?v=20261210a";
-import { crud } from "./crud.js?v=20261210a";
+import { catalogo } from "../api.js?v=20261212a";
+import { esc, estado, opciones } from "../ui.js?v=20261212a";
+import { icono } from "../ilustraciones.js?v=20261212a";
+import { crud } from "./crud.js?v=20261212a";
 
 export async function render(v, ctx) {
   return crud(v, {
