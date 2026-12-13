@@ -1,0 +1,30 @@
+{
+ "GET /api/evidencias": {
+  "parametros": [],
+  "cuerpo": {}
+ },
+ "POST /api/evidencias": {
+  "parametros": [],
+  "cuerpo": {
+   "tipo": "multipart/form-data",
+   "campos": [
+    "archivo",
+    "id_evaluacion",
+    "id_movimiento",
+    "id_transferencia",
+    "nivel_acceso",
+    "tipo_documento"
+   ],
+   "obligatorios": [
+    "archivo",
+    "tipo_documento"
+   ]
+  }
+ },
+ "GET /api/evidencias/{id}/archivo": {
+  "parametros": [
+   "path:id*"
+  ],
+  "cuerpo": {}
+ }
+}

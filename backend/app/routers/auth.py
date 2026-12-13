@@ -1,9 +1,9 @@
 from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel, Field
 
-from .. import config
-from ..db import auditar, get_db, uno
-from ..seguridad import SQL_SESION, crear_token, registrar_fallo, usuario_actual, verificar_bloqueo, verificar_password_o_simular
+from ecoraee_comun import config
+from ecoraee_comun.db import auditar, get_db, uno
+from ecoraee_comun.seguridad import SQL_SESION, crear_token, registrar_fallo, usuario_actual, verificar_bloqueo, verificar_password_o_simular
 
 router = APIRouter(prefix="/api/auth", tags=["Autenticación"])
 

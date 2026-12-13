@@ -10,8 +10,8 @@ import getpass
 import os
 import sys
 
-from . import seguridad
-from .db import conectar
+from ecoraee_comun import seguridad
+from ecoraee_comun.db import conectar
 
 MINIMO = 10
 

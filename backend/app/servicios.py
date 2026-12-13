@@ -21,6 +21,8 @@ SERVICIOS = {
         "resumen": "Fotos y actas que respaldan cada operación (disco local o S3).",
         "routers": ("evidencias",),
         "prefijos": ("/api/evidencias",),
+        # Misma API escrita en Node.js (servicios/evidencias): es la que corre en AWS. El router de Python sirve al modo "todos".
+        "alterno": {"carpeta": "servicios/evidencias", "comando": ("node", "index.js")},
     },
     "analitica": {
         "resumen": "Lo que se calcula sobre los datos: panel, alertas, indicadores, auditoría y flujo máximo.",

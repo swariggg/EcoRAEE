@@ -6,7 +6,7 @@
 |---|---|---|---|
 | identidad | Sesión, usuarios, centros, destinos, catálogos | `/api/auth` `/api/usuarios` `/api/centros` `/api/destinos` `/api/catalogos` `/api/health` | usuario, rol, centro, destino, catálogos |
 | operacion | Solicitudes, equipos, evaluaciones, movimientos, transferencias, tratamientos | `/api/solicitudes` `/api/dispositivos` `/api/evaluaciones` `/api/movimientos` `/api/transferencias` `/api/tratamientos` | tablas del ciclo de vida (vía procedimientos) |
-| evidencias | Subida y descarga de evidencias (S3 o disco) | `/api/evidencias` | evidencia |
+| evidencias (**Node.js**) | Subida y descarga de evidencias (S3 o disco). Misma API que el router de Python, que queda para el modo "todos" | `/api/evidencias` | evidencia |
 | analitica | Panel, alertas, indicadores, auditoría, red de flujo | `/api/panel` `/api/alertas` `/api/indicadores` `/api/auditoria` `/api/red` | escenarios y resultados |
 | eventos (Node.js) | Consume la cola SQS y avisa por SNS | no expone API (solo `/salud` en 8080) | nada en la base |
 
@@ -17,8 +17,16 @@ La definición vive en `backend/app/servicios.py`. La variable `SERVICIO` decide
 - **Cada uno con su trabajo.** Un router pertenece a un solo servicio. `tests/test_servicios.py` lo verifica.
 - **Sin dependencias de código entre servicios.** Ningún router importa a otro; lo compartido vive en módulos neutros (`equipos.py`, `seguridad.py`). Lo verifica un test AST.
 - **Caja negra.** Cada servicio solo se conoce por su contrato: rutas HTTP bajo sus prefijos y el evento `v1` (ver `servicios/eventos/README.md`).
-- **Políglota.** `eventos` está en Node.js 22 y se comunica con el resto solo por mensajes (SNS → SQS).
+- **Políglota.** `eventos` y `evidencias` están en Node.js 22. `eventos` se comunica solo por mensajes (SNS → SQS); `evidencias` por HTTP con el mismo contrato que el router de Python (`servicios/evidencias`, se levanta con `ALTERNOS=evidencias python levantar_servicios.py`). Las pruebas de integración y de matriz de acceso pasan igual contra la versión en Node.
 - **Descentralizado en permisos.** Cada servicio tiene su login de SQL (`usuarios_servicios.sql`): lectura compartida, escritura solo en sus tablas, `EXECUTE` solo de sus procedimientos y `DENY SELECT` sobre `usuario.hash_password` salvo identidad.
+
+## Librería común versionada
+
+`librerias/ecoraee_comun` (configuración, base de datos, seguridad, errores, AWS y almacenamiento) es un paquete con versión propia (`CHANGELOG.md`). Cada imagen instala una versión exacta, así que un servicio adopta un cambio solo cuando se reconstruye. En desarrollo: `pip install -e "librerias/ecoraee_comun[aws]"`. El servicio en Node no la usa: reimplementa la sesión y las reglas de acceso (JWT con el mismo secreto), que es el costo de ser políglota.
+
+## Contratos
+
+`docs/contratos/<servicio>.json` guarda las rutas, parámetros y campos de cada servicio. `tests/test_contratos.py` falla si cambian sin avisar; para actualizarlos a propósito: `cd backend && python -m app.contratos --escribir`.
 
 ## Local
 
@@ -31,7 +39,7 @@ ECORAEE_URL=http://localhost:8000 python -m pytest tests/test_integracion.py
 
 ## Imágenes
 
-Un solo `Dockerfile` con `ARG SERVICIO` produce una imagen distinta por servicio (`sh docker/construir_imagenes.sh [prefijo-ECR]` arma `ecoraee-identidad`, `-operacion`, `-evidencias` y `-analitica`). Cada imagen lleva solo los routers de su servicio (sin `gateway.py` ni frontend) y solo las librerías que usa (boto3 solo en operación y evidencias). Sin `SERVICIO` sale la imagen completa de siempre (`ecoraee-api`, modo local). El código común (`db.py`, `seguridad.py`, `config.py`...) se copia en las cuatro: es el acoplamiento que se acepta.
+`sh docker/construir_imagenes.sh [prefijo-ECR]` arma `ecoraee-identidad`, `-operacion`, `-analitica`, `-evidencias` y `-eventos`. Identidad, operación y analítica salen del mismo `Dockerfile` con `ARG SERVICIO`: cada imagen lleva solo los routers de su servicio (sin `gateway.py` ni frontend) y solo las librerías que usa (boto3 solo en operación). Evidencias y eventos tienen su propio Dockerfile de Node. Sin `SERVICIO` sale la imagen completa de siempre (`ecoraee-api`, modo local). La librería común va instalada con versión fija en cada imagen de Python.
 
 ## AWS (plan)
 
@@ -40,5 +48,5 @@ Una imagen por servicio en ECR; `SERVICIO` ya viene fijado en cada imagen. El AL
 ## Límites honestos
 
 - Los 4 servicios comparten una instancia RDS (no una base por servicio) y pueden leer tablas de otros contextos.
-- Los 4 servicios de la API usan el mismo lenguaje; solo `eventos` es distinto.
+- Identidad, operación y analítica usan Python; evidencias y eventos usan Node.js. La regla de acceso a evidencias existe en dos lenguajes y hay que mantenerlas iguales (lo vigilan las pruebas).
 - Las transacciones multi-tabla siguen en procedimientos almacenados de esa base compartida.

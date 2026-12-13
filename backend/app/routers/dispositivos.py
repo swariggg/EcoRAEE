@@ -4,10 +4,11 @@ from typing import Optional
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field
 
-from .. import almacen, eventos
-from ..db import donde, ejecutar, get_db, todos, uno
+from ecoraee_comun import almacen
+from .. import eventos
+from ecoraee_comun.db import donde, ejecutar, get_db, todos, uno
 from ..equipos import UNIDADES_PESO, DispositivoNuevo, validar_marca
-from ..seguridad import EXTERNOS, INTERNOS, asignado_a_org, puede_ver_evidencia, requiere, usuario_actual
+from ecoraee_comun.seguridad import EXTERNOS, INTERNOS, asignado_a_org, puede_ver_evidencia, requiere, usuario_actual
 
 router = APIRouter(prefix="/api/dispositivos", tags=["Dispositivos y trazabilidad"])
 

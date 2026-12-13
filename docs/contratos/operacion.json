@@ -1,0 +1,318 @@
+{
+ "GET /api/dispositivos": {
+  "parametros": [
+   "query:categoria",
+   "query:centro",
+   "query:clasificacion",
+   "query:estado",
+   "query:limite",
+   "query:q"
+  ],
+  "cuerpo": {}
+ },
+ "GET /api/dispositivos/estados": {
+  "parametros": [],
+  "cuerpo": {}
+ },
+ "GET /api/dispositivos/modelos": {
+  "parametros": [
+   "query:id_categoria",
+   "query:id_marca"
+  ],
+  "cuerpo": {}
+ },
+ "GET /api/dispositivos/serie-existe": {
+  "parametros": [
+   "query:excepto",
+   "query:serie*"
+  ],
+  "cuerpo": {}
+ },
+ "GET /api/dispositivos/unidades-peso": {
+  "parametros": [],
+  "cuerpo": {}
+ },
+ "GET /api/dispositivos/{id}": {
+  "parametros": [
+   "path:id*"
+  ],
+  "cuerpo": {}
+ },
+ "PUT /api/dispositivos/{id}": {
+  "parametros": [
+   "path:id*"
+  ],
+  "cuerpo": {
+   "tipo": "application/json",
+   "campos": [
+    "id_categoria",
+    "id_marca",
+    "modelo",
+    "numero_serie",
+    "peso",
+    "peso_kg",
+    "unidad"
+   ],
+   "obligatorios": [
+    "id_categoria",
+    "id_marca"
+   ]
+  }
+ },
+ "POST /api/dispositivos/{id}/cerrar": {
+  "parametros": [
+   "path:id*"
+  ],
+  "cuerpo": {}
+ },
+ "PATCH /api/dispositivos/{id}/ubicacion": {
+  "parametros": [
+   "path:id*"
+  ],
+  "cuerpo": {
+   "tipo": "application/json",
+   "campos": [
+    "ubicacion_centro"
+   ],
+   "obligatorios": [
+    "ubicacion_centro"
+   ]
+  }
+ },
+ "GET /api/evaluaciones": {
+  "parametros": [
+   "query:dispositivo"
+  ],
+  "cuerpo": {}
+ },
+ "POST /api/evaluaciones": {
+  "parametros": [],
+  "cuerpo": {
+   "tipo": "application/json",
+   "campos": [
+    "diagnostico",
+    "id_clasificacion",
+    "id_condicion",
+    "id_dispositivo"
+   ],
+   "obligatorios": [
+    "diagnostico",
+    "id_clasificacion",
+    "id_condicion",
+    "id_dispositivo"
+   ]
+  }
+ },
+ "PUT /api/evaluaciones/{id}": {
+  "parametros": [
+   "path:id*"
+  ],
+  "cuerpo": {
+   "tipo": "application/json",
+   "campos": [
+    "diagnostico",
+    "id_clasificacion",
+    "id_condicion"
+   ],
+   "obligatorios": [
+    "diagnostico",
+    "id_clasificacion",
+    "id_condicion"
+   ]
+  }
+ },
+ "GET /api/movimientos": {
+  "parametros": [
+   "query:estado"
+  ],
+  "cuerpo": {}
+ },
+ "POST /api/movimientos": {
+  "parametros": [],
+  "cuerpo": {
+   "tipo": "application/json",
+   "campos": [
+    "id_centro_destino",
+    "id_dispositivo",
+    "ubicacion"
+   ],
+   "obligatorios": [
+    "id_centro_destino",
+    "id_dispositivo",
+    "ubicacion"
+   ]
+  }
+ },
+ "POST /api/movimientos/{id}/cerrar": {
+  "parametros": [
+   "path:id*"
+  ],
+  "cuerpo": {}
+ },
+ "GET /api/solicitudes": {
+  "parametros": [
+   "query:estado"
+  ],
+  "cuerpo": {}
+ },
+ "POST /api/solicitudes": {
+  "parametros": [],
+  "cuerpo": {
+   "tipo": "application/json",
+   "campos": [
+    "dispositivos",
+    "id_centro_destino",
+    "id_usuario_generador",
+    "modalidad"
+   ],
+   "obligatorios": [
+    "dispositivos",
+    "id_centro_destino"
+   ]
+  }
+ },
+ "DELETE /api/solicitudes/{id}": {
+  "parametros": [
+   "path:id*"
+  ],
+  "cuerpo": {}
+ },
+ "GET /api/solicitudes/{id}": {
+  "parametros": [
+   "path:id*"
+  ],
+  "cuerpo": {}
+ },
+ "PUT /api/solicitudes/{id}": {
+  "parametros": [
+   "path:id*"
+  ],
+  "cuerpo": {
+   "tipo": "application/json",
+   "campos": [
+    "id_centro_destino",
+    "modalidad"
+   ],
+   "obligatorios": [
+    "id_centro_destino"
+   ]
+  }
+ },
+ "POST /api/solicitudes/{id}/dispositivos": {
+  "parametros": [
+   "path:id*",
+   "query:id_lote"
+  ],
+  "cuerpo": {
+   "tipo": "application/json",
+   "campos": [
+    "id_categoria",
+    "id_marca",
+    "modelo",
+    "numero_serie",
+    "peso",
+    "peso_kg",
+    "unidad"
+   ],
+   "obligatorios": [
+    "id_categoria",
+    "id_marca"
+   ]
+  }
+ },
+ "POST /api/solicitudes/{id}/lotes": {
+  "parametros": [
+   "path:id*"
+  ],
+  "cuerpo": {}
+ },
+ "DELETE /api/solicitudes/{id}/lotes/{id_lote}": {
+  "parametros": [
+   "path:id*",
+   "path:id_lote*"
+  ],
+  "cuerpo": {}
+ },
+ "POST /api/solicitudes/{id}/recibir": {
+  "parametros": [
+   "path:id*"
+  ],
+  "cuerpo": {
+   "tipo": "application/json",
+   "campos": [
+    "ubicacion"
+   ],
+   "obligatorios": [
+    "ubicacion"
+   ]
+  }
+ },
+ "DELETE /api/solicitudes/{id}/recoleccion": {
+  "parametros": [
+   "path:id*"
+  ],
+  "cuerpo": {}
+ },
+ "PUT /api/solicitudes/{id}/recoleccion": {
+  "parametros": [
+   "path:id*"
+  ],
+  "cuerpo": {
+   "tipo": "application/json",
+   "campos": [
+    "fecha_programada",
+    "id_usuario_operador"
+   ],
+   "obligatorios": [
+    "fecha_programada",
+    "id_usuario_operador"
+   ]
+  }
+ },
+ "GET /api/transferencias": {
+  "parametros": [
+   "query:estado"
+  ],
+  "cuerpo": {}
+ },
+ "POST /api/transferencias": {
+  "parametros": [],
+  "cuerpo": {
+   "tipo": "application/json",
+   "campos": [
+    "id_destino",
+    "id_dispositivo"
+   ],
+   "obligatorios": [
+    "id_destino",
+    "id_dispositivo"
+   ]
+  }
+ },
+ "POST /api/transferencias/{id}/confirmar": {
+  "parametros": [
+   "path:id*"
+  ],
+  "cuerpo": {}
+ },
+ "GET /api/tratamientos": {
+  "parametros": [],
+  "cuerpo": {}
+ },
+ "POST /api/tratamientos": {
+  "parametros": [],
+  "cuerpo": {
+   "tipo": "application/json",
+   "campos": [
+    "id_transferencia",
+    "resultado",
+    "tipo_tratamiento"
+   ],
+   "obligatorios": [
+    "id_transferencia",
+    "resultado",
+    "tipo_tratamiento"
+   ]
+  }
+ }
+}

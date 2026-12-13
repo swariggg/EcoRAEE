@@ -7,8 +7,9 @@ import json
 import logging
 from datetime import datetime, timezone
 
-from . import avisos, config
-from .aws import cliente
+from ecoraee_comun import config
+from . import avisos
+from ecoraee_comun.aws import cliente
 
 log = logging.getLogger("ecoraee.eventos")
 VERSION = 1

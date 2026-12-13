@@ -6,7 +6,7 @@ from typing import Literal, Optional
 from fastapi import HTTPException
 from pydantic import BaseModel, Field, model_validator
 
-from .db import ejecutar, siguiente_id, uno
+from ecoraee_comun.db import ejecutar, siguiente_id, uno
 
 # Unidades de peso que acepta la app. La base SIEMPRE guarda kilogramos (peso_kg):
 # el flujo máximo, la capacidad de los centros y los indicadores trabajan en kg.

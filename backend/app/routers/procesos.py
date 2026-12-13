@@ -6,8 +6,8 @@ from typing import Literal, Optional
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 
-from ..db import auditar, donde, ejecutar, get_db, siguiente_id, todos, transaccion, uno
-from ..seguridad import EXTERNOS, OPERAN, asignado_a_org, requiere
+from ecoraee_comun.db import auditar, donde, ejecutar, get_db, siguiente_id, todos, transaccion, uno
+from ecoraee_comun.seguridad import EXTERNOS, OPERAN, asignado_a_org, requiere
 
 router = APIRouter(prefix="/api", tags=["Procesos del ciclo de vida"])
 

@@ -1,0 +1,337 @@
+{
+ "POST /api/auth/login": {
+  "parametros": [],
+  "cuerpo": {
+   "tipo": "application/json",
+   "campos": [
+    "correo",
+    "password"
+   ],
+   "obligatorios": [
+    "correo",
+    "password"
+   ]
+  }
+ },
+ "GET /api/auth/me": {
+  "parametros": [],
+  "cuerpo": {}
+ },
+ "GET /api/catalogos": {
+  "parametros": [],
+  "cuerpo": {}
+ },
+ "POST /api/catalogos/categorias": {
+  "parametros": [],
+  "cuerpo": {
+   "tipo": "application/json",
+   "campos": [
+    "nombre_categoria"
+   ],
+   "obligatorios": [
+    "nombre_categoria"
+   ]
+  }
+ },
+ "PUT /api/catalogos/categorias/{id}": {
+  "parametros": [
+   "path:id*"
+  ],
+  "cuerpo": {
+   "tipo": "application/json",
+   "campos": [
+    "nombre_categoria"
+   ],
+   "obligatorios": [
+    "nombre_categoria"
+   ]
+  }
+ },
+ "POST /api/catalogos/condiciones": {
+  "parametros": [],
+  "cuerpo": {
+   "tipo": "application/json",
+   "campos": [
+    "descripcion",
+    "nombre_condicion"
+   ],
+   "obligatorios": [
+    "nombre_condicion"
+   ]
+  }
+ },
+ "PUT /api/catalogos/condiciones/{id}": {
+  "parametros": [
+   "path:id*"
+  ],
+  "cuerpo": {
+   "tipo": "application/json",
+   "campos": [
+    "descripcion",
+    "nombre_condicion"
+   ],
+   "obligatorios": [
+    "nombre_condicion"
+   ]
+  }
+ },
+ "POST /api/catalogos/marcas": {
+  "parametros": [],
+  "cuerpo": {
+   "tipo": "application/json",
+   "campos": [
+    "categorias",
+    "nombre_marca"
+   ],
+   "obligatorios": [
+    "nombre_marca"
+   ]
+  }
+ },
+ "PUT /api/catalogos/marcas/{id}": {
+  "parametros": [
+   "path:id*"
+  ],
+  "cuerpo": {
+   "tipo": "application/json",
+   "campos": [
+    "categorias",
+    "nombre_marca"
+   ],
+   "obligatorios": [
+    "nombre_marca"
+   ]
+  }
+ },
+ "POST /api/catalogos/organizaciones": {
+  "parametros": [],
+  "cuerpo": {
+   "tipo": "application/json",
+   "campos": [
+    "nombre",
+    "tipo_organizacion",
+    "ubicacion"
+   ],
+   "obligatorios": [
+    "nombre",
+    "tipo_organizacion"
+   ]
+  }
+ },
+ "PUT /api/catalogos/organizaciones/{id}": {
+  "parametros": [
+   "path:id*"
+  ],
+  "cuerpo": {
+   "tipo": "application/json",
+   "campos": [
+    "nombre",
+    "tipo_organizacion",
+    "ubicacion"
+   ],
+   "obligatorios": [
+    "nombre",
+    "tipo_organizacion"
+   ]
+  }
+ },
+ "POST /api/catalogos/tipos-centro": {
+  "parametros": [],
+  "cuerpo": {
+   "tipo": "application/json",
+   "campos": [
+    "nombre_tipo"
+   ],
+   "obligatorios": [
+    "nombre_tipo"
+   ]
+  }
+ },
+ "PUT /api/catalogos/tipos-centro/{id}": {
+  "parametros": [
+   "path:id*"
+  ],
+  "cuerpo": {
+   "tipo": "application/json",
+   "campos": [
+    "nombre_tipo"
+   ],
+   "obligatorios": [
+    "nombre_tipo"
+   ]
+  }
+ },
+ "GET /api/catalogos/{nombre}": {
+  "parametros": [
+   "path:nombre*"
+  ],
+  "cuerpo": {}
+ },
+ "DELETE /api/catalogos/{nombre}/{id}": {
+  "parametros": [
+   "path:id*",
+   "path:nombre*"
+  ],
+  "cuerpo": {}
+ },
+ "GET /api/centros": {
+  "parametros": [],
+  "cuerpo": {}
+ },
+ "POST /api/centros": {
+  "parametros": [],
+  "cuerpo": {
+   "tipo": "application/json",
+   "campos": [
+    "capacidad_unidades",
+    "capacidad_volumetrica_m3",
+    "id_tipo_centro",
+    "nombre_centro"
+   ],
+   "obligatorios": [
+    "capacidad_unidades",
+    "capacidad_volumetrica_m3",
+    "id_tipo_centro",
+    "nombre_centro"
+   ]
+  }
+ },
+ "DELETE /api/centros/{id}": {
+  "parametros": [
+   "path:id*"
+  ],
+  "cuerpo": {}
+ },
+ "GET /api/centros/{id}": {
+  "parametros": [
+   "path:id*"
+  ],
+  "cuerpo": {}
+ },
+ "PUT /api/centros/{id}": {
+  "parametros": [
+   "path:id*"
+  ],
+  "cuerpo": {
+   "tipo": "application/json",
+   "campos": [
+    "capacidad_unidades",
+    "capacidad_volumetrica_m3",
+    "id_tipo_centro",
+    "nombre_centro"
+   ],
+   "obligatorios": [
+    "capacidad_unidades",
+    "capacidad_volumetrica_m3",
+    "id_tipo_centro",
+    "nombre_centro"
+   ]
+  }
+ },
+ "GET /api/destinos": {
+  "parametros": [],
+  "cuerpo": {}
+ },
+ "POST /api/destinos": {
+  "parametros": [],
+  "cuerpo": {
+   "tipo": "application/json",
+   "campos": [
+    "certificacion_ambiental",
+    "id_organizacion",
+    "id_tipo_destino",
+    "nombre_entidad",
+    "ruc_identificacion"
+   ],
+   "obligatorios": [
+    "id_tipo_destino",
+    "nombre_entidad",
+    "ruc_identificacion"
+   ]
+  }
+ },
+ "DELETE /api/destinos/{id}": {
+  "parametros": [
+   "path:id*"
+  ],
+  "cuerpo": {}
+ },
+ "PUT /api/destinos/{id}": {
+  "parametros": [
+   "path:id*"
+  ],
+  "cuerpo": {
+   "tipo": "application/json",
+   "campos": [
+    "certificacion_ambiental",
+    "id_organizacion",
+    "id_tipo_destino",
+    "nombre_entidad",
+    "ruc_identificacion"
+   ],
+   "obligatorios": [
+    "id_tipo_destino",
+    "nombre_entidad",
+    "ruc_identificacion"
+   ]
+  }
+ },
+ "GET /api/usuarios": {
+  "parametros": [
+   "query:rol"
+  ],
+  "cuerpo": {}
+ },
+ "POST /api/usuarios": {
+  "parametros": [],
+  "cuerpo": {
+   "tipo": "application/json",
+   "campos": [
+    "apellidos",
+    "correo_institucional",
+    "id_organizacion",
+    "id_rol",
+    "nombres",
+    "password"
+   ],
+   "obligatorios": [
+    "apellidos",
+    "correo_institucional",
+    "id_organizacion",
+    "id_rol",
+    "nombres",
+    "password"
+   ]
+  }
+ },
+ "DELETE /api/usuarios/{id}": {
+  "parametros": [
+   "path:id*"
+  ],
+  "cuerpo": {}
+ },
+ "PUT /api/usuarios/{id}": {
+  "parametros": [
+   "path:id*"
+  ],
+  "cuerpo": {
+   "tipo": "application/json",
+   "campos": [
+    "activo",
+    "apellidos",
+    "correo_institucional",
+    "id_organizacion",
+    "id_rol",
+    "nombres",
+    "password"
+   ],
+   "obligatorios": [
+    "apellidos",
+    "correo_institucional",
+    "id_organizacion",
+    "id_rol",
+    "nombres"
+   ]
+  }
+ }
+}

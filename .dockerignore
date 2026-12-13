@@ -1,4 +1,4 @@
-# Solo backend/ y frontend/ entran en la imagen; lo demás se deja fuera.
+# Solo backend/, frontend/ y librerias/ entran en la imagen; lo demás se deja fuera.
 .git
 **/.venv
 **/venv

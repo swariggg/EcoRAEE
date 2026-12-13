@@ -6,8 +6,8 @@ Si SNS falla, el cierre del dispositivo igual queda guardado: el aviso es inform
 """
 import logging
 
-from . import config
-from .aws import cliente
+from ecoraee_comun import config
+from ecoraee_comun.aws import cliente
 
 log = logging.getLogger("ecoraee.avisos")
 

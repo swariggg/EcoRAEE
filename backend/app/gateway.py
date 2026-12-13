@@ -9,7 +9,7 @@ import httpx
 from fastapi import FastAPI, Request, Response
 from fastapi.responses import FileResponse, JSONResponse
 
-from . import config
+from ecoraee_comun import config
 from .servicios import SERVICIOS, servicio_de
 
 PUERTO_BASE = int(os.getenv("PUERTO_SERVICIOS", "8101"))

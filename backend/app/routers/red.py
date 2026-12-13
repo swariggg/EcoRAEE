@@ -7,9 +7,9 @@ from typing import Optional
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 
-from ..db import ejecutar, get_db, siguiente_id, todos, transaccion, uno
+from ecoraee_comun.db import ejecutar, get_db, siguiente_id, todos, transaccion, uno
 from ..flujo import edmonds_karp
-from ..seguridad import INTERNOS, requiere
+from ecoraee_comun.seguridad import INTERNOS, requiere
 
 router = APIRouter(prefix="/api/red", tags=["Red y flujo máximo"])
 

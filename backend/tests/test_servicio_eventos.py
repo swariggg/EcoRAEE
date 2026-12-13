@@ -13,8 +13,9 @@ moto = pytest.importorskip("moto")
 import boto3  # noqa: E402
 from moto.server import ThreadedMotoServer  # noqa: E402
 
-from app import config, eventos  # noqa: E402
-from app.aws import cliente as aws_cliente  # noqa: E402
+from ecoraee_comun import config
+from app import eventos  # noqa: E402
+from ecoraee_comun.aws import cliente as aws_cliente  # noqa: E402
 
 SERVICIO = Path(__file__).resolve().parents[2] / "servicios" / "eventos"
 pytestmark = pytest.mark.skipif(not shutil.which("node") or not (SERVICIO / "node_modules").exists(),

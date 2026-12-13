@@ -44,15 +44,13 @@ RUN apt-get update \
 WORKDIR /app/backend
 
 # Primero las dependencias: si solo cambia el código, Docker reutiliza esta capa.
-COPY backend/requirements.txt .
-# Las librerías de pruebas (pytest, httpx, moto) no van en la imagen: la hacen más pesada.
+# La librería común se instala con una versión fija (ver librerias/ecoraee_comun/CHANGELOG.md).
 # Cada servicio instala solo lo que usa: boto3 (S3 y SNS) lo necesitan operacion y evidencias.
-RUN case "$SERVICIO" in \
-      identidad|analitica) quitar='^(pytest|httpx|moto|boto3)' ;; \
-      *)                   quitar='^(pytest|httpx|moto)' ;; \
-    esac \
- && grep -v -E "$quitar" requirements.txt > req-imagen.txt \
- && pip install --no-cache-dir -r req-imagen.txt && rm req-imagen.txt
+COPY librerias/ecoraee_comun /app/librerias/ecoraee_comun
+COPY backend/requirements.txt .
+RUN case "$SERVICIO" in identidad|analitica) extra="" ;; *) extra="[aws]" ;; esac \
+ && grep -v -E '^(pytest|httpx|moto|-e|#)' requirements.txt > req-imagen.txt \
+ && pip install --no-cache-dir -r req-imagen.txt "/app/librerias/ecoraee_comun$extra" && rm req-imagen.txt
 
 COPY --from=codigo /app/backend/app ./app
 COPY --from=codigo /app/frontend /app/frontend

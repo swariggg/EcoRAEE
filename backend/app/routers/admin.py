@@ -5,8 +5,8 @@ from typing import Optional
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 
-from ..db import auditar, donde, ejecutar, get_db, siguiente_id, todos, transaccion, uno
-from ..seguridad import EXTERNOS, INTERNOS, ROLES, asignado_a_org, hash_password, requiere, usuario_actual
+from ecoraee_comun.db import auditar, donde, ejecutar, get_db, siguiente_id, todos, transaccion, uno
+from ecoraee_comun.seguridad import EXTERNOS, INTERNOS, ROLES, asignado_a_org, hash_password, requiere, usuario_actual
 
 router = APIRouter(prefix="/api", tags=["Centros, destinos y usuarios"])
 

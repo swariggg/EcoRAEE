@@ -7,9 +7,9 @@ from typing import Literal, Optional
 from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
 from fastapi.responses import Response
 
-from .. import almacen, config
-from ..db import ejecutar, get_db, siguiente_id, todos, transaccion, uno
-from ..seguridad import EXTERNOS, OPERAN, puede_ver_evidencia, requiere
+from ecoraee_comun import almacen, config
+from ecoraee_comun.db import ejecutar, get_db, siguiente_id, todos, transaccion, uno
+from ecoraee_comun.seguridad import EXTERNOS, OPERAN, puede_ver_evidencia, requiere
 
 # El administrador no opera (6.1), por eso no sube evidencias; sí puede consultarlas.
 SUBEN = ("OPE", "TEC", "COO", "REA", "BEN")

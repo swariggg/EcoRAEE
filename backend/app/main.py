@@ -15,10 +15,10 @@ from fastapi.responses import JSONResponse
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 
-from . import config
-from .db import driver_odbc, get_db, uno
-from .errores import registrar_manejadores
-from .seguridad import requiere
+from ecoraee_comun import config
+from ecoraee_comun.db import driver_odbc, get_db, uno
+from ecoraee_comun.errores import registrar_manejadores
+from ecoraee_comun.seguridad import requiere
 from .servicios import SERVICIOS, TODOS, routers_de
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")

@@ -11,10 +11,10 @@ from fastapi.testclient import TestClient
 moto = pytest.importorskip("moto")
 import boto3  # noqa: E402
 
-from app.aws import cliente as aws_cliente  # noqa: E402
+from ecoraee_comun.aws import cliente as aws_cliente  # noqa: E402
 
-from app import config  # noqa: E402
-from app.db import conectar, uno  # noqa: E402
+from ecoraee_comun import config  # noqa: E402
+from ecoraee_comun.db import conectar, uno  # noqa: E402
 from app.main import app  # noqa: E402
 from test_integracion import COO, h, png_unico  # noqa: E402
 

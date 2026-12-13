@@ -4,8 +4,8 @@ from typing import Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 
-from ..db import ejecutar, get_db, todos, uno
-from ..seguridad import EXTERNOS, INTERNOS, asignado_a_org, requiere, usuario_actual
+from ecoraee_comun.db import ejecutar, get_db, todos, uno
+from ecoraee_comun.seguridad import EXTERNOS, INTERNOS, asignado_a_org, requiere, usuario_actual
 
 router = APIRouter(prefix="/api", tags=["Panel, alertas y auditoría"])
 

@@ -1,10 +1,11 @@
-"""Configuración de la API. Los valores salen del archivo backend/.env (no se sube a Git)."""
+"""Configuración de la API. Los valores salen del archivo backend/.env (no se sube a Git).
+La API se ejecuta desde la carpeta backend/ (o con ECORAEE_BASE apuntando a ella): de ahí salen .env, uploads/ y ../frontend."""
 import os
 from pathlib import Path
 
 from dotenv import load_dotenv
 
-BASE_DIR = Path(__file__).resolve().parent.parent          # carpeta backend/
+BASE_DIR = Path(os.getenv("ECORAEE_BASE") or Path.cwd()).resolve()   # carpeta backend/
 load_dotenv(BASE_DIR / ".env")
 
 # ---- Base de datos (SQL Server local) ----
