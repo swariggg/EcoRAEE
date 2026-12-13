@@ -314,7 +314,7 @@ Resources:
         SecretStringTemplate: '{"username": "ecoraee_admin"}'
         GenerateStringKey: password
         PasswordLength: 24
-        ExcludeCharacters: "\"'@/\\;:{}[]%`"
+        ExcludePunctuation: true
       Tags: [{ Key: Project, Value: EcoRAEE }]
   DbAppSecret:
     Type: AWS::SecretsManager::Secret
@@ -326,7 +326,7 @@ Resources:
         SecretStringTemplate: '{"username": "app_api"}'
         GenerateStringKey: password
         PasswordLength: 24
-        ExcludeCharacters: "\"'@/\\;:{}[]%`"
+        ExcludePunctuation: true
       Tags: [{ Key: Project, Value: EcoRAEE }]
   DbIdentidadSecret:
     Type: AWS::SecretsManager::Secret
@@ -338,7 +338,7 @@ Resources:
         SecretStringTemplate: '{"username": "svc_identidad"}'
         GenerateStringKey: password
         PasswordLength: 24
-        ExcludeCharacters: "\"'@/\\;:{}[]%`"
+        ExcludePunctuation: true
       Tags: [{ Key: Project, Value: EcoRAEE }]
   DbOperacionSecret:
     Type: AWS::SecretsManager::Secret
@@ -350,7 +350,7 @@ Resources:
         SecretStringTemplate: '{"username": "svc_operacion"}'
         GenerateStringKey: password
         PasswordLength: 24
-        ExcludeCharacters: "\"'@/\\;:{}[]%`"
+        ExcludePunctuation: true
       Tags: [{ Key: Project, Value: EcoRAEE }]
   DbEvidenciasSecret:
     Type: AWS::SecretsManager::Secret
@@ -362,7 +362,7 @@ Resources:
         SecretStringTemplate: '{"username": "svc_evidencias"}'
         GenerateStringKey: password
         PasswordLength: 24
-        ExcludeCharacters: "\"'@/\\;:{}[]%`"
+        ExcludePunctuation: true
       Tags: [{ Key: Project, Value: EcoRAEE }]
   DbAnaliticaSecret:
     Type: AWS::SecretsManager::Secret
@@ -374,7 +374,7 @@ Resources:
         SecretStringTemplate: '{"username": "svc_analitica"}'
         GenerateStringKey: password
         PasswordLength: 24
-        ExcludeCharacters: "\"'@/\\;:{}[]%`"
+        ExcludePunctuation: true
       Tags: [{ Key: Project, Value: EcoRAEE }]
   JwtSecret:
     Type: AWS::SecretsManager::Secret
