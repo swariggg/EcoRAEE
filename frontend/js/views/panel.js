@@ -1,10 +1,10 @@
 // Inicio: portada con carrusel de fondo, cifras del rol que se animan al verse, accesos rápidos y actividad reciente.
-import { api } from "../api.js?v=20261212b";
-import { icono } from "../ilustraciones.js?v=20261212b";
-import { esc, estado, fmt, tabla } from "../ui.js?v=20261212b";
-import { activarPortada, portadaHtml } from "../historia.js?v=20261212b";
-import { activarTooltips, revelar } from "../graficas.js?v=20261212b";
-import { activarDashboards, cargarAdmin, dashboardsHtml } from "./panel_admin.js?v=20261212b";
+import { api } from "../api.js?v=20261212c";
+import { icono } from "../ilustraciones.js?v=20261212c";
+import { esc, estado, fmt, tabla } from "../ui.js?v=20261212c";
+import { activarPortada, portadaHtml } from "../historia.js?v=20261212c";
+import { activarTooltips, revelar } from "../graficas.js?v=20261212c";
+import { activarDashboards, cargarAdmin, dashboardsHtml } from "./panel_admin.js?v=20261212c";
 
 // Botones de la portada según lo que cada rol hace más seguido.
 const PORTADA = {
@@ -100,8 +100,19 @@ export async function render(v, { rol }) {
         Cada equipo que entra aquí no termina en la basura.</p>
     </section>`;
 
-  v.innerHTML = `${portadaHtml({ cifras: fotos, acciones: (PORTADA[rol] || PORTADA.ADM).map(([href, texto, clase]) => ({ href, texto, clase })) })}
-    <div class="cinta" aria-hidden="true"><div>${Array(16).fill("<span>Cada equipo cuenta</span>").join("")}</div></div>
+  const hoy = new Date().toLocaleDateString("es-EC", { weekday: "long", day: "numeric", month: "long" });
+  const cabeceraAdmin = adm ? `<header class="adm-cab">
+      <div><p class="adm-fecha">${esc(hoy)}</p><h1>Centro de control</h1>
+        <p class="adm-sub">Cómo va la recuperación de equipos: operación, centros, destinos y seguridad en un solo lugar.</p>
+        <div class="adm-acciones">${PORTADA.ADM.map(([href, texto, clase]) => `<a class="btn ${clase || ""}" href="${href}">${esc(texto)}</a>`).join("")}</div></div>
+      <div class="adm-datos">
+        <a class="adm-dato ${p.alertas_abiertas ? "aviso" : ""}" href="#/alertas"><b data-contar="${p.alertas_abiertas}" data-dec="0">${p.alertas_abiertas}</b><span>alertas abiertas</span></a>
+        <a class="adm-dato" href="#/solicitudes?estado=Pendiente"><b data-contar="${p.solicitudes_pendientes}" data-dec="0">${p.solicitudes_pendientes}</b><span>solicitudes pendientes</span></a>
+        <a class="adm-dato" href="#/dispositivos"><b data-contar="${p.en_inventario}" data-dec="0">${p.en_inventario}</b><span>equipos en centros</span></a>
+      </div></header>` : "";
+  const portada = adm ? cabeceraAdmin : `${portadaHtml({ cifras: fotos, acciones: (PORTADA[rol] || PORTADA.ADM).map(([href, texto, clase]) => ({ href, texto, clase })) })}
+    <div class="cinta" aria-hidden="true"><div>${Array(16).fill("<span>Cada equipo cuenta</span>").join("")}</div></div>`;
+  v.innerHTML = `${portada}
     <section class="bloque-cifras" aria-labelledby="t-cifras">
       <div class="seccion-t"><h2 id="t-cifras">${gen ? "Su aporte" : p.externo ? "Su organización" : "El sistema hoy"}</h2></div>
       <div class="cifras">${cifras.map((c, i) => c.replace('class="cifra"', `style="--i:${i}" class="cifra"`)).join("")}</div>
@@ -111,8 +122,8 @@ export async function render(v, { rol }) {
       <section><div class="seccion-t"><h2>Accesos rápidos</h2></div><div class="atajos escalon">${atajos}</div></section>
       ${actividad}
     </div>`;
-  activarPortada(v);
+  if (!adm) activarPortada(v);
   activarTooltips();
   if (adm) activarDashboards(v);
-  revelar(v, ".cifra, .ph");
+  revelar(v, ".cifra, .ph, .adm-dato");
 }

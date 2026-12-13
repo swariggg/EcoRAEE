@@ -1,8 +1,8 @@
-import { api, catalogo } from "../api.js?v=20261212b";
-import { archivoEvidencia, asignarDestino, evaluar, mover, subirEvidencia, verEvidencia } from "../acciones.js?v=20261212b";
-import { icono, iconoCategoria } from "../ilustraciones.js?v=20261212b";
-import { confirmar, enlazarTabla, esc, estado, fmt, formulario, mostrarError, tabla, toast, vacio } from "../ui.js?v=20261212b";
-import { CAMPOS_DISP, enlazarMarcas, enlazarPeso, unidadesPeso } from "./solicitudes.js?v=20261212b";
+import { api, catalogo } from "../api.js?v=20261212c";
+import { archivoEvidencia, asignarDestino, evaluar, mover, subirEvidencia, verEvidencia } from "../acciones.js?v=20261212c";
+import { icono, iconoCategoria } from "../ilustraciones.js?v=20261212c";
+import { confirmar, enlazarTabla, esc, estado, fmt, formulario, mostrarError, tabla, toast, vacio } from "../ui.js?v=20261212c";
+import { CAMPOS_DISP, enlazarMarcas, enlazarPeso, unidadesPeso } from "./solicitudes.js?v=20261212c";
 
 const ESTADOS = ["Registrado", "Recolectado", "Evaluado", "Reacondicionamiento", "Asignado", "Reciclaje", "Valorizado", "Disposicion", "Cerrado"];
 const POR_PAGINA = 120;

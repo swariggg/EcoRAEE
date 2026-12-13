@@ -590,14 +590,15 @@ table.tabla { width: 100%; border-collapse: collapse; font-size: 13.5px; }
   min-height: clamp(560px, calc(100svh - 120px), 800px); background: var(--azul); color: var(--ph-texto);
   display: flex; flex-direction: column; justify-content: center; padding: 56px 0 150px; }
 .ph-fondo, .ph-velo, .ph-luz { position: absolute; inset: 0; z-index: -2; }
-/* Las fotos llenan todo el fondo, pero se mezclan con el azul: así no se notan los píxeles al ampliarlas. */
-.ph-img { position: absolute; inset: -3%; width: 106%; height: 106%; object-fit: cover; opacity: 0; filter: blur(1.2px) saturate(.85);
-  transform: translate3d(calc(var(--px, 0) * -26px), calc(var(--py, 0) * -18px), 0) scale(1.1); transition: opacity .8s ease; }
-.ph-img.activa { opacity: .62; animation: ph-zoom calc(var(--ph-pausa) + 1.2s) linear both; }
-@keyframes ph-zoom { from { scale: 1.07; } to { scale: 1; } }
+/* Las fotos se ven de lejos: pequeñas, a la derecha y fundidas con el azul, que llena todo el fondo. */
+.ph-img { position: absolute; top: 10%; right: 2%; bottom: 20%; left: 54%; width: 44%; height: 70%; object-fit: contain; object-position: center; opacity: 0;
+  -webkit-mask-image: radial-gradient(ellipse 50% 50% at 50% 50%, #000 30%, transparent 100%); mask-image: radial-gradient(ellipse 50% 50% at 50% 50%, #000 30%, transparent 100%);
+  filter: saturate(.9); transform: translate3d(calc(var(--px, 0) * -18px), calc(var(--py, 0) * -12px), 0); transition: opacity .8s ease; }
+.ph-img.activa { opacity: .92; animation: ph-zoom calc(var(--ph-pausa) + 1.2s) linear both; }
+@keyframes ph-zoom { from { scale: 1.06; } to { scale: .96; } }
 .ph-img.sin-foto { display: none; }
-.ph-velo { z-index: -1; background: linear-gradient(95deg, rgba(0, 30, 80, .92) 0, rgba(0, 45, 114, .55) 55%, rgba(0, 45, 114, .3) 100%),
-  linear-gradient(0deg, rgba(0, 24, 66, .95) 0, transparent 40%); }
+.ph-velo { z-index: -1; background: radial-gradient(900px circle at 78% 42%, rgba(30, 90, 190, .45), transparent 70%),
+  linear-gradient(95deg, rgba(0, 30, 80, .55) 0, transparent 60%), linear-gradient(0deg, rgba(0, 24, 66, .9) 0, transparent 35%); }
 /* Luz azul que sigue al puntero */
 .ph-luz { z-index: -1; background: radial-gradient(420px circle at var(--mx, 70%) var(--my, 40%), rgba(80, 140, 255, .28), transparent 70%); opacity: 0; transition: opacity .4s; }
 .ph:hover .ph-luz { opacity: 1; }
@@ -1138,3 +1139,32 @@ input::placeholder, textarea::placeholder { color: var(--ink-3); opacity: 1; }
   .gr:not(.vista) { opacity: 1; transform: none; } .gr.vista, .vista .gr-pista i, .vista .gr-arco, .vista .gr-col i, .vista .gr-mosaico .gr-celda, .dash-panel.entra { animation: none; }
   .gr-pista i, .gr-col i { transform: none; } .dash-marca { transition: none; }
 }
+
+
+/* ---------------------------------------------------------------- Panel del administrador: cabecera compacta */
+.adm-cab { --ph-curva: cubic-bezier(.23, 1, .32, 1); margin: -18px calc(50% - 50vw) 26px; padding: 40px max(24px, calc((100vw - 1320px) / 2)) 34px; position: relative; isolation: isolate; overflow: hidden;
+  color: #fff; background: var(--azul); display: flex; align-items: flex-end; justify-content: space-between; gap: 28px; flex-wrap: wrap; }
+.adm-cab::before { content: ""; position: absolute; inset: 0; z-index: -1;
+  background: radial-gradient(700px circle at 85% 0%, rgba(60, 130, 230, .45), transparent 65%), radial-gradient(500px circle at 10% 110%, rgba(145, 0, 72, .35), transparent 70%); }
+.adm-cab::after { content: ""; position: absolute; inset: 0; z-index: -1; opacity: .18;
+  background-image: linear-gradient(rgba(255, 255, 255, .5) 1px, transparent 1px), linear-gradient(90deg, rgba(255, 255, 255, .5) 1px, transparent 1px); background-size: 44px 44px;
+  -webkit-mask-image: linear-gradient(100deg, transparent 30%, #000 100%); mask-image: linear-gradient(100deg, transparent 30%, #000 100%); }
+.adm-cab > div { animation: ph-entra .7s var(--ph-curva) both; }
+.adm-fecha { margin: 0 0 10px; font: 600 13px/1 "Space Grotesk", var(--font-display); letter-spacing: .22em; text-transform: uppercase; color: #fff; opacity: .85; }
+.adm-cab h1 { margin: 0; font: 700 clamp(30px, 4vw, 48px)/1.05 "Space Grotesk", var(--font-display); letter-spacing: -.01em; color: #fff; }
+.adm-cab .adm-sub { margin: 10px 0 0; max-width: 52ch; color: #fff; opacity: .82; font-size: 15px; }
+.adm-datos { display: flex; gap: 12px; flex-wrap: wrap; animation-delay: .12s !important; }
+.adm-dato { display: flex; flex-direction: column; gap: 2px; min-width: 128px; padding: 12px 16px; border-radius: 16px; text-decoration: none; color: #fff;
+  border: 1px solid rgba(255, 255, 255, .24); background: rgba(255, 255, 255, .08); backdrop-filter: blur(6px); transition: transform .2s var(--ph-curva), background .2s; }
+.adm-dato b { font: 700 28px/1 "Space Grotesk", var(--font-display); }
+.adm-dato span { font-size: 12.5px; opacity: .85; }
+.adm-dato.aviso b::before { content: ""; display: inline-block; width: 9px; height: 9px; border-radius: 50%; background: #fff; margin-right: 8px; vertical-align: middle; animation: adm-pulso 1.8s ease-out infinite; }
+@keyframes adm-pulso { 0% { box-shadow: 0 0 0 0 rgba(255, 255, 255, .6); } 100% { box-shadow: 0 0 0 10px rgba(255, 255, 255, 0); } }
+@media (hover: hover) { .adm-dato:hover { transform: translateY(-3px); background: rgba(255, 255, 255, .16); } }
+.adm-dato:active { transform: scale(.97); }
+.adm-acciones { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 18px; }
+.adm-acciones .btn { color: #fff; background: rgba(0, 24, 66, .35); border: 1.5px solid rgba(255, 255, 255, .8); }
+.adm-acciones .btn.suave { border-color: rgba(255, 255, 255, .4); }
+@media (hover: hover) { .adm-acciones .btn:hover { background: rgba(255, 255, 255, .2); } }
+@media (max-width: 720px) { .adm-cab { padding-top: 28px; } .adm-dato { min-width: 0; flex: 1 1 28%; padding: 10px 12px; } .adm-dato b { font-size: 22px; } }
+@media (prefers-reduced-motion: reduce) { .adm-cab > div, .adm-dato.aviso b::before { animation: none; } }
