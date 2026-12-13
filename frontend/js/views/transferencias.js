@@ -1,7 +1,7 @@
-import { api } from "../api.js?v=20261212a";
-import { asignarDestino, subirEvidencia } from "../acciones.js?v=20261212a";
-import { icono } from "../ilustraciones.js?v=20261212a";
-import { esc, estado, fmt, formulario, mostrarError, opciones, tabla, toast } from "../ui.js?v=20261212a";
+import { api } from "../api.js?v=20261212b";
+import { asignarDestino, subirEvidencia } from "../acciones.js?v=20261212b";
+import { icono } from "../ilustraciones.js?v=20261212b";
+import { esc, estado, fmt, formulario, mostrarError, opciones, tabla, toast } from "../ui.js?v=20261212b";
 
 const TIPO_TRAT = { Reacondicionamiento: "Reacondicionamiento", Reciclaje: "Reciclaje", Disposicion: "Disposicion_controlada" };
 

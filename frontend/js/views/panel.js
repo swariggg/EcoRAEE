@@ -1,8 +1,10 @@
 // Inicio: portada con carrusel de fondo, cifras del rol que se animan al verse, accesos rápidos y actividad reciente.
-import { api } from "../api.js?v=20261212a";
-import { icono } from "../ilustraciones.js?v=20261212a";
-import { esc, estado, fmt, tabla } from "../ui.js?v=20261212a";
-import { activarPortada, portadaHtml } from "../historia.js?v=20261212a";
+import { api } from "../api.js?v=20261212b";
+import { icono } from "../ilustraciones.js?v=20261212b";
+import { esc, estado, fmt, tabla } from "../ui.js?v=20261212b";
+import { activarPortada, portadaHtml } from "../historia.js?v=20261212b";
+import { activarTooltips, revelar } from "../graficas.js?v=20261212b";
+import { activarDashboards, cargarAdmin, dashboardsHtml } from "./panel_admin.js?v=20261212b";
 
 // Botones de la portada según lo que cada rol hace más seguido.
 const PORTADA = {
@@ -49,9 +51,9 @@ const cifra = ({ valor, dec = 0, unidad = "", texto, enlace = "", ic = "disposit
 const pctDe = (a, b) => (Number(b) > 0 ? (Number(a) / Number(b)) * 100 : 0);
 
 export async function render(v, { rol }) {
-  const p = await api.get("/api/panel");
   const gen = rol === "GEN";
   const adm = rol === "ADM";
+  const [p, datosAdmin] = await Promise.all([api.get("/api/panel"), adm ? cargarAdmin() : null]);   // el administrador ve además los tableros
   const resumen = (lista = []) => ({ n: lista.reduce((a, f) => a + f.n, 0), kg: lista.reduce((a, f) => a + Number(f.kg || 0), 0),
     cerrados: lista.find((f) => f.estado_actual === "Cerrado")?.n || 0 });
 
@@ -104,34 +106,13 @@ export async function render(v, { rol }) {
       <div class="seccion-t"><h2 id="t-cifras">${gen ? "Su aporte" : p.externo ? "Su organización" : "El sistema hoy"}</h2></div>
       <div class="cifras">${cifras.map((c, i) => c.replace('class="cifra"', `style="--i:${i}" class="cifra"`)).join("")}</div>
     </section>
+    ${adm ? dashboardsHtml(p, datosAdmin) : ""}
     <div class="inicio-dos">
       <section><div class="seccion-t"><h2>Accesos rápidos</h2></div><div class="atajos escalon">${atajos}</div></section>
       ${actividad}
     </div>`;
   activarPortada(v);
-  contar(v);
-}
-
-// Animación al verse: cada número sube desde 0 con desaceleración y cada tarjeta entra escalonada (las de la portada
-// empiezan al cargar). Con "reducir movimiento" se muestran los valores finales sin animar.
-function contar(raiz) {
-  const final = (el) => fmt.num(Number(el.dataset.contar), Number(el.dataset.dec));
-  const quieto = matchMedia("(prefers-reduced-motion: reduce)").matches || !("IntersectionObserver" in window);
-  if (quieto) { raiz.querySelectorAll("[data-contar]").forEach((el) => { el.textContent = final(el); }); raiz.querySelectorAll(".cifra").forEach((c) => c.classList.add("vista")); return; }
-  const correr = (el, retraso) => {
-    const dur = 1500, t0 = performance.now() + retraso;
-    const paso = (t) => {
-      const k = Math.max(0, Math.min(1, (t - t0) / dur)), e = 1 - (1 - k) ** 4;
-      el.textContent = fmt.num(Number(el.dataset.contar) * e, Number(el.dataset.dec));
-      if (k < 1 && raiz.isConnected) requestAnimationFrame(paso); else el.textContent = final(el);
-    };
-    requestAnimationFrame(paso);
-  };
-  const io = new IntersectionObserver((entradas) => entradas.forEach((en) => {
-    if (!en.isIntersecting) return;
-    io.unobserve(en.target);
-    en.target.classList.add("vista");
-    en.target.querySelectorAll("[data-contar]").forEach((el) => correr(el, Number(en.target.style.getPropertyValue("--i") || 0) * 120));
-  }), { threshold: 0.35 });
-  raiz.querySelectorAll(".cifra, .ph").forEach((el) => io.observe(el));
+  activarTooltips();
+  if (adm) activarDashboards(v);
+  revelar(v, ".cifra, .ph");
 }
