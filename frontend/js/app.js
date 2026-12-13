@@ -1,7 +1,7 @@
 // Aplicación de una sola página: menú por rol, barra superior y rutas (#/ruta/id).
-import { api, cerrarSesion, sesion } from "./api.js?v=20261212d";
-import { icono, LOGO, NOMBRE } from "./ilustraciones.js?v=20261212d";
-import { esc, esqueleto, fmt, mostrarError } from "./ui.js?v=20261212d";
+import { api, cerrarSesion, sesion } from "./api.js?v=20261212e";
+import { icono, LOGO, NOMBRE } from "./ilustraciones.js?v=20261212e";
+import { ayuda, esc, esqueleto, fmt, mostrarError } from "./ui.js?v=20261212e";
 
 const s = sesion();
 if (!s?.token) location.href = "login.html";
@@ -28,21 +28,21 @@ const MENU = [
   ["auditoria", "Auditoría", "auditoria", ["ADM"], "Administración"],
 ];
 const VISTAS = {
-  panel: () => import("./views/panel.js?v=20261212d"),
-  solicitudes: () => import("./views/solicitudes.js?v=20261212d"),
-  dispositivos: () => import("./views/dispositivos.js?v=20261212d"),
-  evaluaciones: () => import("./views/evaluaciones.js?v=20261212d"),
-  movimientos: () => import("./views/movimientos.js?v=20261212d"),
-  transferencias: () => import("./views/transferencias.js?v=20261212d"),
-  evidencias: () => import("./views/evidencias.js?v=20261212d"),
-  indicadores: () => import("./views/indicadores.js?v=20261212d"),
-  red: () => import("./views/red.js?v=20261212d"),
-  centros: () => import("./views/centros.js?v=20261212d"),
-  destinos: () => import("./views/destinos.js?v=20261212d"),
-  catalogos: () => import("./views/catalogos.js?v=20261212d"),
-  usuarios: () => import("./views/usuarios.js?v=20261212d"),
-  auditoria: () => import("./views/auditoria.js?v=20261212d"),
-  alertas: () => import("./views/alertas.js?v=20261212d"),
+  panel: () => import("./views/panel.js?v=20261212e"),
+  solicitudes: () => import("./views/solicitudes.js?v=20261212e"),
+  dispositivos: () => import("./views/dispositivos.js?v=20261212e"),
+  evaluaciones: () => import("./views/evaluaciones.js?v=20261212e"),
+  movimientos: () => import("./views/movimientos.js?v=20261212e"),
+  transferencias: () => import("./views/transferencias.js?v=20261212e"),
+  evidencias: () => import("./views/evidencias.js?v=20261212e"),
+  indicadores: () => import("./views/indicadores.js?v=20261212e"),
+  red: () => import("./views/red.js?v=20261212e"),
+  centros: () => import("./views/centros.js?v=20261212e"),
+  destinos: () => import("./views/destinos.js?v=20261212e"),
+  catalogos: () => import("./views/catalogos.js?v=20261212e"),
+  usuarios: () => import("./views/usuarios.js?v=20261212e"),
+  auditoria: () => import("./views/auditoria.js?v=20261212e"),
+  alertas: () => import("./views/alertas.js?v=20261212e"),
 };
 const puede = (roles) => !roles || roles.includes(rol);
 
@@ -197,6 +197,7 @@ async function navegar() {
       vista.querySelector(".volver").onclick = () => (history.length > 1 ? history.back() : (location.hash = "#/panel"));
     }
     decorarCabecera(vista);
+    condensarTextos(vista);
   } catch (e) {
     vista.innerHTML = `<div class="aviso error">${esc(e.message || "No se pudo cargar la vista.")}</div>`;
     mostrarError(e);
@@ -224,4 +225,20 @@ function decorarCabecera(vista) {
   if (volver) cab.prepend(volver);
   // Diseño: la banda azul y el título bastan; sin palabra resaltada ni texto gigante de fondo.
   cab.insertAdjacentHTML("beforeend", `<img class="cab-equipo" src="assets/img/equipo-recorte.webp" alt="" aria-hidden="true" decoding="async">`);
+}
+
+// Pantalla más limpia: los textos que solo explican (subtítulo de la banda y notas de las tarjetas) pasan a un icono (i)
+// con el texto en un globo. Se dejan a la vista los que traen datos (cifras o "·").
+function condensarTextos(vista) {
+  const datos = (t) => /\d/.test(t) && t.includes("·");
+  const cab = vista.querySelector(":scope > .cabecera .cab-equipo") ? vista.querySelector(":scope > .cabecera") : null;
+  const h1 = cab?.querySelector("h1"), p = cab?.querySelector(":scope > div > p");
+  if (h1 && p && p.textContent.trim() && !datos(p.textContent) && !p.querySelector("a, button")) {
+    h1.insertAdjacentHTML("beforeend", ayuda(p.textContent.trim(), "info-cab")); p.remove();
+  }
+  vista.querySelectorAll(".tarjeta-cab > div > .sub, .tarjeta > h3 + .sub, .tarjeta-cab > div > p.muted").forEach((n) => {
+    const t = n.textContent.trim();
+    if (!t || /\d/.test(t) || n.querySelector("a, button, b") || n.dataset.fijo !== undefined) return;
+    n.parentElement.querySelector("h3")?.insertAdjacentHTML("beforeend", ayuda(t)); n.remove();
+  });
 }

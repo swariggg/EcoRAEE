@@ -974,7 +974,7 @@ a.cifra:hover::after { transform: translateX(120%); }
 .info { position: relative; display: inline-grid; place-items: center; width: 18px; height: 18px; color: var(--ink-3); cursor: help; border-radius: 50%; }
 .info svg.i { width: 16px; height: 16px; }
 .info:hover, .info:focus-visible { color: var(--g900); outline: none; }
-.info .tip { position: absolute; left: -8px; top: calc(100% + 8px); z-index: 5; width: min(300px, 70vw); padding: 10px 12px; border-radius: 12px;
+.info .tip { display: none; position: absolute; left: -8px; top: calc(100% + 8px); z-index: 5; width: min(300px, 70vw); padding: 10px 12px; border-radius: 12px;
   background: var(--ink); color: #fff; font-size: 12px; font-weight: 400; line-height: 1.45; box-shadow: var(--shadow); opacity: 0; visibility: hidden; transition: opacity .15s; pointer-events: none; }
 .info:hover .tip, .info:focus .tip, .info:focus-visible .tip { opacity: 1; visibility: visible; }
 .subida { display: flex; align-items: center; gap: 12px; min-height: 48px; padding: 6px 8px 6px 6px; border: 1.5px dashed var(--line-2); border-radius: 14px; background: var(--surface-2); }
@@ -1163,3 +1163,13 @@ input::placeholder, textarea::placeholder { color: var(--ink-3); opacity: 1; }
 @media (hover: hover) { .adm-acciones .btn:hover { background: rgba(255, 255, 255, .2); } }
 @media (max-width: 720px) { .adm-cab { padding-top: 28px; } .adm-dato { min-width: 0; flex: 1 1 28%; padding: 10px 12px; } .adm-dato b { font-size: 22px; } }
 @media (prefers-reduced-motion: reduce) { .adm-cab > div, .adm-dato.aviso b::before { animation: none; } }
+
+/* Icono (i) de ayuda: el texto sale en un globo flotante (ver ayuda() en ui.js). */
+.globo-info { position: fixed; z-index: 400; max-width: min(320px, calc(100vw - 16px)); padding: 10px 12px; border-radius: 12px; background: var(--ink); color: #fff;
+  font: 400 12.5px/1.45 inherit; font-family: inherit; box-shadow: var(--shadow); pointer-events: none; }
+.info[data-info] { flex: none; vertical-align: middle; margin-left: 8px; }
+h3 .info, h1 .info { font-size: 0; }
+.cab-banda h1 .info-cab { width: 24px; height: 24px; color: rgba(255, 247, 236, .85); text-transform: none; vertical-align: .35em; margin-left: 12px; }
+.cab-banda h1 .info-cab svg.i { width: 22px; height: 22px; }
+.cab-banda h1 .info-cab:hover, .cab-banda h1 .info-cab:focus-visible { color: var(--oro); }
+.modal header h3 .info { vertical-align: middle; }
