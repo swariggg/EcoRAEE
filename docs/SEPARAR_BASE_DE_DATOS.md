@@ -30,7 +30,7 @@ Separar significa que **un servicio solo puede ver sus propios datos**. Lo que n
 
 ## 4. Pasos para migrar y probar
 
-1. **Esquemas separados en la misma base** (un esquema por servicio: `identidad.`, `operacion.`...). Prueba barata: si algún servicio falla, es porque tocaba datos ajenos. Casi no cambia el costo ni el despliegue.
+1. **(HECHO en PostgreSQL, `database/postgres/05_esquemas.sql`)** **Esquemas separados en la misma base** (un esquema por servicio: `identidad.`, `operacion.`...). Prueba barata: si algún servicio falla, es porque tocaba datos ajenos. Casi no cambia el costo ni el despliegue.
 2. Reemplazar las FOREIGN KEY entre esquemas por referencias blandas y crear las tablas `*_ref`. Escribir los eventos de referencia y sus consumidores.
 3. Pasar cada esquema a **su propia base** (en la misma instancia RDS, mismo costo) y quitar los permisos cruzados. Correr de nuevo la matriz de acceso y las pruebas de integración a través del gateway; añadir pruebas de consistencia (que las copias coincidan con la base dueña tras los eventos).
 4. Solo si hace falta aislamiento real, una instancia RDS por servicio (unos 15 USD al mes cada una; el t3.micro actual ya anda corto de memoria).
@@ -48,3 +48,13 @@ Separar significa que **un servicio solo puede ver sus propios datos**. Lo que n
 - **Descubrimiento:** en ECS, el nombre del servicio por **Service Connect** o por el ALB interno (`http://operacion.ecoraee.local`), nunca direcciones fijas. En local, el gateway.
 - **Contratos:** cada llamada usa solo lo que está en `docs/contratos/<servicio>.json`; si el contrato cambia, la prueba avisa.
 - **Resiliencia:** tiempos de espera, reintentos con espera creciente, *circuit breaker* simple (si falla 3 veces seguidas, no insistir por 30 s) y mensajes en DLQ para revisión.
+
+## 6. Paso 1 ya implementado (PostgreSQL / AWS)
+
+`database/postgres/05_esquemas.sql` crea los esquemas `identidad`, `operacion`, `evidencias` y `analitica`, mueve cada tabla al de su servicio dueño
+(`ALTER TABLE ... SET SCHEMA`; claves foráneas, índices, triggers y permisos viajan con la tabla) y fija el `search_path` de cada login
+(su esquema primero), de los procedimientos y de la base. El código no cambia: las consultas siguen diciendo `dispositivo`, sin prefijo.
+Se ejecuta al final de la carga (`cargar_postgres.sh`) y se puede repetir. SQL Server local no cambia.
+Comprobado: pytest 282 pasa en PostgreSQL con el administrador, y la matriz de acceso y la integración pasan por el gateway con los 4 logins
+por servicio (249). `svc_operacion` intenta `UPDATE identidad.usuario` y recibe `permission denied`. `auditoria` queda en `operacion`
+aunque identidad también inserta en ella (permiso de solo INSERT).
