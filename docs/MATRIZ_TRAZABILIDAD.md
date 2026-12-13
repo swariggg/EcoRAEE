@@ -44,7 +44,7 @@ Estados: **Cumple**, **Parcial** (existe pero falta una parte) y **Pendiente**.
 | OE-CL | RF-CL-01 Frontend publicado | CloudFront + S3 y ALB hacia ECS (`docs/DESPLIEGUE_ECS.md`) | CP-10 | — | Pendiente |
 | OE-CL | RF-CL-02 API en EC2 | ASG de EC2 en subredes privadas | CP-10 | — | Pendiente |
 | OE-CL | RF-CL-03 VPC pública y privada | Diagrama `Arquitectura_AWS` | CP-10 | Diagrama | Parcial: falta crearla |
-| OE-CL | RF-CL-04 IAM de mínimo privilegio | `infrastructure/aws/iam/` | CP-11 | Políticas JSON | Parcial: falta aplicarlas |
+| OE-CL | RF-CL-04 IAM de mínimo privilegio | Grupos, políticas y roles por servicio en `ecoraee-ecs.yaml` | CP-11 | Consola de IAM | Desplegado |
 | OE-CL | RF-CL-05 CloudFormation | `infrastructure/aws/cloudformation/ecoraee-ecs.yaml` y `ecoraee-replica.yaml` (cfn-lint; desplegadas) y `docs/DESPLIEGUE_ECS.md` | CP-12 | — | Parcial: falta crear la pila |
 | OE-CL | RF-CL-06 CloudWatch | Logs, métricas y alarmas | CP-13 | — | Pendiente |
 | OE-CL | RF-CL-07 CI/CD, costos, escalado y resiliencia | `docs/DESPLIEGUE_ECS.md`, `infrastructure/aws/actualizar.ps1` | Revisión del documento | Estimación de costos | Parcial |

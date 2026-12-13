@@ -25,7 +25,7 @@ Cada caso tiene identificador, propósito, precondiciones, datos, pasos, resulta
 | CP-08 | Corte mínimo | Aprobada | `03_pruebas.sql` (CP-08), captura 10 y 11 |
 | CP-09 | Integración matemática | Aprobada en local; repetir con RDS | `test_flujo_maximo_desde_bd`, `test_indicadores_tablero` |
 | CP-10 | Conectividad cloud | Pendiente (AWS) | — |
-| CP-11 | IAM | Pendiente (AWS) | Políticas en `infrastructure/aws/iam/` |
+| CP-11 | IAM | Pendiente (AWS) | Grupos, políticas y roles en `ecoraee-ecs.yaml` |
 | CP-12 | IaC | Pendiente (AWS) | — |
 | CP-13 | Monitorización | Pendiente (AWS) | — |
 | CP-14 | Trazabilidad | Aprobada | `test_ciclo_completo_de_trazabilidad`, captura 12 |
@@ -135,7 +135,7 @@ Totales de la última ejecución: 243 pruebas de la API aprobadas y 3 omitidas a
 - **Propósito:** aplicar mínimo privilegio.
 - **Pasos previstos:** con el rol de la EC2, leer y escribir en el bucket de evidencias y leer el secreto (permitido); intentar borrar el bucket o leer otro secreto (denegado).
 - **Resultado esperado:** aplica mínimo privilegio.
-- **Estado:** Pendiente (AWS). Las políticas ya están escritas en `infrastructure/aws/iam/`.
+- **Estado:** Pendiente (AWS). Los grupos, las políticas y los roles por servicio están en `ecoraee-ecs.yaml` y desplegados.
 
 ### CP-12 IaC
 - **Propósito:** recrear los recursos principales desde la plantilla.
