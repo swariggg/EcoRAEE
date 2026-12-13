@@ -1,0 +1,125 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 520 440" role="img" aria-labelledby="t d">
+  <title id="t">Equipos electrónicos en desuso que vuelven a usarse</title>
+  <desc id="d">Una laptop abierta con un símbolo de reciclaje, rodeada de pilas, bombilla, monitor, celular, teclado, mouse y una placa electrónica, con flechas circulares de reciclaje.</desc>
+  <defs>
+    <linearGradient id="pantalla" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#08B9D5"/><stop offset="1" stop-color="#0A47A8"/></linearGradient>
+    <linearGradient id="base" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#E4ECF8"/><stop offset="1" stop-color="#B7C7E2"/></linearGradient>
+    <linearGradient id="marco" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#16408F"/><stop offset="1" stop-color="#082E70"/></linearGradient>
+    <linearGradient id="foco" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#FFD24D"/><stop offset="1" stop-color="#F5AA00"/></linearGradient>
+    <linearGradient id="pila" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#C2106A"/><stop offset="1" stop-color="#A50050"/></linearGradient>
+    <linearGradient id="placa" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#1A8FD1"/><stop offset="1" stop-color="#0A5CAE"/></linearGradient>
+    <filter id="sombra" x="-20%" y="-20%" width="140%" height="150%"><feDropShadow dx="0" dy="5" stdDeviation="5" flood-color="#082E70" flood-opacity=".18"/></filter>
+    <marker id="punta" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="2" markerHeight="2" orient="auto-start-reverse"><path d="M0 0 10 5 0 10z" fill="#08B9D5"/></marker>
+  </defs>
+
+  <!-- Ambiente: manchas suaves y suelo -->
+  <circle cx="262" cy="208" r="186" fill="#DCEFE1" opacity=".75"/>
+  <circle cx="90" cy="330" r="62" fill="#CFEFF5" opacity=".7"/>
+  <circle cx="450" cy="92" r="48" fill="#CFEFF5" opacity=".6"/>
+  <ellipse cx="262" cy="392" rx="214" ry="22" fill="#082E70" opacity=".08"/>
+
+  <!-- Flechas de reciclaje (economía circular) -->
+  <g fill="none" stroke="#08B9D5" stroke-width="9" stroke-linecap="round" opacity=".55">
+    <path d="M110 120 A170 170 0 0 1 250 38" marker-end="url(#punta)"/>
+    <path d="M430 150 A170 170 0 0 1 392 322" marker-end="url(#punta)"/>
+    <path d="M214 372 A170 170 0 0 1 96 300" marker-end="url(#punta)"/>
+  </g>
+
+  <!-- Monitor (izquierda) -->
+  <g filter="url(#sombra)">
+    <rect x="30" y="150" width="124" height="86" rx="9" fill="#26457F"/>
+    <rect x="37" y="157" width="110" height="68" rx="4" fill="#EAF2FB"/>
+    <path d="M37 225 37 196 78 157 H112 L37 232Z" fill="#fff" opacity=".55"/>
+    <path d="M104 157 91 183 101 183 90 208" fill="none" stroke="#A50050" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/>
+    <rect x="82" y="236" width="20" height="16" fill="#26457F"/>
+    <rect x="62" y="250" width="60" height="8" rx="4" fill="#16336B"/>
+  </g>
+
+  <!-- Pila arriba a la izquierda -->
+  <g transform="translate(86 74) rotate(-24)" filter="url(#sombra)">
+    <rect x="0" y="0" width="88" height="38" rx="8" fill="url(#pila)"/>
+    <rect x="88" y="11" width="8" height="16" rx="3" fill="#7A0A3C"/>
+    <rect x="0" y="0" width="26" height="38" rx="8" fill="#F5AA00"/>
+    <path d="M50 19h18M59 10v18" stroke="#fff" stroke-width="4" stroke-linecap="round"/>
+  </g>
+
+  <!-- Bombilla arriba a la derecha -->
+  <g filter="url(#sombra)">
+    <path d="M392 52a31 31 0 0 0-19 55c4 4 6 8 6 13h26c0-5 2-9 6-13a31 31 0 0 0-19-55z" fill="url(#foco)"/>
+    <path d="M380 70a20 20 0 0 0-8 16" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round" opacity=".7"/>
+    <path d="M383 98l6-14 5 14M389 84v-8" fill="none" stroke="#fff" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" opacity=".9"/>
+    <rect x="378" y="120" width="28" height="9" rx="3" fill="#08B9D5"/>
+    <rect x="381" y="129" width="22" height="9" rx="3" fill="#0A93AB"/>
+  </g>
+
+  <!-- Celular (derecha) -->
+  <g transform="rotate(9 420 200)" filter="url(#sombra)">
+    <rect x="394" y="150" width="56" height="102" rx="11" fill="#A50050"/>
+    <rect x="400" y="162" width="44" height="72" rx="4" fill="#FFE3F0"/>
+    <path d="M418 166 410 190 421 190 412 214" fill="none" stroke="#082E70" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+    <circle cx="422" cy="243" r="3.2" fill="#FFD24D"/>
+    <rect x="414" y="154" width="16" height="3.4" rx="1.7" fill="#7A0A3C"/>
+  </g>
+
+  <!-- Laptop abierta (protagonista) -->
+  <g filter="url(#sombra)">
+    <rect x="168" y="112" width="184" height="134" rx="12" fill="url(#marco)"/>
+    <rect x="177" y="121" width="166" height="116" rx="6" fill="url(#pantalla)"/>
+    <circle cx="260" cy="116.5" r="2" fill="#08B9D5"/>
+    <!-- Símbolo en pantalla: ciclo con visto -->
+    <g transform="translate(260 179)" fill="none" stroke="#fff" stroke-width="7" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M-34 -8A36 36 0 0 1 24 -26"/><path d="M16 -36 26 -26 14 -20" stroke-width="6"/>
+      <path d="M34 8A36 36 0 0 1 -24 26"/><path d="M-16 36-26 26-14 20" stroke-width="6"/>
+      <path d="M-14 0 -4 10 15 -10" stroke="#FFD24D" stroke-width="8"/>
+    </g>
+    <rect x="186" y="127" width="34" height="5" rx="2.5" fill="#fff" opacity=".35"/>
+    <rect x="300" y="127" width="36" height="5" rx="2.5" fill="#fff" opacity=".35"/>
+    <!-- Base -->
+    <path d="M146 250H374L392 282Q394 292 384 292H136Q126 292 128 282Z" fill="url(#base)"/>
+    <rect x="228" y="250" width="64" height="9" rx="4.5" fill="#9FB3D4"/>
+    <rect x="150" y="284" width="220" height="3" rx="1.5" fill="#fff" opacity=".6"/>
+  </g>
+
+  <!-- Teclado (frente izquierda) -->
+  <g transform="rotate(-4 150 346)" filter="url(#sombra)">
+    <rect x="62" y="318" width="176" height="56" rx="9" fill="#26457F"/>
+    <g fill="#EAF2FB">
+      <rect x="71" y="326" width="18" height="12" rx="3"/><rect x="93" y="326" width="18" height="12" rx="3"/><rect x="115" y="326" width="18" height="12" rx="3"/><rect x="137" y="326" width="18" height="12" rx="3"/><rect x="159" y="326" width="18" height="12" rx="3"/><rect x="181" y="326" width="18" height="12" rx="3"/><rect x="203" y="326" width="26" height="12" rx="3"/>
+      <rect x="71" y="342" width="26" height="12" rx="3"/><rect x="101" y="342" width="18" height="12" rx="3" fill="#FFD24D"/><rect x="123" y="342" width="18" height="12" rx="3"/><rect x="145" y="342" width="18" height="12" rx="3"/><rect x="167" y="342" width="18" height="12" rx="3"/><rect x="189" y="342" width="40" height="12" rx="3"/>
+      <rect x="95" y="357" width="96" height="10" rx="3"/>
+    </g>
+  </g>
+
+  <!-- Mouse -->
+  <g filter="url(#sombra)">
+    <path d="M276 336a22 22 0 0 1 44 0v14a22 22 0 0 1-44 0z" fill="#08B9D5"/>
+    <path d="M298 314v18M276 336h44" stroke="#0A7F94" stroke-width="2.6" fill="none" stroke-linecap="round"/>
+    <rect x="294.5" y="320" width="7" height="11" rx="3.5" fill="#fff" opacity=".85"/>
+  </g>
+
+  <!-- Placa electrónica -->
+  <g transform="rotate(-7 392 348)" filter="url(#sombra)">
+    <rect x="336" y="318" width="112" height="62" rx="8" fill="url(#placa)"/>
+    <rect x="351" y="331" width="26" height="26" rx="4" fill="#082E70"/>
+    <path d="M356 331v-7M364 331v-7M372 331v-7M356 357v7M364 357v7M372 357v7" stroke="#FFD24D" stroke-width="2.4" stroke-linecap="round"/>
+    <path d="M377 344h22l8-10h22M399 344l8 14h27" fill="none" stroke="#9DE9F4" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+    <circle cx="429" cy="334" r="3.6" fill="#FFD24D"/><circle cx="434" cy="358" r="3.6" fill="#FFD24D"/><circle cx="345" cy="372" r="2.4" fill="#9DE9F4"/><circle cx="440" cy="372" r="2.4" fill="#9DE9F4"/>
+  </g>
+
+  <!-- Engranaje y chip pequeños -->
+  <g transform="translate(40 290)" fill="#F5AA00" filter="url(#sombra)">
+    <path d="M0-17 5-17 7-11 12-14 16-10 13-5 19-3 19 3 13 5 16 10 12 14 7 11 5 17-5 17-7 11-12 14-16 10-13 5-19 3-19-3-13-5-16-10-12-14-7-11-5-17z" transform="scale(.9)"/>
+    <circle r="7" fill="#fff"/>
+  </g>
+  <g transform="translate(478 262) rotate(8)" filter="url(#sombra)">
+    <rect x="-14" y="-14" width="28" height="28" rx="5" fill="#082E70"/>
+    <path d="M-7-14v-6M0-14v-6M7-14v-6M-7 14v6M0 14v6M7 14v6M-14-7h-6M-14 0h-6M-14 7h-6M14-7h6M14 0h6M14 7h6" stroke="#08B9D5" stroke-width="2.4" stroke-linecap="round"/>
+    <circle r="4" fill="#08B9D5"/>
+  </g>
+
+  <!-- Brotes y destellos: segunda vida -->
+  <g transform="translate(257 392)"><path d="M0 0V-26" stroke="#5FB985" stroke-width="3" stroke-linecap="round"/><path d="M0-14C-14-14-18-26-16-32 -4-32 0-24 0-14z" fill="#79C99A"/><path d="M0-20C12-20 18-30 16-38 4-38 0-30 0-20z" fill="#5FB985"/></g>
+  <g fill="#F5AA00"><path d="M222 78l4 9 9 4-9 4-4 9-4-9-9-4 9-4z"/><path d="M470 190l3 7 7 3-7 3-3 7-3-7-7-3 7-3z" opacity=".9"/><path d="M26 232l3 6 6 3-6 3-3 6-3-6-6-3 6-3z" opacity=".9"/></g>
+  <g stroke="#08B9D5" stroke-width="3" stroke-linecap="round" opacity=".8"><path d="M330 64v12M324 70h12"/><path d="M158 300v10M153 305h10"/><path d="M496 130v10M491 135h10"/></g>
+  <circle cx="300" cy="46" r="4" fill="#A50050" opacity=".8"/><circle cx="46" cy="110" r="3.5" fill="#08B9D5"/><circle cx="486" cy="330" r="4" fill="#F5AA00"/>
+</svg>

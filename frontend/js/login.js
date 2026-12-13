@@ -1,6 +1,6 @@
-import { api, ErrorApi, guardarSesion, sesion } from "./api.js?v=20261212c";
-import { icono, LOGO, NOMBRE } from "./ilustraciones.js?v=20261212c";
-import { FOTOS } from "./historia.js?v=20261212c";
+import { api, ErrorApi, guardarSesion, sesion } from "./api.js?v=20261212d";
+import { icono, LOGO, NOMBRE } from "./ilustraciones.js?v=20261212d";
+import { FOTOS } from "./historia.js?v=20261212d";
 
 if (sesion()?.token) location.href = "index.html";
 
@@ -11,13 +11,6 @@ document.getElementById("c-pass").insertAdjacentHTML("afterbegin", icono("candad
 const tarjetas = FOTOS.map((f, i) => `<figure class="hz-tarjeta hz-t${i + 1}"><div class="hz-foto"><img src="${f.src}" alt="" decoding="async"></div></figure>`).join("");
 document.getElementById("pista").innerHTML = tarjetas + tarjetas;
 document.querySelectorAll("#pista img").forEach((im) => im.addEventListener("error", () => im.closest(".hz-foto").classList.add("sin-foto"), { once: true }));
-
-// Fecha de hoy en la tarjeta blanca.
-const hoy = new Date();
-const mes = hoy.toLocaleDateString("es-EC", { month: "short" }).replace(".", "");
-document.getElementById("fecha").innerHTML = `<b>${mes.charAt(0).toUpperCase() + mes.slice(1)}</b><span>${hoy.getFullYear()}</span>`;
-const dia = hoy.toLocaleDateString("es-EC", { weekday: "long", day: "numeric", month: "long" });
-document.getElementById("dia").innerHTML = `${dia.charAt(0).toUpperCase() + dia.slice(1)}<br>Quito · UIDE`;
 
 const ver = document.getElementById("ver");
 const pass = document.getElementById("password");

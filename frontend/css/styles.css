@@ -477,33 +477,28 @@ table.tabla { width: 100%; border-collapse: collapse; font-size: 13.5px; }
 .login .entrar:disabled { opacity: .7; cursor: wait; }
 .login .pie-form { font-size: 11.5px; color: rgba(255, 255, 255, .7); margin: 22px 0 0; text-align: center; }
 
-/* Tarjeta blanca: fecha, esfera y lema (tipografía grande como la referencia) */
-.lg-blanca { grid-column: 2; grid-row: 1; background: #fff; color: var(--ink); padding: 12px; display: grid; grid-template-columns: 44% 1fr; gap: 0; animation-delay: .14s; overflow: hidden; }
-.lg-tira { background: #F2F2F4; border-radius: 22px; padding: 26px 24px 22px; display: flex; flex-direction: column; position: relative; z-index: 1; }
-.lg-fecha { font-family: var(--font-display); line-height: .95; letter-spacing: -.03em; }
-.lg-fecha b { display: block; font-weight: 500; font-size: 58px; color: var(--ink); }
-.lg-fecha span { display: block; font-weight: 500; font-size: 58px; color: #6E6E78; }
-.lg-dia { margin: auto 0 0; font-size: 15px; line-height: 1.4; color: var(--ink-2); }
-.login .lg-uide { width: 120px; height: auto; margin-top: 26px; align-self: center; }
-.lg-lema { position: relative; padding: 16px 16px 6px 18px; display: flex; flex-direction: column; }
-.lg-sup { text-align: right; font-size: 13.5px; line-height: 1.45; color: var(--ink-2); }
-.lg-esfera { position: absolute; left: -62%; top: 16%; width: 130%; aspect-ratio: 1; max-width: 220px; border-radius: 50%; z-index: 0;
-  background: radial-gradient(circle at 70% 35%, #FF8A80, #E0102F 45%, #9E0B1F 100%); filter: saturate(1.05);
-  -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 52%); mask-image: linear-gradient(90deg, transparent 0, #000 52%); }
-.lg-titulo { position: relative; z-index: 2; margin: auto 0 18px; font-family: var(--font-display); font-weight: 700; text-transform: uppercase;
-  font-size: 30px; line-height: .95; letter-spacing: -.03em; color: var(--azul); text-align: right; }
+/* Tarjeta blanca: ilustración vectorial de EcoRAEE y el lema */
+.lg-blanca { grid-column: 2; grid-row: 1; background: #fff; color: var(--ink); padding: 12px; display: flex; flex-direction: column; gap: 14px; animation-delay: .14s; overflow: hidden; }
+.lg-ilus { flex: 1 1 auto; min-height: 0; border-radius: 22px; display: grid; place-items: center; padding: 8px;
+  background: radial-gradient(120% 90% at 50% 38%, #F3FAF5 0, #E3F2E8 55%, #D6EBDD 100%); }
+.lg-ilus img { width: 100%; height: 100%; max-height: 100%; object-fit: contain; display: block; animation: lg-flota 7s ease-in-out infinite; }
+@keyframes lg-flota { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-5px); } }
+.lg-pie { display: flex; align-items: flex-end; justify-content: space-between; gap: 14px; padding: 0 8px 6px 10px; }
+.lg-sup { display: block; font-size: 12.5px; line-height: 1.4; color: var(--ink-2); margin-bottom: 8px; }
+.lg-titulo { margin: 0; font-family: var(--font-display); font-weight: 700; text-transform: uppercase; font-size: 25px; line-height: .98; letter-spacing: -.03em; color: var(--azul); }
 .lg-titulo em { color: var(--g900); font-style: italic; font-weight: 500; text-transform: lowercase; }
+.login .lg-uide { width: 92px; height: auto; flex: none; }
 .login .pie-escena { position: relative; z-index: 1; font-size: 11.5px; color: rgba(255, 255, 255, .7); }
 
 @media (max-width: 860px) {
   .login { padding: 20px 16px 16px; justify-content: flex-start; }
   .lg-bento { grid-template-columns: 1fr; width: min(480px, 100%); gap: 14px; }
-  .lg-blanca { grid-column: 1; grid-row: auto; min-height: 300px; }
+  .lg-blanca { grid-column: 1; grid-row: auto; }
+  .lg-ilus { flex: none; }
+  .lg-ilus img { height: auto; max-width: 440px; }
   .lg-vidrio { padding: 24px 20px 18px; }
   .lg-vidrio h1 { margin: 24px 0 16px; font-size: 30px; }
-  .lg-blanca { grid-template-columns: 42% 1fr; }
-  .lg-fecha b, .lg-fecha span { font-size: 44px; }
-  .lg-titulo { font-size: 24px; }
+  .lg-titulo { font-size: 22px; }
 }
 @media (max-width: 400px) {
   .lg-enviar { flex-direction: column; align-items: stretch; }
@@ -512,7 +507,7 @@ table.tabla { width: 100%; border-collapse: collapse; font-size: 13.5px; }
 }
 @media (prefers-reduced-motion: reduce) {
   .login .lg-fondo { overflow: hidden; }
-  .lg-vidrio, .lg-blanca { animation: none; }
+  .lg-vidrio, .lg-blanca, .lg-ilus img { animation: none; }
 }
 
 /* ---------------------------------------------------------------- adaptable */
