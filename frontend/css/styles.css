@@ -1173,3 +1173,13 @@ h3 .info, h1 .info { font-size: 0; }
 .cab-banda h1 .info-cab svg.i { width: 22px; height: 22px; }
 .cab-banda h1 .info-cab:hover, .cab-banda h1 .info-cab:focus-visible { color: var(--oro); }
 .modal header h3 .info { vertical-align: middle; }
+
+/* Bandas de sección más compactas (sin subtítulo ya no necesitan tanta altura). */
+@media (min-width: 621px) {
+  .cab-banda { padding: 64px max(28px, calc((100vw - 1320px) / 2 + 28px)) 26px; min-height: 150px; border-radius: 0 0 32px 32px; }
+  .cab-banda h1 { font-size: clamp(32px, 3.8vw, 52px); }
+  .cab-banda::before { width: 260px; top: -140px; }
+  .cab-banda::after { width: 110px; right: calc(6% + 230px); bottom: -60px; }
+  .cab-equipo { width: 200px; top: 10px; right: calc(6% + 40px); }
+  .cab-banda h1 .info-cab { vertical-align: .22em; }
+}

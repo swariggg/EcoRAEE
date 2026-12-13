@@ -1,7 +1,7 @@
-import { api, catalogo } from "../api.js?v=20261212e";
-import { evaluar, subirEvidencia } from "../acciones.js?v=20261212e";
-import { icono } from "../ilustraciones.js?v=20261212e";
-import { esc, estado, fmt, formulario, opciones, tabla, toast } from "../ui.js?v=20261212e";
+import { api, catalogo } from "../api.js?v=20261212f";
+import { evaluar, subirEvidencia } from "../acciones.js?v=20261212f";
+import { icono } from "../ilustraciones.js?v=20261212f";
+import { esc, estado, fmt, formulario, opciones, tabla, toast } from "../ui.js?v=20261212f";
 
 export async function render(v, ctx) {
   const esTec = ctx.rol === "TEC";

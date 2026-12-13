@@ -1,6 +1,6 @@
 // Acciones del ciclo de vida que se usan desde varias pantallas.
-import { api, API_BASE, catalogo, limpiarCache, sesion } from "./api.js?v=20261212e";
-import { fmt, formulario, opciones, toast } from "./ui.js?v=20261212e";
+import { api, API_BASE, catalogo, limpiarCache, sesion } from "./api.js?v=20261212f";
+import { fmt, formulario, opciones, toast } from "./ui.js?v=20261212f";
 
 export async function evaluar(idDispositivo, alTerminar) {
   const [conds, clas, previas] = await Promise.all([catalogo("/api/catalogos/condiciones"), catalogo("/api/catalogos/clasificaciones"),
