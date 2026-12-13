@@ -41,13 +41,13 @@ Estados: **Cumple**, **Parcial** (existe pero falta una parte) y **Pendiente**.
 
 | Objetivo | Requisito | Componente | Prueba | Evidencia | Estado |
 |---|---|---|---|---|---|
-| OE-CL | RF-CL-01 Frontend publicado | Diseño v3: EC2 detrás del ALB (`infrastructure/aws/EXPLICACION_AWS.md`) | CP-10 | — | Pendiente |
+| OE-CL | RF-CL-01 Frontend publicado | CloudFront + S3 y ALB hacia ECS (`docs/DESPLIEGUE_ECS.md`) | CP-10 | — | Pendiente |
 | OE-CL | RF-CL-02 API en EC2 | ASG de EC2 en subredes privadas | CP-10 | — | Pendiente |
 | OE-CL | RF-CL-03 VPC pública y privada | Diagrama `Arquitectura_AWS` | CP-10 | Diagrama | Parcial: falta crearla |
 | OE-CL | RF-CL-04 IAM de mínimo privilegio | `infrastructure/aws/iam/` | CP-11 | Políticas JSON | Parcial: falta aplicarlas |
-| OE-CL | RF-CL-05 CloudFormation | `infrastructure/aws/cloudformation/ecoraee.yaml` (validada con cfn-lint) y su guía | CP-12 | — | Parcial: falta crear la pila |
+| OE-CL | RF-CL-05 CloudFormation | `infrastructure/aws/cloudformation/ecoraee-ecs.yaml` y `ecoraee-replica.yaml` (cfn-lint; desplegadas) y `docs/DESPLIEGUE_ECS.md` | CP-12 | — | Parcial: falta crear la pila |
 | OE-CL | RF-CL-06 CloudWatch | Logs, métricas y alarmas | CP-13 | — | Pendiente |
-| OE-CL | RF-CL-07 CI/CD, costos, escalado y resiliencia | `EXPLICACION_AWS.md` | Revisión del documento | Estimación de costos | Parcial |
+| OE-CL | RF-CL-07 CI/CD, costos, escalado y resiliencia | `docs/DESPLIEGUE_ECS.md`, `infrastructure/aws/actualizar.ps1` | Revisión del documento | Estimación de costos | Parcial |
 
 ## Innovación en la Sociedad
 
@@ -81,6 +81,6 @@ Estados: **Cumple**, **Parcial** (existe pero falta una parte) y **Pendiente**.
 | OE-CL | RNF-05 Escalabilidad | Catálogos de centros y categorías por API; lista de dispositivos paginada; ASG | Escenario de crecimiento (`backend/tests/crecimiento.py`) | `crecimiento.txt` (de 37 a 2037 equipos, p95 ≤ 109 ms) | Parcial: falta el autoescalado en AWS |
 | OE-INT | RNF-06 Mantenibilidad | Código por módulos, `.env`, scripts versionados, guía | Ejecución desde cero | `docs/GUIA_EJECUCION.md` | Cumple |
 | OE-IN, OE-INT | RNF-07 Usabilidad y acceso | Diseño adaptable, modo oscuro, registro asistido | CP-15 | Capturas 15 y 16 | Cumple |
-| OE-CL | RNF-08 Costos | Estimación en `EXPLICACION_AWS.md`; presupuesto y etiquetas | Revisión | — | Parcial |
-| OE-CL, OE-BD | RNF-09 Reproducibilidad | Scripts 01, 02 y 05; `infrastructure/aws/cloudformation/ecoraee.yaml` | CP-12; ejecución desde cero | `evidence/segundo-avance/` | Parcial: la base sí se recrea; la plantilla está lista, falta probarla en AWS |
+| OE-CL | RNF-08 Costos | Estimación en `docs/DESPLIEGUE_ECS.md`; presupuesto y etiquetas | Revisión | — | Parcial |
+| OE-CL, OE-BD | RNF-09 Reproducibilidad | Scripts 01, 02 y 05; `infrastructure/aws/cloudformation/ecoraee-ecs.yaml` | CP-12; ejecución desde cero | `evidence/segundo-avance/` | Parcial: la base sí se recrea; la plantilla está lista, falta probarla en AWS |
 | OE-IN | RNF-10 Ética y privacidad | Datos ficticios, acceso por organización, indicadores sin datos personales | CP-01, `test_indicadores_tablero` | Captura 14 | Parcial: falta la matriz de riesgos |

@@ -2,7 +2,7 @@
 
 Plantillas: `infrastructure/aws/cloudformation/ecoraee-ecs.yaml` (principal) y `ecoraee-replica.yaml` (destino de la replicación, otra región).
 Script de carga de la base: `infrastructure/aws/cargar_postgres.sh`. Región de trabajo: `us-east-1`; réplica: `us-west-2`.
-La plantilla anterior (`ecoraee.yaml`, un solo contenedor y SQL Server) queda como respaldo; los nombres de grupos, políticas y secretos se repiten, así que **no pueden existir las dos pilas a la vez**.
+La plantilla anterior (un solo contenedor y SQL Server) se retiró del repositorio; sigue en el historial de Git.
 
 ## Orden
 1. **Revisar la cuenta** (solo lectura): `aws sts get-caller-identity`, `aws cloudformation list-stacks`, buckets `ecoraee-*`, secretos `ecoraee/*` (un secreto borrado queda 7-30 días "pendiente de eliminación" y bloquea el nombre: `aws secretsmanager delete-secret --force-delete-without-recovery` si hace falta, con permiso de la persona).

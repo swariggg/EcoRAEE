@@ -139,7 +139,7 @@ Totales de la última ejecución: 243 pruebas de la API aprobadas y 3 omitidas a
 
 ### CP-12 IaC
 - **Propósito:** recrear los recursos principales desde la plantilla.
-- **Pasos previstos:** crear la pila con `infrastructure/aws/cloudformation/ecoraee.yaml` en una cuenta limpia (guía en el `README.md` de esa carpeta), cargar la base, borrar la pila y crearla otra vez.
+- **Pasos previstos:** crear la pila con `infrastructure/aws/cloudformation/ecoraee-ecs.yaml` en una cuenta limpia (guía en `docs/DESPLIEGUE_ECS.md`), cargar la base, borrar la pila y crearla otra vez.
 - **Resultado esperado:** los recursos principales se recrean sin pasos ocultos.
 - **Estado:** Pendiente (AWS). La plantilla pasa `cfn-lint` sin errores.
 
@@ -185,7 +185,7 @@ Totales de la última ejecución: 243 pruebas de la API aprobadas y 3 omitidas a
 | D-10 | Poco contraste de los dibujos de equipos en modo claro y oscuro | Fondo neutro y dibujos con relieve | Capturas 04 y 15: aprobado |
 | D-11 | En Indicadores los nombres de las aristas se cortaban y los valores no se alineaban | Columnas fijas y leyenda de colores | Captura 11: aprobado |
 | D-12 | Con 2037 equipos, `GET /api/dispositivos` tardaba 3 s (p95) porque devolvía toda la lista | La lista se pide de 120 en 120 con "Mostrar 120 más" (parámetro `limite`) | `crecimiento.txt`: p95 de 101 ms, aprobado |
-| D-13 | Los permisos de `app_api` escritos en EXPLICACION_AWS no alcanzaban para la API | Script `usuario_app_api.sql` con los permisos reales | Pruebas de la API con `app_api`: aprobado |
+| D-13 | Los permisos de `app_api` escritos en la guía de AWS de la versión 3 no alcanzaban para la API | Script `usuario_app_api.sql` con los permisos reales | Pruebas de la API con `app_api`: aprobado |
 
 ## Otras pruebas de requisitos no funcionales
 

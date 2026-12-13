@@ -107,4 +107,4 @@ set DB_ENGINE=postgres & set DB_USER=postgres & set DB_PASSWORD=clave & python -
 
 - Los scripts de la entrega de la base (`01_DDL` … `12_usuarios_demo`, incluidos `09_optimizacion`, `10_concurrencia` y `11_respaldo`) siguen siendo de SQL Server. En PostgreSQL los índices de `09` están en `02_programables.sql`, y el respaldo es el automático de RDS.
 - En PostgreSQL los textos únicos distinguen mayúsculas (en SQL Server no); la API compara correos con `LOWER` y las búsquedas usan `ILIKE`, así que no se nota en la aplicación.
-- La plantilla CloudFormation `ecoraee.yaml` todavía crea RDS con `sqlserver-ex`. Con este camino la base se crea con la CLI; pasar la plantilla a `postgres` va junto con la plantilla de ECS.
+- La plantilla `ecoraee-ecs.yaml` ya crea RDS PostgreSQL 16 y los servicios en ECS (ver `docs/DESPLIEGUE_ECS.md`).
