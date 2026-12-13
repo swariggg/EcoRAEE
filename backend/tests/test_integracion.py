@@ -500,3 +500,21 @@ def test_login_tarda_parecido_exista_o_no_el_correo():
     r2, t_inactivo = mide("tec2@ecoraee.test")
     assert r1.status_code == r2.status_code == 401 and r1.json()["detalle"] == r2.json()["detalle"]
     assert t_inexistente > 0.05 and t_inactivo > 0.05      # sin la simulación respondería en pocos milisegundos
+
+
+def test_busqueda_de_dispositivos_por_marca_categoria_y_varias_palabras():
+    todos_ = c.get("/api/dispositivos", headers=h(COO)).json()
+    assert todos_
+    marca = next(d["nombre_marca"] for d in todos_ if d["nombre_marca"])
+    por_marca = c.get("/api/dispositivos", headers=h(COO), params={"q": marca.lower()}).json()
+    assert por_marca and all(marca.lower() in d["nombre_marca"].lower() or marca.lower() in (d["modelo"] or "").lower()
+                             or marca.lower() in (d["nombre_categoria"] or "").lower() for d in por_marca)
+    ejemplo = por_marca[0]
+    # Varias palabras: marca + categoría del mismo equipo; todas deben coincidir
+    dos = c.get("/api/dispositivos", headers=h(COO), params={"q": f"{ejemplo['nombre_marca']} {ejemplo['nombre_categoria']}"}).json()
+    assert ejemplo["id_dispositivo"] in [d["id_dispositivo"] for d in dos]
+    assert all(d["nombre_marca"] == ejemplo["nombre_marca"] or ejemplo["nombre_marca"] in (d["modelo"] or "") for d in dos)
+    assert c.get("/api/dispositivos", headers=h(COO), params={"q": "zzzNoExiste"}).json() == []
+    # Un generador solo encuentra entre sus propios equipos
+    propios = {d["id_dispositivo"] for d in c.get("/api/dispositivos", headers=h(GEN)).json()}
+    assert {d["id_dispositivo"] for d in c.get("/api/dispositivos", headers=h(GEN), params={"q": marca}).json()} <= propios

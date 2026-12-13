@@ -1,8 +1,8 @@
-import { api, catalogo } from "../api.js?v=20261212f";
-import { archivoEvidencia, asignarDestino, evaluar, mover, subirEvidencia, verEvidencia } from "../acciones.js?v=20261212f";
-import { icono, iconoCategoria } from "../ilustraciones.js?v=20261212f";
-import { confirmar, enlazarTabla, esc, estado, fmt, formulario, mostrarError, tabla, toast, vacio } from "../ui.js?v=20261212f";
-import { CAMPOS_DISP, enlazarMarcas, enlazarPeso, unidadesPeso } from "./solicitudes.js?v=20261212f";
+import { api, catalogo } from "../api.js?v=20261212g";
+import { archivoEvidencia, asignarDestino, evaluar, mover, subirEvidencia, verEvidencia } from "../acciones.js?v=20261212g";
+import { icono, iconoCategoria } from "../ilustraciones.js?v=20261212g";
+import { confirmar, enlazarTabla, esc, estado, fmt, formulario, mostrarError, tabla, toast, vacio } from "../ui.js?v=20261212g";
+import { CAMPOS_DISP, enlazarMarcas, enlazarPeso, unidadesPeso } from "./solicitudes.js?v=20261212g";
 
 const ESTADOS = ["Registrado", "Recolectado", "Evaluado", "Reacondicionamiento", "Asignado", "Reciclaje", "Valorizado", "Disposicion", "Cerrado"];
 const POR_PAGINA = 120;
@@ -45,7 +45,7 @@ export async function render(v, ctx) {
       ${sel("categoria", cats, "id_categoria", "nombre_categoria", "Todas las categorías")}
       ${ctx.rol !== "GEN" ? sel("centro", centros, "id_centro", "nombre_centro", "Todos los centros") : ""}
       ${sel("clasificacion", clas, "nombre_clasificacion", "nombre_clasificacion", "Cualquier clasificación")}
-      <input data-f="q" placeholder="Código, QR, serie…" value="${esc(p.get("q") || "")}" aria-label="Buscar">
+      <input data-f="q" placeholder="Código, marca, modelo, serie…" value="${esc(p.get("q") || "")}" aria-label="Buscar">
       ${q.toString() ? '<a class="btn secundario chico" href="#/dispositivos">Limpiar</a>' : ""}</div>
     <div id="lista">${modo === "tarjetas" ? tarjetas(filas) : tabla(filas, [
       { t: "Equipo", v: (d) => `<b>${esc(d.id_dispositivo)}</b><div class="small muted mono">${esc(d.codigo_qr)}</div>` },

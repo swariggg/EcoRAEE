@@ -62,9 +62,11 @@ def listar(estado: Optional[str] = None, centro: Optional[str] = None, categoria
         cond.append("d.id_centro_actual = ?"); p.append(centro)
     if categoria:
         cond.append("d.id_categoria = ?"); p.append(categoria)
-    if q:
-        cond.append("(d.id_dispositivo LIKE ? OR d.codigo_qr LIKE ? OR d.numero_serie LIKE ? OR d.modelo LIKE ?)")
-        p += [f"%{q.strip()}%"] * 4
+    # La búsqueda acepta varias palabras (todas deben coincidir) y mira código, QR, serie, modelo, marca, categoría, estado y centro.
+    for palabra in (q or "").split()[:6]:
+        cond.append("(d.id_dispositivo LIKE ? OR d.codigo_qr LIKE ? OR d.numero_serie LIKE ? OR d.modelo LIKE ? OR m.nombre_marca LIKE ?"
+                    " OR cat.nombre_categoria LIKE ? OR d.estado_actual LIKE ? OR c.nombre_centro LIKE ?)")
+        p += [f"%{palabra}%"] * 8
     sql = SQL_DISP + donde(cond)
     filas = todos(cn, f"SELECT * FROM ({sql}) x" + (" WHERE x.clasificacion = ?" if clasificacion else "")
                   + " ORDER BY LEN(x.id_dispositivo), x.id_dispositivo" + (" OFFSET 0 ROWS FETCH NEXT ? ROWS ONLY" if limite else ""),

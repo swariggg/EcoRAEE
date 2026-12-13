@@ -1,5 +1,5 @@
 // FOTOS: las tres fotos del proyecto. El inicio las usa como carrusel de fondo y el login como franja que avanza.
-import { esc } from "./ui.js?v=20261212f";
+import { esc } from "./ui.js?v=20261212g";
 
 export const FOTOS = [
   { src: "assets/img/raee-contenedor-lleno.webp", alt: "Contenedor de reciclaje verde lleno de celulares, monitores, teclados y cables en desuso" },

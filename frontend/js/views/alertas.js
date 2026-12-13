@@ -1,6 +1,6 @@
-import { api } from "../api.js?v=20261212f";
-import { icono } from "../ilustraciones.js?v=20261212f";
-import { esc, estado, fmt, mostrarError, tabla, toast } from "../ui.js?v=20261212f";
+import { api } from "../api.js?v=20261212g";
+import { icono } from "../ilustraciones.js?v=20261212g";
+import { esc, estado, fmt, mostrarError, tabla, toast } from "../ui.js?v=20261212g";
 
 export async function render(v, ctx) {
   const filas = await api.get("/api/alertas");
