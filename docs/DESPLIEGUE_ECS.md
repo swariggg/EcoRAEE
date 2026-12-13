@@ -1,0 +1,25 @@
+# Despliegue en AWS: ECS sobre EC2 + RDS PostgreSQL
+
+Plantillas: `infrastructure/aws/cloudformation/ecoraee-ecs.yaml` (principal) y `ecoraee-replica.yaml` (destino de la replicación, otra región).
+Script de carga de la base: `infrastructure/aws/cargar_postgres.sh`. Región de trabajo: `us-east-1`; réplica: `us-west-2`.
+La plantilla anterior (`ecoraee.yaml`, un solo contenedor y SQL Server) queda como respaldo; los nombres de grupos, políticas y secretos se repiten, así que **no pueden existir las dos pilas a la vez**.
+
+## Orden
+1. **Revisar la cuenta** (solo lectura): `aws sts get-caller-identity`, `aws cloudformation list-stacks`, buckets `ecoraee-*`, secretos `ecoraee/*` (un secreto borrado queda 7-30 días "pendiente de eliminación" y bloquea el nombre: `aws secretsmanager delete-secret --force-delete-without-recovery` si hace falta, con permiso de la persona).
+2. **Réplica** (us-west-2): `aws cloudformation deploy --region us-west-2 --stack-name ecoraee-replica --template-file infrastructure/aws/cloudformation/ecoraee-replica.yaml`. Salidas: `ReplicaBucketArn`, `ReplicaKmsKeyArn`.
+3. **Lista de prefijos de CloudFront**: `aws ec2 describe-managed-prefix-lists --filters Name=prefix-list-name,Values=com.amazonaws.global.cloudfront.origin-facing --query "PrefixLists[0].PrefixListId" --output text`.
+4. **Pila principal con 0 tareas** (los repositorios ECR están vacíos): `aws cloudformation deploy --stack-name ecoraee --template-file infrastructure/aws/cloudformation/ecoraee-ecs.yaml --capabilities CAPABILITY_NAMED_IAM --parameter-overrides DesiredTasks=0 CloudFrontPrefixListId=<pl-...> ReplicaBucketArn=<arn> ReplicaKmsKeyArn=<arn>` (`deploy` vuelve a los valores por defecto de los parámetros que no se nombran: repetir siempre todos). Tarda 15-25 min (RDS y CloudFront).
+5. **Imágenes**: `aws ecr get-login-password | docker login --username AWS --password-stdin <cuenta>.dkr.ecr.us-east-1.amazonaws.com`, `sh docker/construir_imagenes.sh <cuenta>.dkr.ecr.us-east-1.amazonaws.com` (construye y etiqueta) y `docker push` de las cinco (`ecoraee-identidad`, `-operacion`, `-evidencias`, `-analitica`, `-eventos`).
+6. **Datos**: desde `backend\` con el entorno virtual, `python ..\database\postgres\exportar_datos.py` genera `database/postgres/03_datos.sql` desde SQL Server local. Subir a `s3://ecoraee-evidencias-<cuenta>/carga/` los cuatro scripts de `database/postgres/` y `cargar_postgres.sh`.
+7. **Cargar RDS** (privada): `aws ssm send-command` sobre una EC2 del cluster (etiqueta `Role=ecs`) con `aws s3 cp s3://<bucket>/carga/cargar_postgres.sh . && sudo bash cargar_postgres.sh <bucket> us-east-1 <endpoint-rds>`; leer el resultado con `aws ssm get-command-invocation`.
+8. **Frontend**: `aws s3 sync frontend s3://ecoraee-frontend-<cuenta> --delete` y `aws cloudfront create-invalidation --distribution-id <id> --paths "/*"`.
+9. **Encender los servicios**: repetir el `deploy` del paso 4 con `DesiredTasks=1`. Los servicios tardan unos minutos en quedar sanos.
+10. **Verificar**: `https://<cloudfront>/api/health`, iniciar sesión, y desde `backend\`: `$env:ECORAEE_URL="https://<cloudfront>"; python -m pytest tests/test_integracion.py tests/test_matriz_acceso.py -q`.
+11. **Apagar para ahorrar**: `DesiredTasks=0 DesiredCapacity=0 MinSize=0` (RDS, NAT y ALB siguen cobrando ~2 USD/día); borrar la pila al terminar.
+
+## Notas de diseño
+- Cada servicio corre en modo `bridge` con puerto dinámico: el balanceador (reglas por ruta) llega a los contenedores por el SG de ECS en 32768-65535.
+- Secretos: un usuario de base por servicio (`ecoraee/rds/svc-*`), inyectados por ECS; la clave JWT es común. Las contraseñas de `04_usuarios.sql` salen de esos secretos al cargar.
+- El ALB solo acepta tráfico de CloudFront (lista de prefijos). `/api/*` va por CloudFront para evitar contenido mixto.
+- Evidencias: clases de almacenamiento (IA a los 30 días, Glacier IR a los 90) y replicación a otra región. Los objetos de menos de 128 KB no pasan a IA/Glacier (regla de S3).
+- No se configuró la página de error de CloudFront (403/404 → error.html): se aplicaría también a las respuestas 403/404 de la API y rompería los mensajes de permiso.
