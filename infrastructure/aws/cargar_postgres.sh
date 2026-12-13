@@ -16,7 +16,7 @@ for s in app svc-identidad svc-operacion svc-evidencias svc-analitica; do
   CLAVE=$(secreto "ecoraee/rds/$s" password)
   sed -i "s#PEGAR_AQUI_LA_CLAVE_DE_ecoraee/rds/$s#$CLAVE#" "$D/04_usuarios.sql"
 done
-grep -q PEGAR_AQUI "$D/04_usuarios.sql" && { echo "Quedó un marcador sin reemplazar en 04_usuarios.sql"; exit 1; }
+grep -q PEGAR_AQUI_LA_CLAVE "$D/04_usuarios.sql" && { echo "Quedó un marcador sin reemplazar en 04_usuarios.sql"; exit 1; }
 PSQL="docker run --rm -i --network host -v $D:/sql:ro -e PGPASSWORD=$MASTER_PASS -e PGSSLMODE=require postgres:16-alpine psql -h $HOST -U $MASTER_USER -d ecoraee -v ON_ERROR_STOP=1"
 $PSQL -f /sql/01_esquema.sql
 $PSQL -f /sql/02_programables.sql

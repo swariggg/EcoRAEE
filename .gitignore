@@ -33,3 +33,4 @@ node_modules/
 # Paquetes instalados en modo desarrollo y archivos subidos al probar
 *.egg-info/
 servicios/evidencias/uploads/
+database/postgres/03_datos.sql
