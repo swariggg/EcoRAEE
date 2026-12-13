@@ -26,15 +26,17 @@ if ($Servicio.Count) {
   foreach ($s in $Servicio) {
     if ($todos -notcontains $s) { throw "Servicio desconocido: $s" }
     $imagen = "$registro/ecoraee-${s}:latest"
-    if (Test-Path "servicios/$s/Dockerfile") { docker build -t $imagen "servicios/$s" }
-    else { docker build --build-arg SERVICIO=$s -t $imagen . }
+    # analitica y eventos corren en Fargate y sus servicios se llaman ecoraee-<nombre>-fg; los demás van en EC2.
+    $nombreServicio = if (@("analitica", "eventos") -contains $s) { "ecoraee-$s-fg" } else { "ecoraee-$s" }
+    if (Test-Path "servicios/$s/package.json") { docker build -t $imagen "servicios/$s" }
+    else { docker build -f "servicios/$s/Dockerfile" -t $imagen . }
     if ($LASTEXITCODE) { throw "Falló la construcción de $s" }
     docker push $imagen
     if ($LASTEXITCODE) { throw "Falló la subida de $s" }
     # Nueva tarea con la imagen nueva; ECS reemplaza la anterior sin cortar el servicio (circuit breaker con rollback).
-    aws ecs update-service --region $Region --cluster ecoraee --service "ecoraee-$s" --force-new-deployment --query "service.serviceName" --output text
+    aws ecs update-service --region $Region --cluster ecoraee --service $nombreServicio --force-new-deployment --query "service.serviceName" --output text
   }
-  Write-Host "Listo. Siga el despliegue con: aws ecs describe-services --cluster ecoraee --services ecoraee-<servicio> --query services[0].deployments"
+  Write-Host "Listo. Siga el despliegue con: aws ecs describe-services --cluster ecoraee --services <nombre-del-servicio> --query services[0].deployments"
 }
 
 if ($Frontend) {

@@ -2,12 +2,14 @@
 
 Ejecutar desde la carpeta backend/:
     uvicorn app.main:app --reload
-y abrir http://localhost:8000 (frontend) o http://localhost:8000/docs (documentación de la API).
+y abrir http://localhost:8000 (frontend). La documentación interactiva (/docs, /redoc, /openapi.json) está CERRADA por defecto:
+solo se abre con la variable DOCS_PUBLICAS=1 (por ejemplo, al desarrollar). El contrato de cada servicio sale de docs/contratos/*.json.
 
 Variable SERVICIO (ver servicios.py): vacía = "todos", un solo proceso con toda la API y el frontend (modo local);
 identidad, operacion, evidencias o analitica = solo los routers de ese servicio (modo microservicios, en AWS).
 """
 import logging
+import os
 import time
 
 from fastapi import Depends, FastAPI, Request
@@ -28,6 +30,7 @@ app = FastAPI(
     version="0.4.0",
     description="API de EcoRAEE Cloud: trazabilidad de RAEE con SQL Server."
                 + ("" if config.SERVICIO == TODOS else " " + SERVICIOS[config.SERVICIO]["resumen"]),
+    **({} if os.environ.get("DOCS_PUBLICAS") == "1" else {"docs_url": None, "redoc_url": None, "openapi_url": None}),
 )
 app.add_middleware(CORSMiddleware, allow_origins=config.CORS_ORIGINS, allow_credentials=False,
                    allow_methods=["*"], allow_headers=["Authorization", "Content-Type"])

@@ -2,15 +2,15 @@
 # Construye las imágenes de los servicios de la API (ecoraee-identidad, -operacion, -evidencias y -analitica).
 # Uso desde la raíz del repositorio:  sh docker/construir_imagenes.sh [prefijo]
 # Con un prefijo (por ejemplo el URI de ECR) las imágenes quedan listas para subirse: <prefijo>/ecoraee-operacion:latest
-# Un servicio con su propio Dockerfile (servicios/<nombre>/Dockerfile, como evidencias en Node.js) se construye desde su carpeta;
-# los demás salen del Dockerfile de la raíz con --build-arg SERVICIO. El servicio de eventos: docker build -t ecoraee-eventos servicios/eventos
+# Cada servicio tiene su Dockerfile en servicios/<nombre>/Dockerfile. Los de Node.js (evidencias, eventos) se construyen con el contexto en su carpeta;
+# los de Python (identidad, operacion, analitica) con el contexto en la raíz del repositorio (necesitan backend/ y librerias/). El servicio de eventos: docker build -t ecoraee-eventos servicios/eventos
 set -e
 PREFIJO="${1:+$1/}"
 for servicio in identidad operacion evidencias analitica; do
-  if [ -f "servicios/$servicio/Dockerfile" ]; then
-    docker build -t "${PREFIJO}ecoraee-$servicio:latest" "servicios/$servicio"
+  if [ -f "servicios/$servicio/package.json" ]; then
+    docker build -t "${PREFIJO}ecoraee-$servicio:latest" "servicios/$servicio"            # Node.js: contexto en su carpeta
   else
-    docker build --build-arg SERVICIO="$servicio" -t "${PREFIJO}ecoraee-$servicio:latest" .
+    docker build -f "servicios/$servicio/Dockerfile" -t "${PREFIJO}ecoraee-$servicio:latest" .   # Python: contexto en la raíz
   fi
 done
 docker build -t "${PREFIJO}ecoraee-eventos:latest" servicios/eventos

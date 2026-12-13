@@ -1,4 +1,4 @@
-# Despliegue en AWS: ECS sobre EC2 + RDS PostgreSQL
+# Despliegue en AWS: ECS (EC2 y Fargate) + RDS PostgreSQL
 
 Plantillas: `infrastructure/aws/cloudformation/ecoraee-ecs.yaml` (principal) y `ecoraee-replica.yaml` (destino de la replicación, otra región).
 Script de carga de la base: `infrastructure/aws/cargar_postgres.sh`. Región de trabajo: `us-east-1`; réplica: `us-west-2`.
@@ -21,8 +21,10 @@ La plantilla anterior (`ecoraee.yaml`, un solo contenedor y SQL Server) queda co
 Las cuentas exportadas traen `hash_demo`. En AWS se calculan los hashes bcrypt fuera de la nube y se actualizan en RDS por SSM (sin pasar las claves por la línea de comandos): el admin con una clave aleatoria larga y las cuentas demo con la clave demo del repositorio.
 
 ## Notas de diseño
-- Cada servicio corre en modo `bridge` con puerto dinámico: el balanceador (reglas por ruta) llega a los contenedores por el SG de ECS en 32768-65535.
+- Modelo híbrido: identidad, operacion y evidencias corren en ECS sobre EC2 (modo `bridge`, puerto dinámico); analitica y eventos corren en AWS Fargate (modo `awsvpc`, 0,25 vCPU y 512 MB, sin servidores que administrar; sus servicios se llaman `ecoraee-analitica-fg` y `ecoraee-eventos-fg`). Los de EC2 en bridge: el balanceador (reglas por ruta) llega a los contenedores por el SG de ECS en 32768-65535.
 - Secretos: un usuario de base por servicio (`ecoraee/rds/svc-*`), inyectados por ECS; la clave JWT es común. Las contraseñas de `04_usuarios.sql` salen de esos secretos al cargar.
 - El ALB solo acepta tráfico de CloudFront (lista de prefijos). `/api/*` va por CloudFront para evitar contenido mixto.
 - Evidencias: clases de almacenamiento (IA a los 30 días, Glacier IR a los 90) y replicación a otra región. Los objetos de menos de 128 KB no pasan a IA/Glacier (regla de S3).
 - No se configuró la página de error de CloudFront (403/404 → error.html): se aplicaría también a las respuestas 403/404 de la API y rompería los mensajes de permiso.
+
+- Fargate: el SG de ECS también deja entrar al puerto 8000 desde el ALB (los target groups de Fargate son de tipo `ip`). La API cierra /docs, /redoc y /openapi.json salvo que se defina DOCS_PUBLICAS=1.
