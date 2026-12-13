@@ -1,18 +1,13 @@
-/* =====================================================================
-   EcoRAEE Cloud - Consultas del segundo avance
-   Ejecutar después de 01_esquema.sql y 02_datos.sql.
-   Usan JOIN, GROUP BY y subconsultas (marcadas con [JOIN], [GROUP BY], [SUBCONSULTA]).
-   ===================================================================== */
+SET ANSI_NULLS ON;
+SET QUOTED_IDENTIFIER ON;
+GO
 SET NOCOUNT ON;
 GO
 USE EcoRaEE_CLOUD;
 GO
 
-/* ---------------------------------------------------------------------
-   a) Historial de estados de un dispositivo.
-      [JOIN] historial con usuario y rol para saber quién hizo cada cambio.
-      Cambie @id para consultar otro equipo (DSP-001 recorre todo el ciclo).
-   --------------------------------------------------------------------- */
+-- a) Historial de estados de un dispositivo.
+
 DECLARE @id VARCHAR(20) = 'DSP-001';
 
 SELECT h.nro_cambio,
@@ -28,11 +23,7 @@ WHERE h.id_dispositivo = @id
 ORDER BY h.nro_cambio;
 GO
 
-/* ---------------------------------------------------------------------
-   b) Inventario por centro y estado.
-      [JOIN] centro con dispositivo, [GROUP BY] centro y estado.
-      Solo cuenta los equipos que están físicamente en un centro.
-   --------------------------------------------------------------------- */
+-- b) Inventario por centro y estado.
 SELECT c.nombre_centro,
        d.estado_actual,
        COUNT(*)       AS cantidad,
@@ -44,12 +35,8 @@ GROUP BY c.nombre_centro, d.estado_actual, c.capacidad_unidades
 ORDER BY c.nombre_centro, d.estado_actual;
 GO
 
-/* ---------------------------------------------------------------------
-   c) Dispositivos por categoría y clasificación técnica.
-      [SUBCONSULTA] toma la evaluación MÁS RECIENTE de cada equipo
-      (un equipo puede reevaluarse), [JOIN] con categoría y clasificación,
-      [GROUP BY] categoría y clasificación. Los no evaluados salen como "Sin evaluar".
-   --------------------------------------------------------------------- */
+-- c) Dispositivos por categoría y clasificación técnica.
+
 SELECT cat.nombre_categoria,
        ISNULL(cl.nombre_clasificacion, 'Sin evaluar') AS clasificacion_tecnica,
        COUNT(*)       AS cantidad,
@@ -66,11 +53,7 @@ GROUP BY cat.nombre_categoria, ISNULL(cl.nombre_clasificacion, 'Sin evaluar')
 ORDER BY cat.nombre_categoria, clasificacion_tecnica;
 GO
 
-/* ---------------------------------------------------------------------
-   d) Porcentaje de dispositivos con la trazabilidad cerrada.
-      [SUBCONSULTA] escalar para el total, [GROUP BY] para el detalle por
-      clasificación técnica del equipo cerrado.
-   --------------------------------------------------------------------- */
+-- d) Porcentaje de dispositivos con la trazabilidad cerrada.
 -- d.1 Porcentaje general
 SELECT (SELECT COUNT(*) FROM dispositivo WHERE estado_actual = 'Cerrado') AS cerrados,
        (SELECT COUNT(*) FROM dispositivo)                                AS total,
@@ -91,12 +74,8 @@ GROUP BY cl.nombre_clasificacion
 ORDER BY cl.nombre_clasificacion;
 GO
 
-/* ---------------------------------------------------------------------
-   e) Dispositivos recibidos que aún no tienen evaluación técnica.
-      [JOIN] dispositivo, lote, recepción y centro;
-      [SUBCONSULTA] NOT EXISTS sobre evaluación.
-      "Recibido" = la solicitud de su lote tiene una recepción registrada.
-   --------------------------------------------------------------------- */
+-- e) Dispositivos recibidos que aún no tienen evaluación técnica.
+
 SELECT d.id_dispositivo,
        cat.nombre_categoria,
        d.peso_kg,

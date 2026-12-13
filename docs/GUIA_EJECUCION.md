@@ -20,13 +20,13 @@ Si falta el ODBC Driver 18, descárguelo de Microsoft ("Download ODBC Driver for
 
 En SSMS, conectado a `localhost` con autenticación de Windows, abra y ejecute **en este orden** (botón Execute o F5):
 
-1. `database/01_esquema.sql` → crea la base `EcoRaEE_CLOUD` con tablas, restricciones, triggers, vistas y procedimientos. **Si la base ya existe, la borra y la vuelve a crear.**
-2. `database/02_datos.sql` → datos de prueba (organizaciones, centros, equipos, evaluaciones, red logística y 5 escenarios).
-3. `database/05_usuarios_demo.sql` → pone la contraseña `EcoRaee2026!` a los usuarios de prueba.
-4. `database/06_rendimiento.sql` → solo si la base se creó antes del 3 de noviembre: apaga AUTO_CLOSE (los scripts nuevos ya lo hacen).
+1. `database/01_DDL.sql` → crea la base `EcoRaEE_CLOUD` con tablas, restricciones, triggers, vistas y procedimientos. **No borra nada: si la base ya existe, elimínela antes con `DROP DATABASE EcoRaEE_CLOUD;` (desde `master`, tras cerrar conexiones).**
+2. `database/02_DML.sql` → datos de prueba (organizaciones, centros, equipos, evaluaciones, red logística y 5 escenarios).
+3. `database/12_usuarios_demo.sql` → pone la contraseña `EcoRaee2026!` a los usuarios de prueba. **Solo local**: el script se niega a correr en Amazon RDS (en AWS no se cargan cuentas de prueba; ver la guía de CloudFormation).
+4. Opcional, solo en SQL Server Express si va lento: `ALTER DATABASE EcoRaEE_CLOUD SET AUTO_CLOSE OFF;`.
 
 Opcionales: `03_pruebas.sql` (pruebas de reglas de negocio en SQL) y `04_consultas.sql` (consultas del informe).
-Si quiere conservar una base existente, use `01_esquema_sin_borrar.sql` en lugar de `01_esquema.sql`.
+Los scripts 05 a 11 (vistas, programables, triggers, transacciones, optimización, concurrencia y respaldo) son de la entrega de base de datos; se ejecutan después del 02 y no hacen falta para correr la app.
 
 Para volver al estado inicial en cualquier momento, ejecute de nuevo 01 → 02 → 05.
 
@@ -52,8 +52,7 @@ Compruebe la conexión en http://localhost:8000/api/health (debe decir `"estado"
 
 ## 4. Usar la aplicación
 
-Abra **http://localhost:8000**. En la pantalla de ingreso puede elegir un usuario de prueba de la lista
-(se llena la contraseña sola). Todos usan `EcoRaee2026!`.
+Abra **http://localhost:8000**. En la pantalla de ingreso entre con un usuario de prueba (por ejemplo `coo1@ecoraee.test`). Todos usan `EcoRaee2026!`.
 
 La documentación interactiva de todos los endpoints está en **http://localhost:8000/docs** (Swagger).
 
@@ -81,7 +80,7 @@ Las 20 pruebas crean sus propios datos y los dejan registrados; si quiere una ba
 
 Prueba de carga (RNF-01), con la API encendida: `python tests/carga.py 200 5`. Escenario de crecimiento (RNF-05): `python tests/crecimiento.py 2000` (agrega datos; después vuelva a ejecutar 01, 02 y 05). Evidencias y capturas: ver `evidence/segundo-avance/`.
 
-Comparación de índice antes y después (RF-BD-06, CP-06): ejecute `database/09_indices.sql` en SSMS. El detalle de los casos CP-01 a CP-15 está en `docs/PLAN_PRUEBAS.md` y la matriz de trazabilidad en `docs/MATRIZ_TRAZABILIDAD.md`.
+Comparación de índice antes y después (RF-BD-06, CP-06): ejecute `database/09_optimizacion.sql` en SSMS. El detalle de los casos CP-01 a CP-15 está en `docs/PLAN_PRUEBAS.md` y la matriz de trazabilidad en `docs/MATRIZ_TRAZABILIDAD.md`.
 
 ## 6. Roles y permisos
 
@@ -114,11 +113,11 @@ El backend aplica estos permisos en cada endpoint (no solo oculta el menú): una
 | Mensaje | Solución |
 |---|---|
 | `Data source name not found` / `IM002` | Falta el ODBC Driver 17 o 18. Instálelo (x64). |
-| `Login failed` / `Cannot open database` | No se ejecutó `01_esquema.sql`, o `DB_SERVER` no coincide con el nombre de su instancia. |
+| `Login failed` / `Cannot open database` | No se ejecutó `01_DDL.sql`, o `DB_SERVER` no coincide con el nombre de su instancia. |
 | `/api/health` responde error de certificado | Ya se usa `TrustServerCertificate=yes`; revise que sea el driver 18 o 17. |
-| No puedo entrar con los usuarios | Falta ejecutar `05_usuarios_demo.sql`. |
+| No puedo entrar con los usuarios | Falta ejecutar `12_usuarios_demo.sql`. |
 | La página carga pero sin datos | La API no está corriendo o el puerto no es 8000. |
-| Todo carga lento | 1) Ejecute una vez `database/06_rendimiento.sql` (apaga AUTO_CLOSE de SQL Server Express). 2) Arranque uvicorn **sin** `--reload`: vigilar archivos dentro de OneDrive vuelve lenta la API. 3) En F12 › Red, la columna Tiempos muestra `app` = lo que tardó la API; en la consola de uvicorn aparecen las peticiones de más de 1 s. |
+| Todo carga lento | 1) Ejecute una vez `ALTER DATABASE EcoRaEE_CLOUD SET AUTO_CLOSE OFF;` (SQL Server Express). 2) Arranque uvicorn **sin** `--reload`: vigilar archivos dentro de OneDrive vuelve lenta la API. 3) En F12 › Red, la columna Tiempos muestra `app` = lo que tardó la API; en la consola de uvicorn aparecen las peticiones de más de 1 s. |
 
 ## Evidencias en S3
 

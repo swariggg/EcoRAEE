@@ -1,8 +1,8 @@
 // Indicadores del sistema (RF-INT-05, métricas mínimas del PDF 10.2).
 // Solo muestra totales y porcentajes: ningún dato personal (RNF-10).
-import { api } from "../api.js?v=20261122k";
-import { icono } from "../ilustraciones.js?v=20261122k";
-import { esc, estado, fmt, mostrarError, toast } from "../ui.js?v=20261122k";
+import { api } from "../api.js?v=20261212g";
+import { icono } from "../ilustraciones.js?v=20261212g";
+import { esc, estado, fmt, mostrarError, toast } from "../ui.js?v=20261212g";
 
 // Orden del ciclo y nombre de cada ruta de tratamiento; el color siempre va con su texto.
 const RUTAS = [
@@ -64,6 +64,12 @@ export async function render(v, ctx) {
       <div class="ind-rutas">${rutas.map((r) => `<div class="ind-ruta"><span class="ind-punto ${r.tono}" aria-hidden="true"></span>
           <div><b>${esc(r.nombre)}</b><span class="muted">${esc(r.nota)}</span></div>
           <div class="ind-ruta-v"><b>${pct(r.pct)}</b><span class="muted">${fmt.num(r.n)} eq. · ${fmt.kg(r.kg)}</span></div></div>`).join("")}</div>
+    </section>
+
+    <section class="ind-bloque"><div class="seccion-t"><div><h2>Kilogramos gestionados por mes</h2>
+        <p class="muted">Registrados: kg que llegaron al sistema · Gestionados: kg con destino final confirmado (cierre de trazabilidad)</p></div></div>
+      ${t.por_periodo.length ? `<div class="tabla-caja"><table class="tabla"><thead><tr><th>Mes</th><th>Equipos registrados</th><th>Kg registrados</th><th>Equipos gestionados</th><th>Kg gestionados</th></tr></thead>
+        <tbody>${t.por_periodo.map((p) => `<tr><td><b>${esc(p.periodo)}</b></td><td>${fmt.num(p.n_registrados)}</td><td>${fmt.kg(p.kg_registrados)}</td><td>${fmt.num(p.n_gestionados)}</td><td><b>${fmt.kg(p.kg_gestionados)}</b></td></tr>`).join("")}</tbody></table></div>` : `<p class="muted">Todavía no hay equipos registrados.</p>`}
     </section>
 
     <div class="ind-dos">

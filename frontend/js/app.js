@@ -1,7 +1,7 @@
 // Aplicación de una sola página: menú por rol, barra superior y rutas (#/ruta/id).
-import { api, cerrarSesion, sesion } from "./api.js?v=20261122k";
-import { icono, LOGO } from "./ilustraciones.js?v=20261122k";
-import { esc, esqueleto, fmt, mostrarError } from "./ui.js?v=20261122k";
+import { api, cerrarSesion, sesion } from "./api.js?v=20261212g";
+import { icono, LOGO, NOMBRE } from "./ilustraciones.js?v=20261212g";
+import { ayuda, esc, esqueleto, fmt, mostrarError } from "./ui.js?v=20261212g";
 
 const s = sesion();
 if (!s?.token) location.href = "login.html";
@@ -28,28 +28,28 @@ const MENU = [
   ["auditoria", "Auditoría", "auditoria", ["ADM"], "Administración"],
 ];
 const VISTAS = {
-  panel: () => import("./views/panel.js?v=20261122k"),
-  solicitudes: () => import("./views/solicitudes.js?v=20261122k"),
-  dispositivos: () => import("./views/dispositivos.js?v=20261122k"),
-  evaluaciones: () => import("./views/evaluaciones.js?v=20261122k"),
-  movimientos: () => import("./views/movimientos.js?v=20261122k"),
-  transferencias: () => import("./views/transferencias.js?v=20261122k"),
-  evidencias: () => import("./views/evidencias.js?v=20261122k"),
-  indicadores: () => import("./views/indicadores.js?v=20261122k"),
-  red: () => import("./views/red.js?v=20261122k"),
-  centros: () => import("./views/centros.js?v=20261122k"),
-  destinos: () => import("./views/destinos.js?v=20261122k"),
-  catalogos: () => import("./views/catalogos.js?v=20261122k"),
-  usuarios: () => import("./views/usuarios.js?v=20261122k"),
-  auditoria: () => import("./views/auditoria.js?v=20261122k"),
-  alertas: () => import("./views/alertas.js?v=20261122k"),
+  panel: () => import("./views/panel.js?v=20261212g"),
+  solicitudes: () => import("./views/solicitudes.js?v=20261212g"),
+  dispositivos: () => import("./views/dispositivos.js?v=20261212g"),
+  evaluaciones: () => import("./views/evaluaciones.js?v=20261212g"),
+  movimientos: () => import("./views/movimientos.js?v=20261212g"),
+  transferencias: () => import("./views/transferencias.js?v=20261212g"),
+  evidencias: () => import("./views/evidencias.js?v=20261212g"),
+  indicadores: () => import("./views/indicadores.js?v=20261212g"),
+  red: () => import("./views/red.js?v=20261212g"),
+  centros: () => import("./views/centros.js?v=20261212g"),
+  destinos: () => import("./views/destinos.js?v=20261212g"),
+  catalogos: () => import("./views/catalogos.js?v=20261212g"),
+  usuarios: () => import("./views/usuarios.js?v=20261212g"),
+  auditoria: () => import("./views/auditoria.js?v=20261212g"),
+  alertas: () => import("./views/alertas.js?v=20261212g"),
 };
 const puede = (roles) => !roles || roles.includes(rol);
 
 // ------------------------------------------------------------------ menú superior con grupos desplegables
 const nav = document.getElementById("nav");
 const grupos = ["Operación", "Análisis", "Administración"];
-document.getElementById("marca").innerHTML = `${LOGO}<b>EcoRAEE</b>`;
+document.getElementById("marca").innerHTML = `${LOGO}${NOMBRE}`;
 nav.innerHTML = `<a href="#/panel" data-ruta="panel">Inicio</a>${grupos.map((g) => {
   const items = MENU.filter((m) => m[4] === g && m[0] !== "panel" && puede(m[3]));
   return items.length ? `<div class="grupo" data-grupo="${g}">
@@ -156,8 +156,23 @@ export async function refrescarContadores() {
 }
 
 // ------------------------------------------------------------------ rutas
+/** Dirección inexistente o sección sin permiso: mensaje claro y un botón para volver al inicio. */
+function paginaPerdida(vista, codigo, motivo) {
+  document.title = "Estás perdido · EcoRAEE Cloud";
+  vista.classList.remove("entra");
+  vista.innerHTML = `<section class="perdido"><span class="numero">${esc(codigo)}</span><h1>Estás perdido</h1>
+    <p>${esc(motivo)} Puede volver al inicio y continuar desde ahí.</p>
+    <a class="btn" href="#/panel">Redirigir al inicio</a></section>`;
+  void vista.offsetWidth;
+  vista.classList.add("entra");
+}
+
+// Forma del esqueleto de cada pantalla (ver esqueleto() en ui.js).
+const ESQ_TIPO = { panel: "inicio", dispositivos: "ficha-si-id", centros: "lista", destinos: "lista", usuarios: "lista", indicadores: "tablero", red: "red" };
+
 async function navegar() {
-  const [ruta = "panel", id] = location.hash.replace(/^#\/?/, "").split("?")[0].split("/");
+  const [ruta0, id] = location.hash.replace(/^#\/?/, "").split("?")[0].split("/");
+  const ruta = ruta0 || "panel";
   const params = new URLSearchParams(location.hash.split("?")[1] || "");
   const nombre = VISTAS[ruta] ? ruta : "panel";
   const item = MENU.find((m) => m[0] === nombre);
@@ -166,12 +181,10 @@ async function navegar() {
   nav.querySelectorAll(".grupo").forEach((g) => g.classList.remove("abierto"));
   nav.querySelectorAll("a").forEach((a) => a.classList.toggle("activo", a.dataset.ruta === nombre));
   nav.querySelectorAll(".grupo").forEach((g) => g.classList.toggle("activo", !!g.querySelector("a.activo")));
-  if (item && !puede(item[3])) {
-    vista.innerHTML = `<div class="cabecera"><div><h1>Sin permiso</h1></div></div><div class="tarjeta"><p class="muted">Su rol (${esc(usuario.nombre_rol)}) no puede ver esta sección.</p></div>`;
-    return;
-  }
+  if (!VISTAS[ruta]) return paginaPerdida(vista, "404", "La dirección que abrió no existe en EcoRAEE Cloud.");
+  if (item && !puede(item[3])) return paginaPerdida(vista, "403", `Su rol (${usuario.nombre_rol}) no puede ver esta sección.`);
   vista.classList.remove("entra");
-  vista.innerHTML = esqueleto();
+  vista.innerHTML = esqueleto(ESQ_TIPO[nombre] === "ficha-si-id" ? (id ? "ficha" : "tarjetas") : ESQ_TIPO[nombre]);
   document.title = `${item ? item[1] : "Alertas"} · EcoRAEE Cloud`;
   try {
     const mod = await VISTAS[nombre]();
@@ -184,6 +197,7 @@ async function navegar() {
       vista.querySelector(".volver").onclick = () => (history.length > 1 ? history.back() : (location.hash = "#/panel"));
     }
     decorarCabecera(vista);
+    condensarTextos(vista);
   } catch (e) {
     vista.innerHTML = `<div class="aviso error">${esc(e.message || "No se pudo cargar la vista.")}</div>`;
     mostrarError(e);
@@ -204,22 +218,27 @@ refrescarContadores();
 function decorarCabecera(vista) {
   const cab = vista.querySelector(":scope > .cabecera");
   const h1 = cab?.querySelector("h1");
-  if (!cab || !h1 || cab.querySelector(".cab-eco")) return;
+  if (!cab || !h1 || cab.querySelector(".cab-equipo")) return;
   cab.classList.add("cab-banda");
   const migas = vista.querySelector(":scope > .migas"), volver = vista.querySelector(":scope > .volver");
   if (migas) cab.prepend(migas);
   if (volver) cab.prepend(volver);
-  const texto = h1.firstChild;
-  if (texto?.nodeType === Node.TEXT_NODE) {
-    const m = texto.textContent.match(/^(.*\S)\s+(\S+)(\s*)$/);
-    if (m && !/^[·\-–]$/.test(m[2])) {
-      const em = document.createElement("em");
-      em.textContent = m[2];
-      texto.textContent = `${m[1]} `;
-      texto.after(em, m[3] || "");
-    }
+  // Diseño: la banda azul y el título bastan; sin palabra resaltada ni texto gigante de fondo.
+  cab.insertAdjacentHTML("beforeend", `<img class="cab-equipo" src="assets/img/equipo-recorte.webp" alt="" aria-hidden="true" decoding="async">`);
+}
+
+// Pantalla más limpia: los textos que solo explican (subtítulo de la banda y notas de las tarjetas) pasan a un icono (i)
+// con el texto en un globo. Se dejan a la vista los que traen datos (cifras o "·").
+function condensarTextos(vista) {
+  const datos = (t) => /\d/.test(t) && t.includes("·");
+  const cab = vista.querySelector(":scope > .cabecera .cab-equipo") ? vista.querySelector(":scope > .cabecera") : null;
+  const h1 = cab?.querySelector("h1"), p = cab?.querySelector(":scope > div > p");
+  if (h1 && p && p.textContent.trim() && !datos(p.textContent) && !p.querySelector("a, button")) {
+    h1.insertAdjacentHTML("beforeend", ayuda(p.textContent.trim(), "info-cab")); p.remove();
   }
-  const palabra = esc(h1.textContent.split("·")[0].trim());
-  cab.insertAdjacentHTML("beforeend", `<div class="cab-eco" aria-hidden="true">${`<span>${palabra}</span>`.repeat(8)}</div>
-    <img class="cab-equipo" src="assets/img/equipo-recorte.webp" alt="" aria-hidden="true" decoding="async">`);
+  vista.querySelectorAll(".tarjeta-cab > div > .sub, .tarjeta > h3 + .sub, .tarjeta-cab > div > p.muted").forEach((n) => {
+    const t = n.textContent.trim();
+    if (!t || /\d/.test(t) || n.querySelector("a, button, b") || n.dataset.fijo !== undefined) return;
+    n.parentElement.querySelector("h3")?.insertAdjacentHTML("beforeend", ayuda(t)); n.remove();
+  });
 }

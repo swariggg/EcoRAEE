@@ -4,8 +4,8 @@ from typing import Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 
-from ..db import ejecutar, get_db, todos, uno
-from ..seguridad import EXTERNOS, INTERNOS, asignado_a_org, requiere, usuario_actual
+from ecoraee_comun.db import ejecutar, get_db, todos, uno
+from ecoraee_comun.seguridad import EXTERNOS, INTERNOS, asignado_a_org, requiere, usuario_actual
 
 router = APIRouter(prefix="/api", tags=["Panel, alertas y auditoría"])
 
@@ -43,18 +43,18 @@ def resumen(cn=Depends(get_db), u: dict = Depends(usuario_actual)):
         (SELECT COUNT(*) FROM movimiento WHERE estado_movimiento = 'Abierto') AS movimientos_abiertos,
         (SELECT COUNT(*) FROM alerta WHERE estado_alerta = 'Abierta') AS alertas_abiertas""")
     k["por_estado"] = todos(cn, "SELECT estado_actual, COUNT(*) AS n, SUM(peso_kg) AS kg FROM dispositivo GROUP BY estado_actual")
-    k["por_clasificacion"] = todos(cn, """SELECT cl.nombre_clasificacion, COUNT(*) AS n FROM dispositivo d
-        CROSS APPLY (SELECT TOP 1 e.id_clasificacion FROM evaluacion e WHERE e.id_dispositivo = d.id_dispositivo
-                     ORDER BY e.fecha_evaluacion DESC, e.id_evaluacion DESC) ult
-        JOIN clasificacion cl ON cl.id_clasificacion = ult.id_clasificacion GROUP BY cl.nombre_clasificacion""")
+    k["por_clasificacion"] = todos(cn, """SELECT cl.nombre_clasificacion, COUNT(*) AS n
+        FROM (SELECT e.id_clasificacion, ROW_NUMBER() OVER (PARTITION BY e.id_dispositivo ORDER BY e.fecha_evaluacion DESC, e.id_evaluacion DESC) AS fila
+              FROM evaluacion e) ult
+        JOIN clasificacion cl ON cl.id_clasificacion = ult.id_clasificacion WHERE ult.fila = 1 GROUP BY cl.nombre_clasificacion""")
     k["centros"] = todos(cn, """SELECT id_centro, nombre_centro, capacidad_unidades, ocupacion_actual_unidades,
         CAST(100.0 * ocupacion_actual_unidades / capacidad_unidades AS DECIMAL(5,1)) AS ocupacion_pct FROM centro ORDER BY nombre_centro""")
     k["cuellos_botella"] = todos(cn, """SELECT v.id_escenario, v.nombre_origen, v.nombre_destino, v.capacidad_kg, v.flujo_kg
         FROM vw_resultado_flujo v
         WHERE v.en_corte_minimo = 1 AND v.nro_ejecucion = (SELECT MAX(nro_ejecucion) FROM resultado r WHERE r.id_escenario = v.id_escenario)
           AND v.id_escenario = 'ESC-1' ORDER BY v.nro_arista""")
-    k["ultimos_cambios"] = todos(cn, """SELECT TOP 6 h.id_dispositivo, h.estado_anterior, h.estado_nuevo, h.fecha_cambio, h.responsable
-        FROM vw_trazabilidad h ORDER BY h.fecha_cambio DESC, h.nro_cambio DESC""")
+    k["ultimos_cambios"] = todos(cn, """SELECT h.id_dispositivo, h.estado_anterior, h.estado_nuevo, h.fecha_cambio, h.responsable
+        FROM vw_trazabilidad h ORDER BY h.fecha_cambio DESC, h.nro_cambio DESC OFFSET 0 ROWS FETCH NEXT 6 ROWS ONLY""")
     return k
 
 
@@ -90,6 +90,16 @@ def tablero(escenario: Optional[str] = None, cn=Depends(get_db), _: dict = Depen
     t["por_categoria"] = todos(cn, """SELECT c.nombre_categoria AS nombre, COUNT(d.id_dispositivo) AS n, ISNULL(SUM(d.peso_kg), 0) AS kg
         FROM categoria c LEFT JOIN dispositivo d ON d.id_categoria = c.id_categoria
         GROUP BY c.nombre_categoria ORDER BY kg DESC, c.nombre_categoria""")
+    # Valor de negocio: kg que llegaron y kg que ya tienen destino final confirmado, por mes.
+    t["por_periodo"] = todos(cn, """SELECT p.periodo, ISNULL(r.n, 0) AS n_registrados, ISNULL(r.kg, 0) AS kg_registrados,
+            ISNULL(g.n, 0) AS n_gestionados, ISNULL(g.kg, 0) AS kg_gestionados
+        FROM (SELECT SUBSTRING(CAST(fecha_registro AS VARCHAR(30)), 1, 7) AS periodo FROM dispositivo
+              UNION SELECT SUBSTRING(CAST(fecha_confirmacion_cierre AS VARCHAR(30)), 1, 7) FROM transferencia WHERE estado_cierre = 'Cerrado') p
+        LEFT JOIN (SELECT SUBSTRING(CAST(fecha_registro AS VARCHAR(30)), 1, 7) AS periodo, COUNT(*) AS n, SUM(peso_kg) AS kg FROM dispositivo GROUP BY SUBSTRING(CAST(fecha_registro AS VARCHAR(30)), 1, 7)) r ON r.periodo = p.periodo
+        LEFT JOIN (SELECT SUBSTRING(CAST(c.fecha AS VARCHAR(30)), 1, 7) AS periodo, COUNT(*) AS n, SUM(d.peso_kg) AS kg
+                   FROM (SELECT id_dispositivo, MIN(fecha_confirmacion_cierre) AS fecha FROM transferencia WHERE estado_cierre = 'Cerrado' GROUP BY id_dispositivo) c
+                   JOIN dispositivo d ON d.id_dispositivo = c.id_dispositivo GROUP BY SUBSTRING(CAST(c.fecha AS VARCHAR(30)), 1, 7)) g ON g.periodo = p.periodo
+        WHERE p.periodo IS NOT NULL ORDER BY p.periodo""")
     t["por_estado"] = todos(cn, """SELECT estado_actual AS nombre, COUNT(*) AS n, ISNULL(SUM(peso_kg), 0) AS kg
         FROM dispositivo GROUP BY estado_actual ORDER BY n DESC""")
     t["por_centro"] = todos(cn, """SELECT c.id_centro, c.nombre_centro AS nombre, c.capacidad_unidades, c.ocupacion_actual_unidades,
@@ -97,7 +107,7 @@ def tablero(escenario: Optional[str] = None, cn=Depends(get_db), _: dict = Depen
             (SELECT ISNULL(SUM(d.peso_kg), 0) FROM dispositivo d WHERE d.id_centro_actual = c.id_centro) AS kg
         FROM centro c ORDER BY ocupacion_pct DESC, c.nombre_centro""")
     # Red: el escenario pedido o el último que se ejecutó.
-    esc = escenario or (uno(cn, "SELECT TOP 1 id_escenario FROM resultado ORDER BY fecha_ejecucion DESC, nro_ejecucion DESC") or {}).get("id_escenario")
+    esc = escenario or (uno(cn, "SELECT id_escenario FROM resultado ORDER BY fecha_ejecucion DESC, nro_ejecucion DESC OFFSET 0 ROWS FETCH NEXT 1 ROWS ONLY") or {}).get("id_escenario")
     t["red"] = None
     if esc:
         aristas = todos(cn, """SELECT v.nro_arista, v.nombre_origen, v.nombre_destino, v.capacidad_kg, v.flujo_kg, v.uso_pct, v.saturada,
@@ -136,8 +146,9 @@ def atender(id: int, cn=Depends(get_db), _: dict = Depends(requiere("OPE", "COO"
 @router.get("/auditoria")
 def auditoria(tabla: Optional[str] = None, limite: int = Query(200, ge=1, le=1000),
               cn=Depends(get_db), _: dict = Depends(requiere("ADM"))):
-    sql = """SELECT TOP (?) a.*, u.nombres + ' ' + u.apellidos AS usuario FROM auditoria a
+    sql = """SELECT a.*, CONCAT(u.nombres, ' ', u.apellidos) AS usuario FROM auditoria a
              LEFT JOIN usuario u ON u.id_usuario = a.id_usuario"""
+    orden = " ORDER BY a.id_auditoria DESC OFFSET 0 ROWS FETCH NEXT ? ROWS ONLY"
     if tabla:
-        return todos(cn, sql + " WHERE a.tabla_afectada = ? ORDER BY a.id_auditoria DESC", limite, tabla)
-    return todos(cn, sql + " ORDER BY a.id_auditoria DESC", limite)
+        return todos(cn, sql + " WHERE a.tabla_afectada = ?" + orden, tabla, limite)
+    return todos(cn, sql + orden, limite)

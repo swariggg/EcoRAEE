@@ -1,0 +1,1781 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Description: >-
+  EcoRAEE Cloud - arquitectura final en AWS. VPC en 2 zonas (4 subredes, un NAT); ALB con reglas por ruta hacia 4 microservicios
+  (identidad, operacion, evidencias, analitica) que corren en Amazon ECS sobre EC2 (Auto Scaling + capacity provider);
+  servicio de eventos (SNS -> SQS -> Node.js -> SNS); RDS PostgreSQL; imagenes en ECR; frontend en S3 detras de CloudFront
+  (y /api/* al ALB); bucket de evidencias con KMS, clases de almacenamiento y replicacion a otra region; CloudTrail;
+  secretos por servicio en Secrets Manager; grupos y politicas IAM; logs, alarmas, panel de CloudWatch y presupuesto.
+  Al crear la pila marque CAPABILITY_NAMED_IAM. Primera vez: DesiredTasks=0, subir las imagenes a ECR y actualizar con DesiredTasks=1.
+
+Metadata:
+  AWS::CloudFormation::Interface:
+    ParameterGroups:
+      - Label: { default: "Servicios (ECS)" }
+        Parameters: [ClusterInstanceType, MinSize, DesiredCapacity, MaxSize, DesiredTasks, ImageTag]
+      - Label: { default: "Base de datos" }
+        Parameters: [DbInstanceClass, EncryptDatabase, BackupRetentionDays]
+      - Label: { default: "Red y replicacion" }
+        Parameters: [CloudFrontPrefixListId, ReplicaBucketArn, ReplicaKmsKeyArn]
+      - Label: { default: "Avisos y costos" }
+        Parameters: [AvisosEmail, BudgetEmail, MonthlyBudgetUSD]
+
+Parameters:
+  ClusterInstanceType:
+    Type: String
+    Default: t3.small
+    AllowedValues: [t3.small, t3.medium]
+    Description: Tamano de las EC2 del cluster ECS (t3.small = 2 GB; cada servicio reserva 128 a 384 MB).
+  MinSize:
+    Type: Number
+    Default: 1
+    MinValue: 0
+  DesiredCapacity:
+    Type: Number
+    Default: 2
+    MinValue: 0
+    Description: EC2 encendidas al crear la pila. Ponga 0 (junto con DesiredTasks=0) para apagar todo el computo y ahorrar.
+  MaxSize:
+    Type: Number
+    Default: 3
+    MinValue: 1
+  DesiredTasks:
+    Type: Number
+    Default: 0
+    MinValue: 0
+    MaxValue: 4
+    Description: Tareas por servicio. 0 la primera vez (los repositorios ECR estan vacios); 1 despues de subir las imagenes.
+  ImageTag:
+    Type: String
+    Default: latest
+    Description: Etiqueta de las imagenes en ECR.
+  DbInstanceClass:
+    Type: String
+    Default: db.t3.micro
+    AllowedValues: [db.t3.micro, db.t3.small]
+  EncryptDatabase:
+    Type: String
+    Default: "true"
+    AllowedValues: ["true", "false"]
+    Description: Cifrado en reposo de RDS con la llave KMS del proyecto.
+  BackupRetentionDays:
+    Type: Number
+    Default: 1
+    MinValue: 0
+    MaxValue: 35
+    Description: Dias de copias automaticas de RDS. El plan gratuito de AWS solo permite 1.
+  CloudFrontPrefixListId:
+    Type: String
+    Default: ""
+    Description: >-
+      Id de la lista de prefijos com.amazonaws.global.cloudfront.origin-facing de esta region (pl-...). Con ella el ALB solo acepta
+      trafico de CloudFront. Vacio = el ALB acepta HTTP desde cualquier IP (solo pruebas).
+  ReplicaBucketArn:
+    Type: String
+    Default: ""
+    AllowedPattern: '^$|^arn:aws[a-z\-]*:s3:::.+$'
+    Description: ARN del bucket de replicacion creado con ecoraee-replica.yaml en otra region. Vacio = sin replicacion.
+  ReplicaKmsKeyArn:
+    Type: String
+    Default: ""
+    AllowedPattern: '^$|^arn:aws[a-z\-]*:kms:.+$'
+    Description: ARN de la llave KMS de la region de replica (salida de ecoraee-replica.yaml). Obligatorio si hay ReplicaBucketArn.
+  AvisosEmail:
+    Type: String
+    Default: ""
+    Description: Correo que recibe el aviso cuando se cierra un dispositivo (hay que confirmar el correo que llega). Vacio = sin suscripcion.
+  BudgetEmail:
+    Type: String
+    Default: ""
+    Description: Correo para la alerta del presupuesto mensual (AWS Budgets). Vacio = sin presupuesto.
+  MonthlyBudgetUSD:
+    Type: Number
+    Default: 100
+  LatestEcsAmiId:
+    Type: AWS::SSM::Parameter::Value<AWS::EC2::Image::Id>
+    Default: /aws/service/ecs/optimized-ami/amazon-linux-2023/recommended/image_id
+
+Conditions:
+  TareasActivas: !Not [!Equals [!Ref DesiredTasks, 0]]
+  ConPresupuesto: !Not [!Equals [!Ref BudgetEmail, ""]]
+  CifrarBase: !Equals [!Ref EncryptDatabase, "true"]
+  ConAvisos: !Not [!Equals [!Ref AvisosEmail, ""]]
+  SoloCloudFront: !Not [!Equals [!Ref CloudFrontPrefixListId, ""]]
+  AbiertoAInternet: !Equals [!Ref CloudFrontPrefixListId, ""]
+  ConReplica: !Not [!Equals [!Ref ReplicaBucketArn, ""]]
+
+Resources:
+  # ------------------------------------------------------------------ Red
+  Vpc:
+    Type: AWS::EC2::VPC
+    Properties:
+      CidrBlock: 10.0.0.0/16
+      EnableDnsSupport: true
+      EnableDnsHostnames: true
+      Tags: [{ Key: Name, Value: ecoraee-vpc }, { Key: Project, Value: EcoRAEE }]
+
+  InternetGateway:
+    Type: AWS::EC2::InternetGateway
+    Properties:
+      Tags: [{ Key: Name, Value: ecoraee-igw }, { Key: Project, Value: EcoRAEE }]
+
+  IgwAttachment:
+    Type: AWS::EC2::VPCGatewayAttachment
+    Properties:
+      VpcId: !Ref Vpc
+      InternetGatewayId: !Ref InternetGateway
+
+  PublicSubnetA:
+    Type: AWS::EC2::Subnet
+    Properties:
+      VpcId: !Ref Vpc
+      CidrBlock: 10.0.1.0/24
+      AvailabilityZone: !Select [0, !GetAZs ""]
+      MapPublicIpOnLaunch: false
+      Tags: [{ Key: Name, Value: ecoraee-publica-a }, { Key: Project, Value: EcoRAEE }]
+  PublicSubnetB:
+    Type: AWS::EC2::Subnet
+    Properties:
+      VpcId: !Ref Vpc
+      CidrBlock: 10.0.2.0/24
+      AvailabilityZone: !Select [1, !GetAZs ""]
+      MapPublicIpOnLaunch: false
+      Tags: [{ Key: Name, Value: ecoraee-publica-b }, { Key: Project, Value: EcoRAEE }]
+  AppSubnetA:
+    Type: AWS::EC2::Subnet
+    Properties:
+      VpcId: !Ref Vpc
+      CidrBlock: 10.0.11.0/24
+      AvailabilityZone: !Select [0, !GetAZs ""]
+      Tags: [{ Key: Name, Value: ecoraee-privada-a }, { Key: Project, Value: EcoRAEE }]
+  AppSubnetB:
+    Type: AWS::EC2::Subnet
+    Properties:
+      VpcId: !Ref Vpc
+      CidrBlock: 10.0.12.0/24
+      AvailabilityZone: !Select [1, !GetAZs ""]
+      Tags: [{ Key: Name, Value: ecoraee-privada-b }, { Key: Project, Value: EcoRAEE }]
+
+  PublicRouteTableA:
+    Type: AWS::EC2::RouteTable
+    Properties:
+      VpcId: !Ref Vpc
+      Tags: [{ Key: Name, Value: ecoraee-rt-publica-a }, { Key: Project, Value: EcoRAEE }]
+  PublicDefaultRouteA:
+    Type: AWS::EC2::Route
+    DependsOn: IgwAttachment
+    Properties:
+      RouteTableId: !Ref PublicRouteTableA
+      DestinationCidrBlock: 0.0.0.0/0
+      GatewayId: !Ref InternetGateway
+  PublicSubnetARoutes:
+    Type: AWS::EC2::SubnetRouteTableAssociation
+    Properties: { SubnetId: !Ref PublicSubnetA, RouteTableId: !Ref PublicRouteTableA }
+  PublicRouteTableB:
+    Type: AWS::EC2::RouteTable
+    Properties:
+      VpcId: !Ref Vpc
+      Tags: [{ Key: Name, Value: ecoraee-rt-publica-b }, { Key: Project, Value: EcoRAEE }]
+  PublicDefaultRouteB:
+    Type: AWS::EC2::Route
+    DependsOn: IgwAttachment
+    Properties:
+      RouteTableId: !Ref PublicRouteTableB
+      DestinationCidrBlock: 0.0.0.0/0
+      GatewayId: !Ref InternetGateway
+  PublicSubnetBRoutes:
+    Type: AWS::EC2::SubnetRouteTableAssociation
+    Properties: { SubnetId: !Ref PublicSubnetB, RouteTableId: !Ref PublicRouteTableB }
+
+  # Un solo NAT Gateway (en la publica A) para ahorrar: las 2 subredes privadas salen por el.
+  NatEipA:
+    Type: AWS::EC2::EIP
+    DependsOn: IgwAttachment
+    Properties:
+      Domain: vpc
+      Tags: [{ Key: Name, Value: ecoraee-nat-a }, { Key: Project, Value: EcoRAEE }]
+  NatGatewayA:
+    Type: AWS::EC2::NatGateway
+    Properties:
+      AllocationId: !GetAtt NatEipA.AllocationId
+      SubnetId: !Ref PublicSubnetA
+      Tags: [{ Key: Name, Value: ecoraee-nat-a }, { Key: Project, Value: EcoRAEE }]
+
+  AppRouteTableA:
+    Type: AWS::EC2::RouteTable
+    Properties:
+      VpcId: !Ref Vpc
+      Tags: [{ Key: Name, Value: ecoraee-rt-privada-a }, { Key: Project, Value: EcoRAEE }]
+  AppDefaultRouteA:
+    Type: AWS::EC2::Route
+    Properties:
+      RouteTableId: !Ref AppRouteTableA
+      DestinationCidrBlock: 0.0.0.0/0
+      NatGatewayId: !Ref NatGatewayA
+  AppSubnetARoutes:
+    Type: AWS::EC2::SubnetRouteTableAssociation
+    Properties: { SubnetId: !Ref AppSubnetA, RouteTableId: !Ref AppRouteTableA }
+  AppRouteTableB:
+    Type: AWS::EC2::RouteTable
+    Properties:
+      VpcId: !Ref Vpc
+      Tags: [{ Key: Name, Value: ecoraee-rt-privada-b }, { Key: Project, Value: EcoRAEE }]
+  AppDefaultRouteB:
+    Type: AWS::EC2::Route
+    Properties:
+      RouteTableId: !Ref AppRouteTableB
+      DestinationCidrBlock: 0.0.0.0/0
+      NatGatewayId: !Ref NatGatewayA
+  AppSubnetBRoutes:
+    Type: AWS::EC2::SubnetRouteTableAssociation
+    Properties: { SubnetId: !Ref AppSubnetB, RouteTableId: !Ref AppRouteTableB }
+
+  S3GatewayEndpoint:
+    Type: AWS::EC2::VPCEndpoint
+    Properties:
+      VpcId: !Ref Vpc
+      ServiceName: !Sub com.amazonaws.${AWS::Region}.s3
+      VpcEndpointType: Gateway
+      RouteTableIds: [!Ref AppRouteTableA, !Ref AppRouteTableB]
+
+  # ------------------------------------------------------------------ Security groups encadenados
+  AlbSecurityGroup:
+    Type: AWS::EC2::SecurityGroup
+    Properties:
+      GroupName: SG-ALB
+      GroupDescription: Entrada HTTP al balanceador (solo CloudFront si se da la lista de prefijos)
+      VpcId: !Ref Vpc
+      Tags: [{ Key: Project, Value: EcoRAEE }]
+  AlbIngressCloudFront:
+    Type: AWS::EC2::SecurityGroupIngress
+    Condition: SoloCloudFront
+    Properties:
+      GroupId: !Ref AlbSecurityGroup
+      IpProtocol: tcp
+      FromPort: 80
+      ToPort: 80
+      SourcePrefixListId: !Ref CloudFrontPrefixListId
+      Description: HTTP solo desde CloudFront
+  AlbIngressAbierto:
+    Type: AWS::EC2::SecurityGroupIngress
+    Condition: AbiertoAInternet
+    Properties:
+      GroupId: !Ref AlbSecurityGroup
+      IpProtocol: tcp
+      FromPort: 80
+      ToPort: 80
+      CidrIp: 0.0.0.0/0
+      Description: HTTP desde internet (solo pruebas)
+  EcsSecurityGroup:
+    Type: AWS::EC2::SecurityGroup
+    Properties:
+      GroupName: SG-ECS
+      GroupDescription: Contenedores de los servicios solo desde el balanceador (puertos dinamicos del modo bridge)
+      VpcId: !Ref Vpc
+      SecurityGroupIngress:
+        - { IpProtocol: tcp, FromPort: 32768, ToPort: 65535, SourceSecurityGroupId: !Ref AlbSecurityGroup, Description: Servicios desde el ALB }
+      Tags: [{ Key: Project, Value: EcoRAEE }]
+  DbSecurityGroup:
+    Type: AWS::EC2::SecurityGroup
+    Properties:
+      GroupName: SG-DB
+      GroupDescription: PostgreSQL solo desde los servicios
+      VpcId: !Ref Vpc
+      SecurityGroupIngress:
+        - { IpProtocol: tcp, FromPort: 5432, ToPort: 5432, SourceSecurityGroupId: !Ref EcsSecurityGroup, Description: PostgreSQL desde los servicios }
+      Tags: [{ Key: Project, Value: EcoRAEE }]
+
+  # ------------------------------------------------------------------ Cifrado y secretos
+  ProjectKey:
+    Type: AWS::KMS::Key
+    Properties:
+      Description: Llave del proyecto EcoRAEE (evidencias, RDS y secretos)
+      EnableKeyRotation: true
+      KeyPolicy:
+        Version: "2012-10-17"
+        Statement:
+          - Sid: AdministracionDesdeLaCuenta
+            Effect: Allow
+            Principal: { AWS: !Sub "arn:aws:iam::${AWS::AccountId}:root" }
+            Action: kms:*
+            Resource: "*"
+      Tags: [{ Key: Project, Value: EcoRAEE }]
+  ProjectKeyAlias:
+    Type: AWS::KMS::Alias
+    Properties:
+      AliasName: alias/ecoraee
+      TargetKeyId: !Ref ProjectKey
+  DbMasterSecret:
+    Type: AWS::SecretsManager::Secret
+    Properties:
+      Name: ecoraee/rds/master
+      Description: Usuario maestro de RDS. Solo para cargar los scripts; los servicios no lo usan.
+      KmsKeyId: !Ref ProjectKey
+      GenerateSecretString:
+        SecretStringTemplate: '{"username": "ecoraee_admin"}'
+        GenerateStringKey: password
+        PasswordLength: 24
+        ExcludePunctuation: true
+      Tags: [{ Key: Project, Value: EcoRAEE }]
+  DbAppSecret:
+    Type: AWS::SecretsManager::Secret
+    Properties:
+      Name: ecoraee/rds/app
+      Description: Usuario app_api (API en un solo proceso, pruebas).
+      KmsKeyId: !Ref ProjectKey
+      GenerateSecretString:
+        SecretStringTemplate: '{"username": "app_api"}'
+        GenerateStringKey: password
+        PasswordLength: 24
+        ExcludePunctuation: true
+      Tags: [{ Key: Project, Value: EcoRAEE }]
+  DbIdentidadSecret:
+    Type: AWS::SecretsManager::Secret
+    Properties:
+      Name: ecoraee/rds/svc-identidad
+      Description: Usuario svc_identidad del servicio identidad (minimo privilegio).
+      KmsKeyId: !Ref ProjectKey
+      GenerateSecretString:
+        SecretStringTemplate: '{"username": "svc_identidad"}'
+        GenerateStringKey: password
+        PasswordLength: 24
+        ExcludePunctuation: true
+      Tags: [{ Key: Project, Value: EcoRAEE }]
+  DbOperacionSecret:
+    Type: AWS::SecretsManager::Secret
+    Properties:
+      Name: ecoraee/rds/svc-operacion
+      Description: Usuario svc_operacion del servicio operacion (minimo privilegio).
+      KmsKeyId: !Ref ProjectKey
+      GenerateSecretString:
+        SecretStringTemplate: '{"username": "svc_operacion"}'
+        GenerateStringKey: password
+        PasswordLength: 24
+        ExcludePunctuation: true
+      Tags: [{ Key: Project, Value: EcoRAEE }]
+  DbEvidenciasSecret:
+    Type: AWS::SecretsManager::Secret
+    Properties:
+      Name: ecoraee/rds/svc-evidencias
+      Description: Usuario svc_evidencias del servicio evidencias (minimo privilegio).
+      KmsKeyId: !Ref ProjectKey
+      GenerateSecretString:
+        SecretStringTemplate: '{"username": "svc_evidencias"}'
+        GenerateStringKey: password
+        PasswordLength: 24
+        ExcludePunctuation: true
+      Tags: [{ Key: Project, Value: EcoRAEE }]
+  DbAnaliticaSecret:
+    Type: AWS::SecretsManager::Secret
+    Properties:
+      Name: ecoraee/rds/svc-analitica
+      Description: Usuario svc_analitica del servicio analitica (minimo privilegio).
+      KmsKeyId: !Ref ProjectKey
+      GenerateSecretString:
+        SecretStringTemplate: '{"username": "svc_analitica"}'
+        GenerateStringKey: password
+        PasswordLength: 24
+        ExcludePunctuation: true
+      Tags: [{ Key: Project, Value: EcoRAEE }]
+  JwtSecret:
+    Type: AWS::SecretsManager::Secret
+    Properties:
+      Name: ecoraee/jwt/clave
+      Description: Clave con la que los servicios firman y verifican los tokens JWT
+      KmsKeyId: !Ref ProjectKey
+      GenerateSecretString:
+        PasswordLength: 48
+        ExcludePunctuation: true
+      Tags: [{ Key: Project, Value: EcoRAEE }]
+
+  # ------------------------------------------------------------------ Base de datos (PostgreSQL)
+  DbSubnetGroup:
+    Type: AWS::RDS::DBSubnetGroup
+    Properties:
+      DBSubnetGroupDescription: Las 2 subredes privadas (RDS exige 2 zonas; la base vive en la zona A)
+      SubnetIds: [!Ref AppSubnetA, !Ref AppSubnetB]
+      Tags: [{ Key: Project, Value: EcoRAEE }]
+  Database:
+    Type: AWS::RDS::DBInstance
+    DeletionPolicy: Snapshot
+    UpdateReplacePolicy: Snapshot
+    Properties:
+      DBInstanceIdentifier: ecoraee-postgres
+      Engine: postgres
+      EngineVersion: "16"
+      DBInstanceClass: !Ref DbInstanceClass
+      DBName: ecoraee
+      AllocatedStorage: "20"
+      StorageType: gp3
+      StorageEncrypted: !If [CifrarBase, true, false]
+      KmsKeyId: !If [CifrarBase, !Ref ProjectKey, !Ref AWS::NoValue]
+      MultiAZ: false
+      AvailabilityZone: !Select [0, !GetAZs ""]
+      PubliclyAccessible: false
+      DBSubnetGroupName: !Ref DbSubnetGroup
+      VPCSecurityGroups: [!Ref DbSecurityGroup]
+      MasterUsername: !Sub "{{resolve:secretsmanager:${DbMasterSecret}:SecretString:username}}"
+      MasterUserPassword: !Sub "{{resolve:secretsmanager:${DbMasterSecret}:SecretString:password}}"
+      BackupRetentionPeriod: !Ref BackupRetentionDays
+      CopyTagsToSnapshot: true
+      DeletionProtection: false
+      Tags: [{ Key: Project, Value: EcoRAEE }]
+  DbMasterSecretAttachment:
+    Type: AWS::SecretsManager::SecretTargetAttachment
+    Properties:
+      SecretId: !Ref DbMasterSecret
+      TargetId: !Ref Database
+      TargetType: AWS::RDS::DBInstance
+
+  # ------------------------------------------------------------------ Evidencias: KMS, versiones, clases de almacenamiento y replicacion
+  EvidenceBucket:
+    Type: AWS::S3::Bucket
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      BucketName: !Sub ecoraee-evidencias-${AWS::AccountId}
+      VersioningConfiguration: { Status: Enabled }
+      OwnershipControls:
+        Rules: [{ ObjectOwnership: BucketOwnerEnforced }]
+      PublicAccessBlockConfiguration:
+        BlockPublicAcls: true
+        BlockPublicPolicy: true
+        IgnorePublicAcls: true
+        RestrictPublicBuckets: true
+      BucketEncryption:
+        ServerSideEncryptionConfiguration:
+          - ServerSideEncryptionByDefault:
+              SSEAlgorithm: aws:kms
+              KMSMasterKeyID: !GetAtt ProjectKey.Arn
+            BucketKeyEnabled: true
+      LifecycleConfiguration:
+        Rules:
+          - Id: clases-de-almacenamiento
+            Status: Enabled
+            Prefix: evidencias/
+            Transitions:
+              - { StorageClass: STANDARD_IA, TransitionInDays: 30 }
+              - { StorageClass: GLACIER_IR, TransitionInDays: 90 }
+            NoncurrentVersionExpiration: { NoncurrentDays: 365 }
+            AbortIncompleteMultipartUpload: { DaysAfterInitiation: 7 }
+      ReplicationConfiguration: !If
+        - ConReplica
+        - Role: !GetAtt ReplicationRole.Arn
+          Rules:
+            - Id: copia-en-otra-region
+              Status: Enabled
+              Priority: 1
+              Filter: { Prefix: "" }
+              DeleteMarkerReplication: { Status: Disabled }
+              SourceSelectionCriteria: { SseKmsEncryptedObjects: { Status: Enabled } }
+              Destination:
+                Bucket: !Ref ReplicaBucketArn
+                StorageClass: STANDARD_IA
+                EncryptionConfiguration: { ReplicaKmsKeyID: !Ref ReplicaKmsKeyArn }
+        - !Ref AWS::NoValue
+      Tags: [{ Key: Project, Value: EcoRAEE }]
+  EvidenceBucketPolicy:
+    Type: AWS::S3::BucketPolicy
+    Properties:
+      Bucket: !Ref EvidenceBucket
+      PolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Sid: SoloHTTPS
+            Effect: Deny
+            Principal: "*"
+            Action: s3:*
+            Resource: [!GetAtt EvidenceBucket.Arn, !Sub "${EvidenceBucket.Arn}/*"]
+            Condition: { Bool: { aws:SecureTransport: "false" } }
+          - Sid: NadieBorraEvidencias
+            Effect: Deny
+            Principal: "*"
+            Action: [s3:DeleteObject, s3:DeleteObjectVersion]
+            Resource: !Sub "${EvidenceBucket.Arn}/evidencias/*"
+  ReplicationRole:
+    Type: AWS::IAM::Role
+    Condition: ConReplica
+    Properties:
+      RoleName: ecoraee-s3-replicacion
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - { Effect: Allow, Principal: { Service: s3.amazonaws.com }, Action: "sts:AssumeRole" }
+      Policies:
+        - PolicyName: replicar-evidencias
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - Effect: Allow
+                Action: [s3:GetReplicationConfiguration, s3:ListBucket]
+                Resource: !Sub "arn:${AWS::Partition}:s3:::ecoraee-evidencias-${AWS::AccountId}"
+              - Effect: Allow
+                Action: [s3:GetObjectVersionForReplication, s3:GetObjectVersionAcl, s3:GetObjectVersionTagging]
+                Resource: !Sub "arn:${AWS::Partition}:s3:::ecoraee-evidencias-${AWS::AccountId}/*"
+              - Effect: Allow
+                Action: [s3:ReplicateObject, s3:ReplicateDelete, s3:ReplicateTags]
+                Resource: !Sub "${ReplicaBucketArn}/*"
+              - Effect: Allow
+                Action: kms:Decrypt
+                Resource: !GetAtt ProjectKey.Arn
+                Condition: { StringEquals: { kms:ViaService: !Sub "s3.${AWS::Region}.amazonaws.com" } }
+              - Effect: Allow
+                Action: [kms:Encrypt, kms:GenerateDataKey]
+                Resource: !Ref ReplicaKmsKeyArn
+
+  # ------------------------------------------------------------------ CloudTrail: quien hizo que en la cuenta
+  TrailBucket:
+    Type: AWS::S3::Bucket
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      BucketName: !Sub ecoraee-auditoria-${AWS::AccountId}
+      PublicAccessBlockConfiguration:
+        BlockPublicAcls: true
+        BlockPublicPolicy: true
+        IgnorePublicAcls: true
+        RestrictPublicBuckets: true
+      BucketEncryption:
+        ServerSideEncryptionConfiguration:
+          - ServerSideEncryptionByDefault: { SSEAlgorithm: AES256 }
+      LifecycleConfiguration:
+        Rules:
+          - { Id: vencen-a-los-90-dias, Status: Enabled, ExpirationInDays: 90 }
+      Tags: [{ Key: Project, Value: EcoRAEE }]
+  TrailBucketPolicy:
+    Type: AWS::S3::BucketPolicy
+    Properties:
+      Bucket: !Ref TrailBucket
+      PolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Sid: CloudTrailLeeElAcl
+            Effect: Allow
+            Principal: { Service: cloudtrail.amazonaws.com }
+            Action: s3:GetBucketAcl
+            Resource: !GetAtt TrailBucket.Arn
+          - Sid: CloudTrailEscribeLosRegistros
+            Effect: Allow
+            Principal: { Service: cloudtrail.amazonaws.com }
+            Action: s3:PutObject
+            Resource: !Sub "${TrailBucket.Arn}/AWSLogs/${AWS::AccountId}/*"
+            Condition: { StringEquals: { "s3:x-amz-acl": bucket-owner-full-control } }
+          - Sid: SoloHTTPS
+            Effect: Deny
+            Principal: "*"
+            Action: s3:*
+            Resource: [!GetAtt TrailBucket.Arn, !Sub "${TrailBucket.Arn}/*"]
+            Condition: { Bool: { aws:SecureTransport: "false" } }
+  Trail:
+    Type: AWS::CloudTrail::Trail
+    DependsOn: TrailBucketPolicy
+    Properties:
+      TrailName: ecoraee-trail
+      S3BucketName: !Ref TrailBucket
+      IsLogging: true
+      IncludeGlobalServiceEvents: true
+      IsMultiRegionTrail: false
+      EnableLogFileValidation: true
+      Tags: [{ Key: Project, Value: EcoRAEE }]
+
+  # ------------------------------------------------------------------ Frontend: S3 privado + CloudFront
+  FrontendBucket:
+    Type: AWS::S3::Bucket
+    Properties:
+      BucketName: !Sub ecoraee-frontend-${AWS::AccountId}
+      OwnershipControls:
+        Rules: [{ ObjectOwnership: BucketOwnerEnforced }]
+      PublicAccessBlockConfiguration:
+        BlockPublicAcls: true
+        BlockPublicPolicy: true
+        IgnorePublicAcls: true
+        RestrictPublicBuckets: true
+      BucketEncryption:
+        ServerSideEncryptionConfiguration:
+          - ServerSideEncryptionByDefault: { SSEAlgorithm: AES256 }
+      Tags: [{ Key: Project, Value: EcoRAEE }]
+  FrontendOriginAccessControl:
+    Type: AWS::CloudFront::OriginAccessControl
+    Properties:
+      OriginAccessControlConfig:
+        Name: ecoraee-frontend-oac
+        Description: Solo CloudFront lee el bucket del frontend
+        OriginAccessControlOriginType: s3
+        SigningBehavior: always
+        SigningProtocol: sigv4
+  Distribution:
+    Type: AWS::CloudFront::Distribution
+    Properties:
+      DistributionConfig:
+        Comment: EcoRAEE Cloud - frontend en S3 y /api/* al ALB
+        Enabled: true
+        HttpVersion: http2
+        PriceClass: PriceClass_100
+        DefaultRootObject: index.html
+        Origins:
+          - Id: frontend-s3
+            DomainName: !GetAtt FrontendBucket.RegionalDomainName
+            OriginAccessControlId: !GetAtt FrontendOriginAccessControl.Id
+            S3OriginConfig: { OriginAccessIdentity: "" }
+          - Id: api-alb
+            DomainName: !GetAtt LoadBalancer.DNSName
+            CustomOriginConfig: { OriginProtocolPolicy: http-only, HTTPPort: 80 }
+        DefaultCacheBehavior:
+          TargetOriginId: frontend-s3
+          ViewerProtocolPolicy: redirect-to-https
+          AllowedMethods: [GET, HEAD]
+          Compress: true
+          CachePolicyId: 658327ea-f89d-4fab-a63d-7e88639e58f6          # Managed-CachingOptimized
+          ResponseHeadersPolicyId: 67f7725c-6f97-4210-82d7-5512b31e9d03 # Managed-SecurityHeadersPolicy
+        CacheBehaviors:
+          - PathPattern: /api/*
+            TargetOriginId: api-alb
+            ViewerProtocolPolicy: redirect-to-https
+            AllowedMethods: [GET, HEAD, OPTIONS, PUT, POST, PATCH, DELETE]
+            CachePolicyId: 4135ea2d-6df8-44a3-9df3-4b5a84be39ad          # Managed-CachingDisabled
+            OriginRequestPolicyId: b689b0a8-53d0-40ab-baf2-68738e2966ac  # Managed-AllViewerExceptHostHeader
+      Tags: [{ Key: Project, Value: EcoRAEE }]
+  FrontendBucketPolicy:
+    Type: AWS::S3::BucketPolicy
+    Properties:
+      Bucket: !Ref FrontendBucket
+      PolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Sid: SoloCloudFrontDeEstaDistribucion
+            Effect: Allow
+            Principal: { Service: cloudfront.amazonaws.com }
+            Action: s3:GetObject
+            Resource: !Sub "${FrontendBucket.Arn}/*"
+            Condition: { StringEquals: { AWS:SourceArn: !Sub "arn:${AWS::Partition}:cloudfront::${AWS::AccountId}:distribution/${Distribution}" } }
+          - Sid: SoloHTTPS
+            Effect: Deny
+            Principal: "*"
+            Action: s3:*
+            Resource: [!GetAtt FrontendBucket.Arn, !Sub "${FrontendBucket.Arn}/*"]
+            Condition: { Bool: { aws:SecureTransport: "false" } }
+
+  # ------------------------------------------------------------------ Mensajeria: SNS (eventos) -> SQS -> servicio eventos -> SNS (avisos por correo)
+  AvisosTopic:
+    Type: AWS::SNS::Topic
+    Properties:
+      TopicName: ecoraee-avisos
+      DisplayName: EcoRAEE
+      KmsMasterKeyId: alias/aws/sns
+      Tags: [{ Key: Project, Value: EcoRAEE }]
+  AvisosSuscripcion:
+    Type: AWS::SNS::Subscription
+    Condition: ConAvisos
+    Properties:
+      TopicArn: !Ref AvisosTopic
+      Protocol: email
+      Endpoint: !Ref AvisosEmail
+  EventosTopic:
+    Type: AWS::SNS::Topic
+    Properties:
+      TopicName: ecoraee-eventos
+      DisplayName: EcoRAEE eventos
+      KmsMasterKeyId: alias/aws/sns
+      Tags: [{ Key: Project, Value: EcoRAEE }]
+  EventosDlq:
+    Type: AWS::SQS::Queue
+    Properties:
+      QueueName: ecoraee-eventos-dlq
+      SqsManagedSseEnabled: true
+      MessageRetentionPeriod: 1209600
+      Tags: [{ Key: Project, Value: EcoRAEE }]
+  EventosQueue:
+    Type: AWS::SQS::Queue
+    Properties:
+      QueueName: ecoraee-eventos
+      SqsManagedSseEnabled: true
+      VisibilityTimeout: 60
+      ReceiveMessageWaitTimeSeconds: 20
+      RedrivePolicy: { deadLetterTargetArn: !GetAtt EventosDlq.Arn, maxReceiveCount: 3 }
+      Tags: [{ Key: Project, Value: EcoRAEE }]
+  EventosQueuePolicy:
+    Type: AWS::SQS::QueuePolicy
+    Properties:
+      Queues: [!Ref EventosQueue]
+      PolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Sid: SoloElTemaDeEventosPuedeEscribir
+            Effect: Allow
+            Principal: { Service: sns.amazonaws.com }
+            Action: sqs:SendMessage
+            Resource: !GetAtt EventosQueue.Arn
+            Condition: { ArnEquals: { aws:SourceArn: !Ref EventosTopic } }
+  EventosSuscripcion:
+    Type: AWS::SNS::Subscription
+    Properties:
+      TopicArn: !Ref EventosTopic
+      Protocol: sqs
+      Endpoint: !GetAtt EventosQueue.Arn
+
+  # ------------------------------------------------------------------ IAM: politicas propias (customer managed)
+  EvidenciasS3Policy:
+    Type: AWS::IAM::ManagedPolicy
+    Properties:
+      ManagedPolicyName: EcoRAEE-API-Evidence-RW
+      Description: El servicio de evidencias lee y sube archivos en evidencias/ y nunca los borra
+      PolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Sid: LeerYSubirEvidencias
+            Effect: Allow
+            Action: [s3:GetObject, s3:PutObject]
+            Resource: !Sub "${EvidenceBucket.Arn}/evidencias/*"
+          - Sid: ListarSoloLaCarpetaEvidencias
+            Effect: Allow
+            Action: s3:ListBucket
+            Resource: !GetAtt EvidenceBucket.Arn
+            Condition: { StringLike: { s3:prefix: ["evidencias/*"] } }
+          - Sid: UsarLaLlaveKMSSoloAtravesDeS3
+            Effect: Allow
+            Action: [kms:GenerateDataKey, kms:Decrypt]
+            Resource: !GetAtt ProjectKey.Arn
+            Condition: { StringEquals: { kms:ViaService: !Sub "s3.${AWS::Region}.amazonaws.com" } }
+          - Sid: NuncaBorrarEvidencias
+            Effect: Deny
+            Action: [s3:DeleteObject, s3:DeleteObjectVersion]
+            Resource: !Sub "${EvidenceBucket.Arn}/*"
+  EventosPublicarPolicy:
+    Type: AWS::IAM::ManagedPolicy
+    Properties:
+      ManagedPolicyName: EcoRAEE-Eventos-Publicar
+      Description: El servicio de operacion solo publica en el tema ecoraee-eventos
+      PolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Sid: PublicarSoloEnElTemaDeEventos
+            Effect: Allow
+            Action: sns:Publish
+            Resource: !Ref EventosTopic
+  EventosConsumirPolicy:
+    Type: AWS::IAM::ManagedPolicy
+    Properties:
+      ManagedPolicyName: EcoRAEE-Eventos-Consumo
+      Description: El servicio de eventos lee y borra de su cola y publica el aviso por correo
+      PolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Sid: LeerYBorrarDeLaColaDeEventos
+            Effect: Allow
+            Action: [sqs:ReceiveMessage, sqs:DeleteMessage, sqs:GetQueueAttributes, sqs:ChangeMessageVisibility]
+            Resource: !GetAtt EventosQueue.Arn
+          - Sid: PublicarElAviso
+            Effect: Allow
+            Action: sns:Publish
+            Resource: !Ref AvisosTopic
+  SecretosEcsPolicy:
+    Type: AWS::IAM::ManagedPolicy
+    Properties:
+      ManagedPolicyName: EcoRAEE-ECS-SecretRead
+      Description: ECS entrega a cada contenedor solo los secretos de los servicios (usuarios de base y clave JWT)
+      PolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Sid: LeerSoloLosSecretosDeLosServicios
+            Effect: Allow
+            Action: [secretsmanager:GetSecretValue, secretsmanager:DescribeSecret]
+            Resource: [!Ref DbIdentidadSecret, !Ref DbOperacionSecret, !Ref DbEvidenciasSecret, !Ref DbAnaliticaSecret, !Ref JwtSecret]
+          - Sid: DescifrarSoloAtravesDeSecretsManager
+            Effect: Allow
+            Action: kms:Decrypt
+            Resource: !GetAtt ProjectKey.Arn
+            Condition: { StringEquals: { kms:ViaService: !Sub "secretsmanager.${AWS::Region}.amazonaws.com" } }
+  CargaBasePolicy:
+    Type: AWS::IAM::ManagedPolicy
+    Properties:
+      ManagedPolicyName: EcoRAEE-Cluster-CargaBase
+      Description: Las EC2 del cluster pueden cargar la base por Session Manager (secretos de RDS y carpeta carga/ del bucket)
+      PolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Sid: LeerSecretosDeLaBase
+            Effect: Allow
+            Action: secretsmanager:GetSecretValue
+            Resource: [!Ref DbMasterSecret, !Ref DbAppSecret, !Ref DbIdentidadSecret, !Ref DbOperacionSecret, !Ref DbEvidenciasSecret, !Ref DbAnaliticaSecret]
+          - Sid: LeerLosScriptsDeCarga
+            Effect: Allow
+            Action: s3:GetObject
+            Resource: !Sub "${EvidenceBucket.Arn}/carga/*"
+          - Sid: Descifrar
+            Effect: Allow
+            Action: kms:Decrypt
+            Resource: !GetAtt ProjectKey.Arn
+  FrontendDeployPolicy:
+    Type: AWS::IAM::ManagedPolicy
+    Properties:
+      ManagedPolicyName: EcoRAEE-Frontend-Deploy
+      Description: Subir el frontend al bucket y refrescar la cache de CloudFront
+      PolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Sid: VerLaListaDeBucketsEnLaConsola
+            Effect: Allow
+            Action: [s3:ListAllMyBuckets, s3:GetBucketLocation]
+            Resource: "*"
+          - Sid: ListarElBucketDelFrontend
+            Effect: Allow
+            Action: s3:ListBucket
+            Resource: !GetAtt FrontendBucket.Arn
+          - Sid: SubirYReemplazarArchivosDelFrontend
+            Effect: Allow
+            Action: [s3:GetObject, s3:PutObject, s3:DeleteObject]
+            Resource: !Sub "${FrontendBucket.Arn}/*"
+          - Sid: RefrescarLaCacheDeCloudFront
+            Effect: Allow
+            Action: [cloudfront:CreateInvalidation, cloudfront:GetInvalidation, cloudfront:ListInvalidations]
+            Resource: !Sub "arn:${AWS::Partition}:cloudfront::${AWS::AccountId}:distribution/${Distribution}"
+  BackendOperacionPolicy:
+    Type: AWS::IAM::ManagedPolicy
+    Properties:
+      ManagedPolicyName: EcoRAEE-Backend-Operacion
+      Description: Subir imagenes a ECR, escalar los servicios, entrar por Session Manager, cargar la base y revisar evidencias
+      PolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Sid: SessionManagerSoloEnEC2DelProyecto
+            Effect: Allow
+            Action: ssm:StartSession
+            Resource: !Sub "arn:${AWS::Partition}:ec2:${AWS::Region}:${AWS::AccountId}:instance/*"
+            Condition: { StringEquals: { aws:ResourceTag/Project: EcoRAEE } }
+          - Sid: DocumentoDeSesion
+            Effect: Allow
+            Action: ssm:StartSession
+            Resource: !Sub "arn:${AWS::Partition}:ssm:${AWS::Region}::document/SSM-SessionManagerRunShell"
+          - Sid: CerrarSoloSusSesiones
+            Effect: Allow
+            Action: [ssm:TerminateSession, ssm:ResumeSession]
+            Resource: !Sub "arn:${AWS::Partition}:ssm:*:${AWS::AccountId}:session/${!aws:username}-*"
+          - Sid: VerSesionesEInstancias
+            Effect: Allow
+            Action: [ssm:DescribeSessions, ssm:DescribeInstanceInformation, ssm:DescribeInstanceProperties, ssm:GetConnectionStatus]
+            Resource: "*"
+          - Sid: LeerSecretosDeLaBaseParaCargarScripts
+            Effect: Allow
+            Action: [secretsmanager:GetSecretValue, secretsmanager:DescribeSecret]
+            Resource: [!Ref DbMasterSecret, !Ref DbAppSecret, !Ref DbIdentidadSecret, !Ref DbOperacionSecret, !Ref DbEvidenciasSecret, !Ref DbAnaliticaSecret]
+          - Sid: VerLaListaDeSecretos
+            Effect: Allow
+            Action: secretsmanager:ListSecrets
+            Resource: "*"
+          - Sid: EscalarLosServiciosDelProyecto
+            Effect: Allow
+            Action: [ecs:UpdateService, ecs:DescribeServices, ecs:ListTasks, ecs:DescribeTasks, ecs:StopTask]
+            Resource: "*"
+            Condition: { ArnEquals: { ecs:cluster: !GetAtt Cluster.Arn } }
+          - Sid: EscalarSoloElASGDelProyecto
+            Effect: Allow
+            Action: [autoscaling:SetDesiredCapacity, autoscaling:UpdateAutoScalingGroup]
+            Resource: "*"
+            Condition: { StringEquals: { autoscaling:ResourceTag/Project: EcoRAEE } }
+          - Sid: TokenDeEcr
+            Effect: Allow
+            Action: ecr:GetAuthorizationToken
+            Resource: "*"
+          - Sid: SubirImagenesASusRepositorios
+            Effect: Allow
+            Action: [ecr:BatchCheckLayerAvailability, ecr:InitiateLayerUpload, ecr:UploadLayerPart, ecr:CompleteLayerUpload, ecr:PutImage, ecr:BatchGetImage, ecr:GetDownloadUrlForLayer, ecr:DescribeImages]
+            Resource: !Sub "arn:${AWS::Partition}:ecr:${AWS::Region}:${AWS::AccountId}:repository/ecoraee-*"
+          - Sid: LeerEvidenciasYSubirScriptsDeCarga
+            Effect: Allow
+            Action: [s3:ListBucket, s3:GetObject, s3:PutObject]
+            Resource: [!GetAtt EvidenceBucket.Arn, !Sub "${EvidenceBucket.Arn}/*"]
+          - Sid: DescifrarSoloAtravesDeS3YSecretsManager
+            Effect: Allow
+            Action: [kms:Decrypt, kms:GenerateDataKey]
+            Resource: !GetAtt ProjectKey.Arn
+            Condition:
+              StringEquals:
+                kms:ViaService: [!Sub "s3.${AWS::Region}.amazonaws.com", !Sub "secretsmanager.${AWS::Region}.amazonaws.com"]
+
+  # ------------------------------------------------------------------ IAM: grupos del equipo (los usuarios se crean en la consola)
+  AdminGroup:
+    Type: AWS::IAM::Group
+    Properties:
+      GroupName: EcoRAEE-Admin
+      ManagedPolicyArns:
+        - !Sub arn:${AWS::Partition}:iam::aws:policy/AdministratorAccess
+  FrontendGroup:
+    Type: AWS::IAM::Group
+    Properties:
+      GroupName: EcoRAEE-Frontend
+      ManagedPolicyArns:
+        - !Sub arn:${AWS::Partition}:iam::aws:policy/CloudFrontReadOnlyAccess
+        - !Sub arn:${AWS::Partition}:iam::aws:policy/IAMUserChangePassword
+        - !Ref FrontendDeployPolicy
+  BackendGroup:
+    Type: AWS::IAM::Group
+    Properties:
+      GroupName: EcoRAEE-Backend
+      ManagedPolicyArns:
+        - !Sub arn:${AWS::Partition}:iam::aws:policy/AmazonEC2ReadOnlyAccess
+        - !Sub arn:${AWS::Partition}:iam::aws:policy/AmazonECS_FullAccess
+        - !Sub arn:${AWS::Partition}:iam::aws:policy/AmazonRDSReadOnlyAccess
+        - !Sub arn:${AWS::Partition}:iam::aws:policy/CloudWatchReadOnlyAccess
+        - !Sub arn:${AWS::Partition}:iam::aws:policy/IAMUserChangePassword
+        - !Ref BackendOperacionPolicy
+  MonitoreoGroup:
+    Type: AWS::IAM::Group
+    Properties:
+      GroupName: EcoRAEE-Monitoreo
+      ManagedPolicyArns:
+        - !Sub arn:${AWS::Partition}:iam::aws:policy/CloudWatchReadOnlyAccess
+        - !Sub arn:${AWS::Partition}:iam::aws:policy/AWSCloudTrail_ReadOnlyAccess
+        - !Sub arn:${AWS::Partition}:iam::aws:policy/IAMUserChangePassword
+
+  # ------------------------------------------------------------------ IAM de ECS: instancias, ejecucion de tareas y un rol por servicio
+  InstanceRole:
+    Type: AWS::IAM::Role
+    Properties:
+      RoleName: ecoraee-ecs-instancia
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - { Sid: SoloEC2PuedeAsumirEsteRol, Effect: Allow, Principal: { Service: ec2.amazonaws.com }, Action: "sts:AssumeRole" }
+      ManagedPolicyArns:
+        - !Sub arn:${AWS::Partition}:iam::aws:policy/service-role/AmazonEC2ContainerServiceforEC2Role
+        - !Sub arn:${AWS::Partition}:iam::aws:policy/AmazonSSMManagedInstanceCore
+        - !Ref CargaBasePolicy
+      Tags: [{ Key: Project, Value: EcoRAEE }]
+  InstanceProfile:
+    Type: AWS::IAM::InstanceProfile
+    Properties:
+      InstanceProfileName: ecoraee-ecs-instancia
+      Roles: [!Ref InstanceRole]
+  ExecutionRole:
+    Type: AWS::IAM::Role
+    Properties:
+      RoleName: ecoraee-ecs-ejecucion
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - { Effect: Allow, Principal: { Service: ecs-tasks.amazonaws.com }, Action: "sts:AssumeRole" }
+      ManagedPolicyArns:
+        - !Sub arn:${AWS::Partition}:iam::aws:policy/service-role/AmazonECSTaskExecutionRolePolicy
+        - !Ref SecretosEcsPolicy
+      Tags: [{ Key: Project, Value: EcoRAEE }]
+  TaskRoleOperacion:
+    Type: AWS::IAM::Role
+    Properties:
+      RoleName: ecoraee-tarea-operacion
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - { Effect: Allow, Principal: { Service: ecs-tasks.amazonaws.com }, Action: "sts:AssumeRole" }
+      ManagedPolicyArns: [!Ref EventosPublicarPolicy]
+      Tags: [{ Key: Project, Value: EcoRAEE }]
+  TaskRoleEvidencias:
+    Type: AWS::IAM::Role
+    Properties:
+      RoleName: ecoraee-tarea-evidencias
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - { Effect: Allow, Principal: { Service: ecs-tasks.amazonaws.com }, Action: "sts:AssumeRole" }
+      ManagedPolicyArns: [!Ref EvidenciasS3Policy]
+      Tags: [{ Key: Project, Value: EcoRAEE }]
+  TaskRoleEventos:
+    Type: AWS::IAM::Role
+    Properties:
+      RoleName: ecoraee-tarea-eventos
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - { Effect: Allow, Principal: { Service: ecs-tasks.amazonaws.com }, Action: "sts:AssumeRole" }
+      ManagedPolicyArns: [!Ref EventosConsumirPolicy]
+      Tags: [{ Key: Project, Value: EcoRAEE }]
+
+  # ------------------------------------------------------------------ ECR: una imagen por servicio
+  RepoIdentidad:
+    Type: AWS::ECR::Repository
+    DeletionPolicy: Delete
+    Properties:
+      RepositoryName: ecoraee-identidad
+      ImageScanningConfiguration: { ScanOnPush: true }
+      EmptyOnDelete: true
+      LifecyclePolicy:
+        LifecyclePolicyText: '{"rules":[{"rulePriority":1,"description":"Conservar las ultimas 5 imagenes","selection":{"tagStatus":"any","countType":"imageCountMoreThan","countNumber":5},"action":{"type":"expire"}}]}'
+      Tags: [{ Key: Project, Value: EcoRAEE }]
+  RepoOperacion:
+    Type: AWS::ECR::Repository
+    DeletionPolicy: Delete
+    Properties:
+      RepositoryName: ecoraee-operacion
+      ImageScanningConfiguration: { ScanOnPush: true }
+      EmptyOnDelete: true
+      LifecyclePolicy:
+        LifecyclePolicyText: '{"rules":[{"rulePriority":1,"description":"Conservar las ultimas 5 imagenes","selection":{"tagStatus":"any","countType":"imageCountMoreThan","countNumber":5},"action":{"type":"expire"}}]}'
+      Tags: [{ Key: Project, Value: EcoRAEE }]
+  RepoEvidencias:
+    Type: AWS::ECR::Repository
+    DeletionPolicy: Delete
+    Properties:
+      RepositoryName: ecoraee-evidencias
+      ImageScanningConfiguration: { ScanOnPush: true }
+      EmptyOnDelete: true
+      LifecyclePolicy:
+        LifecyclePolicyText: '{"rules":[{"rulePriority":1,"description":"Conservar las ultimas 5 imagenes","selection":{"tagStatus":"any","countType":"imageCountMoreThan","countNumber":5},"action":{"type":"expire"}}]}'
+      Tags: [{ Key: Project, Value: EcoRAEE }]
+  RepoAnalitica:
+    Type: AWS::ECR::Repository
+    DeletionPolicy: Delete
+    Properties:
+      RepositoryName: ecoraee-analitica
+      ImageScanningConfiguration: { ScanOnPush: true }
+      EmptyOnDelete: true
+      LifecyclePolicy:
+        LifecyclePolicyText: '{"rules":[{"rulePriority":1,"description":"Conservar las ultimas 5 imagenes","selection":{"tagStatus":"any","countType":"imageCountMoreThan","countNumber":5},"action":{"type":"expire"}}]}'
+      Tags: [{ Key: Project, Value: EcoRAEE }]
+  RepoEventos:
+    Type: AWS::ECR::Repository
+    DeletionPolicy: Delete
+    Properties:
+      RepositoryName: ecoraee-eventos
+      ImageScanningConfiguration: { ScanOnPush: true }
+      EmptyOnDelete: true
+      LifecyclePolicy:
+        LifecyclePolicyText: '{"rules":[{"rulePriority":1,"description":"Conservar las ultimas 5 imagenes","selection":{"tagStatus":"any","countType":"imageCountMoreThan","countNumber":5},"action":{"type":"expire"}}]}'
+      Tags: [{ Key: Project, Value: EcoRAEE }]
+
+  # ------------------------------------------------------------------ Logs (uno por servicio)
+  LogsIdentidad:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: /ecoraee/identidad
+      RetentionInDays: 30
+      Tags: [{ Key: Project, Value: EcoRAEE }]
+  LogsOperacion:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: /ecoraee/operacion
+      RetentionInDays: 30
+      Tags: [{ Key: Project, Value: EcoRAEE }]
+  LogsEvidencias:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: /ecoraee/evidencias
+      RetentionInDays: 30
+      Tags: [{ Key: Project, Value: EcoRAEE }]
+  LogsAnalitica:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: /ecoraee/analitica
+      RetentionInDays: 30
+      Tags: [{ Key: Project, Value: EcoRAEE }]
+  LogsEventos:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: /ecoraee/eventos
+      RetentionInDays: 30
+      Tags: [{ Key: Project, Value: EcoRAEE }]
+
+  # ------------------------------------------------------------------ ECS sobre EC2: cluster, Auto Scaling Group y capacity provider
+  Cluster:
+    Type: AWS::ECS::Cluster
+    Properties:
+      ClusterName: ecoraee
+      Tags: [{ Key: Project, Value: EcoRAEE }]
+  ClusterLaunchTemplate:
+    Type: AWS::EC2::LaunchTemplate
+    Properties:
+      LaunchTemplateName: ecoraee-ecs
+      LaunchTemplateData:
+        ImageId: !Ref LatestEcsAmiId
+        InstanceType: !Ref ClusterInstanceType
+        IamInstanceProfile: { Arn: !GetAtt InstanceProfile.Arn }
+        SecurityGroupIds: [!Ref EcsSecurityGroup]
+        MetadataOptions: { HttpTokens: required, HttpEndpoint: enabled, HttpPutResponseHopLimit: 1 }
+        BlockDeviceMappings:
+          - DeviceName: /dev/xvda
+            Ebs: { VolumeSize: 30, VolumeType: gp3, Encrypted: true }
+        TagSpecifications:
+          - ResourceType: instance
+            Tags: [{ Key: Name, Value: ecoraee-ecs }, { Key: Project, Value: EcoRAEE }, { Key: Role, Value: ecs }]
+          - ResourceType: volume
+            Tags: [{ Key: Project, Value: EcoRAEE }]
+        UserData:
+          Fn::Base64: !Sub |
+            #!/bin/bash
+            echo "ECS_CLUSTER=${Cluster}" >> /etc/ecs/ecs.config
+            echo "ECS_ENABLE_CONTAINER_METADATA=true" >> /etc/ecs/ecs.config
+  ClusterAutoScalingGroup:
+    Type: AWS::AutoScaling::AutoScalingGroup
+    DependsOn: [AppDefaultRouteA, AppDefaultRouteB]
+    Properties:
+      AutoScalingGroupName: ecoraee-ecs-asg
+      MinSize: !Ref MinSize
+      DesiredCapacity: !Ref DesiredCapacity
+      MaxSize: !Ref MaxSize
+      VPCZoneIdentifier: [!Ref AppSubnetA, !Ref AppSubnetB]
+      LaunchTemplate:
+        LaunchTemplateId: !Ref ClusterLaunchTemplate
+        Version: !GetAtt ClusterLaunchTemplate.LatestVersionNumber
+      NewInstancesProtectedFromScaleIn: false
+      HealthCheckType: EC2
+      HealthCheckGracePeriod: 120
+      Tags:
+        - { Key: Project, Value: EcoRAEE, PropagateAtLaunch: true }
+        - { Key: Role, Value: ecs, PropagateAtLaunch: true }
+        - { Key: Name, Value: ecoraee-ecs, PropagateAtLaunch: true }
+  CapacityProvider:
+    Type: AWS::ECS::CapacityProvider
+    Properties:
+      Name: ecoraee-ec2
+      AutoScalingGroupProvider:
+        AutoScalingGroupArn: !Ref ClusterAutoScalingGroup
+        ManagedTerminationProtection: DISABLED
+        ManagedScaling: { Status: ENABLED, TargetCapacity: 100, MinimumScalingStepSize: 1, MaximumScalingStepSize: 1 }
+      Tags: [{ Key: Project, Value: EcoRAEE }]
+  ClusterCapacity:
+    Type: AWS::ECS::ClusterCapacityProviderAssociations
+    Properties:
+      Cluster: !Ref Cluster
+      CapacityProviders: [!Ref CapacityProvider]
+      DefaultCapacityProviderStrategy: [{ CapacityProvider: !Ref CapacityProvider, Weight: 1 }]
+
+  # ------------------------------------------------------------------ Balanceador: reglas por ruta, una por servicio
+  LoadBalancer:
+    Type: AWS::ElasticLoadBalancingV2::LoadBalancer
+    DependsOn: [PublicDefaultRouteA, PublicDefaultRouteB]
+    Properties:
+      Name: ecoraee-alb
+      Scheme: internet-facing
+      Type: application
+      Subnets: [!Ref PublicSubnetA, !Ref PublicSubnetB]
+      SecurityGroups: [!Ref AlbSecurityGroup]
+      Tags: [{ Key: Project, Value: EcoRAEE }]
+  TgIdentidad:
+    Type: AWS::ElasticLoadBalancingV2::TargetGroup
+    Properties:
+      Name: ecoraee-identidad
+      VpcId: !Ref Vpc
+      Protocol: HTTP
+      Port: 8000
+      TargetType: instance
+      HealthCheckPath: /api/health
+      HealthCheckIntervalSeconds: 30
+      HealthyThresholdCount: 2
+      UnhealthyThresholdCount: 3
+      Matcher: { HttpCode: "200" }
+      TargetGroupAttributes: [{ Key: deregistration_delay.timeout_seconds, Value: "30" }]
+      Tags: [{ Key: Project, Value: EcoRAEE }]
+  TgOperacion:
+    Type: AWS::ElasticLoadBalancingV2::TargetGroup
+    Properties:
+      Name: ecoraee-operacion
+      VpcId: !Ref Vpc
+      Protocol: HTTP
+      Port: 8000
+      TargetType: instance
+      HealthCheckPath: /api/health
+      HealthCheckIntervalSeconds: 30
+      HealthyThresholdCount: 2
+      UnhealthyThresholdCount: 3
+      Matcher: { HttpCode: "200" }
+      TargetGroupAttributes: [{ Key: deregistration_delay.timeout_seconds, Value: "30" }]
+      Tags: [{ Key: Project, Value: EcoRAEE }]
+  TgEvidencias:
+    Type: AWS::ElasticLoadBalancingV2::TargetGroup
+    Properties:
+      Name: ecoraee-evidencias
+      VpcId: !Ref Vpc
+      Protocol: HTTP
+      Port: 8000
+      TargetType: instance
+      HealthCheckPath: /api/health
+      HealthCheckIntervalSeconds: 30
+      HealthyThresholdCount: 2
+      UnhealthyThresholdCount: 3
+      Matcher: { HttpCode: "200" }
+      TargetGroupAttributes: [{ Key: deregistration_delay.timeout_seconds, Value: "30" }]
+      Tags: [{ Key: Project, Value: EcoRAEE }]
+  TgAnalitica:
+    Type: AWS::ElasticLoadBalancingV2::TargetGroup
+    Properties:
+      Name: ecoraee-analitica
+      VpcId: !Ref Vpc
+      Protocol: HTTP
+      Port: 8000
+      TargetType: instance
+      HealthCheckPath: /api/health
+      HealthCheckIntervalSeconds: 30
+      HealthyThresholdCount: 2
+      UnhealthyThresholdCount: 3
+      Matcher: { HttpCode: "200" }
+      TargetGroupAttributes: [{ Key: deregistration_delay.timeout_seconds, Value: "30" }]
+      Tags: [{ Key: Project, Value: EcoRAEE }]
+  HttpListener:
+    Type: AWS::ElasticLoadBalancingV2::Listener
+    Properties:
+      LoadBalancerArn: !Ref LoadBalancer
+      Port: 80
+      Protocol: HTTP
+      DefaultActions:
+        - Type: fixed-response
+          FixedResponseConfig: { StatusCode: "404", ContentType: application/json, MessageBody: '{"detalle":"Ruta no encontrada"}' }
+  ReglaIdentidad10:
+    Type: AWS::ElasticLoadBalancingV2::ListenerRule
+    Properties:
+      ListenerArn: !Ref HttpListener
+      Priority: 10
+      Conditions: [{ Field: path-pattern, PathPatternConfig: { Values: ["/api/auth*", "/api/catalogos*", "/api/centros*", "/api/destinos*", "/api/usuarios*"] } }]
+      Actions: [{ Type: forward, TargetGroupArn: !Ref TgIdentidad }]
+  ReglaIdentidad11:
+    Type: AWS::ElasticLoadBalancingV2::ListenerRule
+    Properties:
+      ListenerArn: !Ref HttpListener
+      Priority: 11
+      Conditions: [{ Field: path-pattern, PathPatternConfig: { Values: ["/api/health*"] } }]
+      Actions: [{ Type: forward, TargetGroupArn: !Ref TgIdentidad }]
+  ReglaOperacion20:
+    Type: AWS::ElasticLoadBalancingV2::ListenerRule
+    Properties:
+      ListenerArn: !Ref HttpListener
+      Priority: 20
+      Conditions: [{ Field: path-pattern, PathPatternConfig: { Values: ["/api/solicitudes*", "/api/dispositivos*", "/api/evaluaciones*", "/api/movimientos*", "/api/transferencias*"] } }]
+      Actions: [{ Type: forward, TargetGroupArn: !Ref TgOperacion }]
+  ReglaOperacion21:
+    Type: AWS::ElasticLoadBalancingV2::ListenerRule
+    Properties:
+      ListenerArn: !Ref HttpListener
+      Priority: 21
+      Conditions: [{ Field: path-pattern, PathPatternConfig: { Values: ["/api/tratamientos*"] } }]
+      Actions: [{ Type: forward, TargetGroupArn: !Ref TgOperacion }]
+  ReglaEvidencias30:
+    Type: AWS::ElasticLoadBalancingV2::ListenerRule
+    Properties:
+      ListenerArn: !Ref HttpListener
+      Priority: 30
+      Conditions: [{ Field: path-pattern, PathPatternConfig: { Values: ["/api/evidencias*"] } }]
+      Actions: [{ Type: forward, TargetGroupArn: !Ref TgEvidencias }]
+  ReglaAnalitica40:
+    Type: AWS::ElasticLoadBalancingV2::ListenerRule
+    Properties:
+      ListenerArn: !Ref HttpListener
+      Priority: 40
+      Conditions: [{ Field: path-pattern, PathPatternConfig: { Values: ["/api/panel*", "/api/alertas*", "/api/indicadores*", "/api/auditoria*", "/api/red*"] } }]
+      Actions: [{ Type: forward, TargetGroupArn: !Ref TgAnalitica }]
+
+  # ------------------------------------------------------------------ Tareas y servicios de ECS
+  TaskIdentidad:
+    Type: AWS::ECS::TaskDefinition
+    Properties:
+      Family: ecoraee-identidad
+      NetworkMode: bridge
+      RequiresCompatibilities: [EC2]
+      ExecutionRoleArn: !GetAtt ExecutionRole.Arn
+      ContainerDefinitions:
+        - Name: identidad
+          Image: !Sub "${AWS::AccountId}.dkr.ecr.${AWS::Region}.amazonaws.com/ecoraee-identidad:${ImageTag}"
+          Essential: true
+          MemoryReservation: 256
+          Memory: 512
+          PortMappings: [{ ContainerPort: 8000, HostPort: 0, Protocol: tcp }]
+          Environment:
+            - { Name: DB_ENGINE, Value: postgres }
+            - { Name: DB_SERVER, Value: !GetAtt Database.Endpoint.Address }
+            - { Name: DB_PORT, Value: "5432" }
+            - { Name: DB_NAME, Value: ecoraee }
+            - { Name: DB_SSLMODE, Value: require }
+            - { Name: DB_TRUSTED, Value: "no" }
+            - { Name: AWS_REGION, Value: !Ref "AWS::Region" }
+            - { Name: PROXY_SALTOS, Value: "2" }
+          Secrets:
+            - { Name: DB_USER, ValueFrom: !Sub "${DbIdentidadSecret}:username::" }
+            - { Name: DB_PASSWORD, ValueFrom: !Sub "${DbIdentidadSecret}:password::" }
+            - { Name: JWT_SECRET, ValueFrom: !Ref JwtSecret }
+          LogConfiguration:
+            LogDriver: awslogs
+            Options:
+              awslogs-group: !Ref LogsIdentidad
+              awslogs-region: !Ref "AWS::Region"
+              awslogs-stream-prefix: identidad
+      Tags: [{ Key: Project, Value: EcoRAEE }]
+  TaskOperacion:
+    Type: AWS::ECS::TaskDefinition
+    Properties:
+      Family: ecoraee-operacion
+      NetworkMode: bridge
+      RequiresCompatibilities: [EC2]
+      ExecutionRoleArn: !GetAtt ExecutionRole.Arn
+      TaskRoleArn: !GetAtt TaskRoleOperacion.Arn
+      ContainerDefinitions:
+        - Name: operacion
+          Image: !Sub "${AWS::AccountId}.dkr.ecr.${AWS::Region}.amazonaws.com/ecoraee-operacion:${ImageTag}"
+          Essential: true
+          MemoryReservation: 256
+          Memory: 512
+          PortMappings: [{ ContainerPort: 8000, HostPort: 0, Protocol: tcp }]
+          Environment:
+            - { Name: DB_ENGINE, Value: postgres }
+            - { Name: DB_SERVER, Value: !GetAtt Database.Endpoint.Address }
+            - { Name: DB_PORT, Value: "5432" }
+            - { Name: DB_NAME, Value: ecoraee }
+            - { Name: DB_SSLMODE, Value: require }
+            - { Name: DB_TRUSTED, Value: "no" }
+            - { Name: AWS_REGION, Value: !Ref "AWS::Region" }
+            - { Name: PROXY_SALTOS, Value: "2" }
+            - { Name: EVENTOS_TOPIC_ARN, Value: !Ref EventosTopic }
+          Secrets:
+            - { Name: DB_USER, ValueFrom: !Sub "${DbOperacionSecret}:username::" }
+            - { Name: DB_PASSWORD, ValueFrom: !Sub "${DbOperacionSecret}:password::" }
+            - { Name: JWT_SECRET, ValueFrom: !Ref JwtSecret }
+          LogConfiguration:
+            LogDriver: awslogs
+            Options:
+              awslogs-group: !Ref LogsOperacion
+              awslogs-region: !Ref "AWS::Region"
+              awslogs-stream-prefix: operacion
+      Tags: [{ Key: Project, Value: EcoRAEE }]
+  TaskEvidencias:
+    Type: AWS::ECS::TaskDefinition
+    Properties:
+      Family: ecoraee-evidencias
+      NetworkMode: bridge
+      RequiresCompatibilities: [EC2]
+      ExecutionRoleArn: !GetAtt ExecutionRole.Arn
+      TaskRoleArn: !GetAtt TaskRoleEvidencias.Arn
+      ContainerDefinitions:
+        - Name: evidencias
+          Image: !Sub "${AWS::AccountId}.dkr.ecr.${AWS::Region}.amazonaws.com/ecoraee-evidencias:${ImageTag}"
+          Essential: true
+          MemoryReservation: 192
+          Memory: 384
+          PortMappings: [{ ContainerPort: 8000, HostPort: 0, Protocol: tcp }]
+          Environment:
+            - { Name: DB_ENGINE, Value: postgres }
+            - { Name: DB_SERVER, Value: !GetAtt Database.Endpoint.Address }
+            - { Name: DB_PORT, Value: "5432" }
+            - { Name: DB_NAME, Value: ecoraee }
+            - { Name: DB_SSLMODE, Value: require }
+            - { Name: DB_TRUSTED, Value: "no" }
+            - { Name: AWS_REGION, Value: !Ref "AWS::Region" }
+            - { Name: PROXY_SALTOS, Value: "2" }
+            - { Name: EVIDENCE_BUCKET, Value: !Ref EvidenceBucket }
+            - { Name: PORT, Value: "8000" }
+          Secrets:
+            - { Name: DB_USER, ValueFrom: !Sub "${DbEvidenciasSecret}:username::" }
+            - { Name: DB_PASSWORD, ValueFrom: !Sub "${DbEvidenciasSecret}:password::" }
+            - { Name: JWT_SECRET, ValueFrom: !Ref JwtSecret }
+          LogConfiguration:
+            LogDriver: awslogs
+            Options:
+              awslogs-group: !Ref LogsEvidencias
+              awslogs-region: !Ref "AWS::Region"
+              awslogs-stream-prefix: evidencias
+      Tags: [{ Key: Project, Value: EcoRAEE }]
+  TaskAnalitica:
+    Type: AWS::ECS::TaskDefinition
+    Properties:
+      Family: ecoraee-analitica
+      NetworkMode: bridge
+      RequiresCompatibilities: [EC2]
+      ExecutionRoleArn: !GetAtt ExecutionRole.Arn
+      ContainerDefinitions:
+        - Name: analitica
+          Image: !Sub "${AWS::AccountId}.dkr.ecr.${AWS::Region}.amazonaws.com/ecoraee-analitica:${ImageTag}"
+          Essential: true
+          MemoryReservation: 256
+          Memory: 512
+          PortMappings: [{ ContainerPort: 8000, HostPort: 0, Protocol: tcp }]
+          Environment:
+            - { Name: DB_ENGINE, Value: postgres }
+            - { Name: DB_SERVER, Value: !GetAtt Database.Endpoint.Address }
+            - { Name: DB_PORT, Value: "5432" }
+            - { Name: DB_NAME, Value: ecoraee }
+            - { Name: DB_SSLMODE, Value: require }
+            - { Name: DB_TRUSTED, Value: "no" }
+            - { Name: AWS_REGION, Value: !Ref "AWS::Region" }
+            - { Name: PROXY_SALTOS, Value: "2" }
+          Secrets:
+            - { Name: DB_USER, ValueFrom: !Sub "${DbAnaliticaSecret}:username::" }
+            - { Name: DB_PASSWORD, ValueFrom: !Sub "${DbAnaliticaSecret}:password::" }
+            - { Name: JWT_SECRET, ValueFrom: !Ref JwtSecret }
+          LogConfiguration:
+            LogDriver: awslogs
+            Options:
+              awslogs-group: !Ref LogsAnalitica
+              awslogs-region: !Ref "AWS::Region"
+              awslogs-stream-prefix: analitica
+      Tags: [{ Key: Project, Value: EcoRAEE }]
+  TaskEventos:
+    Type: AWS::ECS::TaskDefinition
+    Properties:
+      Family: ecoraee-eventos
+      NetworkMode: bridge
+      RequiresCompatibilities: [EC2]
+      ExecutionRoleArn: !GetAtt ExecutionRole.Arn
+      TaskRoleArn: !GetAtt TaskRoleEventos.Arn
+      ContainerDefinitions:
+        - Name: eventos
+          Image: !Sub "${AWS::AccountId}.dkr.ecr.${AWS::Region}.amazonaws.com/ecoraee-eventos:${ImageTag}"
+          Essential: true
+          MemoryReservation: 96
+          Memory: 256
+          Environment:
+            - { Name: EVENTOS_QUEUE_URL, Value: !Ref EventosQueue }
+            - { Name: AVISOS_TOPIC_ARN, Value: !Ref AvisosTopic }
+            - { Name: AWS_REGION, Value: !Ref "AWS::Region" }
+          LogConfiguration:
+            LogDriver: awslogs
+            Options:
+              awslogs-group: !Ref LogsEventos
+              awslogs-region: !Ref "AWS::Region"
+              awslogs-stream-prefix: eventos
+      Tags: [{ Key: Project, Value: EcoRAEE }]
+  ServicioIdentidad:
+    Type: AWS::ECS::Service
+    DependsOn: [ClusterCapacity, HttpListener, ReglaIdentidad10, ReglaIdentidad11]
+    Properties:
+      ServiceName: ecoraee-identidad
+      Cluster: !Ref Cluster
+      TaskDefinition: !Ref TaskIdentidad
+      DesiredCount: !Ref DesiredTasks
+      CapacityProviderStrategy: [{ CapacityProvider: !Ref CapacityProvider, Weight: 1 }]
+      DeploymentConfiguration:
+        MinimumHealthyPercent: 50
+        MaximumPercent: 200
+        DeploymentCircuitBreaker: { Enable: true, Rollback: true }
+      HealthCheckGracePeriodSeconds: 90
+      LoadBalancers:
+        - { ContainerName: identidad, ContainerPort: 8000, TargetGroupArn: !Ref TgIdentidad }
+      Tags: [{ Key: Project, Value: EcoRAEE }]
+  ServicioOperacion:
+    Type: AWS::ECS::Service
+    DependsOn: [ClusterCapacity, HttpListener, ReglaOperacion20, ReglaOperacion21]
+    Properties:
+      ServiceName: ecoraee-operacion
+      Cluster: !Ref Cluster
+      TaskDefinition: !Ref TaskOperacion
+      DesiredCount: !Ref DesiredTasks
+      CapacityProviderStrategy: [{ CapacityProvider: !Ref CapacityProvider, Weight: 1 }]
+      DeploymentConfiguration:
+        MinimumHealthyPercent: 50
+        MaximumPercent: 200
+        DeploymentCircuitBreaker: { Enable: true, Rollback: true }
+      HealthCheckGracePeriodSeconds: 90
+      LoadBalancers:
+        - { ContainerName: operacion, ContainerPort: 8000, TargetGroupArn: !Ref TgOperacion }
+      Tags: [{ Key: Project, Value: EcoRAEE }]
+  ServicioEvidencias:
+    Type: AWS::ECS::Service
+    DependsOn: [ClusterCapacity, HttpListener, ReglaEvidencias30]
+    Properties:
+      ServiceName: ecoraee-evidencias
+      Cluster: !Ref Cluster
+      TaskDefinition: !Ref TaskEvidencias
+      DesiredCount: !Ref DesiredTasks
+      CapacityProviderStrategy: [{ CapacityProvider: !Ref CapacityProvider, Weight: 1 }]
+      DeploymentConfiguration:
+        MinimumHealthyPercent: 50
+        MaximumPercent: 200
+        DeploymentCircuitBreaker: { Enable: true, Rollback: true }
+      HealthCheckGracePeriodSeconds: 90
+      LoadBalancers:
+        - { ContainerName: evidencias, ContainerPort: 8000, TargetGroupArn: !Ref TgEvidencias }
+      Tags: [{ Key: Project, Value: EcoRAEE }]
+  ServicioAnalitica:
+    Type: AWS::ECS::Service
+    DependsOn: [ClusterCapacity, HttpListener, ReglaAnalitica40]
+    Properties:
+      ServiceName: ecoraee-analitica
+      Cluster: !Ref Cluster
+      TaskDefinition: !Ref TaskAnalitica
+      DesiredCount: !Ref DesiredTasks
+      CapacityProviderStrategy: [{ CapacityProvider: !Ref CapacityProvider, Weight: 1 }]
+      DeploymentConfiguration:
+        MinimumHealthyPercent: 50
+        MaximumPercent: 200
+        DeploymentCircuitBreaker: { Enable: true, Rollback: true }
+      HealthCheckGracePeriodSeconds: 90
+      LoadBalancers:
+        - { ContainerName: analitica, ContainerPort: 8000, TargetGroupArn: !Ref TgAnalitica }
+      Tags: [{ Key: Project, Value: EcoRAEE }]
+  ServicioEventos:
+    Type: AWS::ECS::Service
+    DependsOn: [ClusterCapacity]
+    Properties:
+      ServiceName: ecoraee-eventos
+      Cluster: !Ref Cluster
+      TaskDefinition: !Ref TaskEventos
+      DesiredCount: !Ref DesiredTasks
+      CapacityProviderStrategy: [{ CapacityProvider: !Ref CapacityProvider, Weight: 1 }]
+      DeploymentConfiguration:
+        MinimumHealthyPercent: 0
+        MaximumPercent: 100
+        DeploymentCircuitBreaker: { Enable: true, Rollback: true }
+      Tags: [{ Key: Project, Value: EcoRAEE }]
+
+  # ------------------------------------------------------------------ Escalado automatico de cada servicio (CPU 60 %)
+  EscalaIdentidad:
+    Type: AWS::ApplicationAutoScaling::ScalableTarget
+    Properties:
+      ServiceNamespace: ecs
+      ScalableDimension: ecs:service:DesiredCount
+      ResourceId: !Sub "service/${Cluster}/${ServicioIdentidad.Name}"
+      MinCapacity: !Ref DesiredTasks
+      MaxCapacity: !If [TareasActivas, 3, 0]
+  PoliticaIdentidad:
+    Type: AWS::ApplicationAutoScaling::ScalingPolicy
+    Properties:
+      PolicyName: ecoraee-identidad-cpu60
+      PolicyType: TargetTrackingScaling
+      ScalingTargetId: !Ref EscalaIdentidad
+      TargetTrackingScalingPolicyConfiguration:
+        PredefinedMetricSpecification: { PredefinedMetricType: ECSServiceAverageCPUUtilization }
+        TargetValue: 60
+        ScaleInCooldown: 120
+        ScaleOutCooldown: 60
+  EscalaOperacion:
+    Type: AWS::ApplicationAutoScaling::ScalableTarget
+    Properties:
+      ServiceNamespace: ecs
+      ScalableDimension: ecs:service:DesiredCount
+      ResourceId: !Sub "service/${Cluster}/${ServicioOperacion.Name}"
+      MinCapacity: !Ref DesiredTasks
+      MaxCapacity: !If [TareasActivas, 3, 0]
+  PoliticaOperacion:
+    Type: AWS::ApplicationAutoScaling::ScalingPolicy
+    Properties:
+      PolicyName: ecoraee-operacion-cpu60
+      PolicyType: TargetTrackingScaling
+      ScalingTargetId: !Ref EscalaOperacion
+      TargetTrackingScalingPolicyConfiguration:
+        PredefinedMetricSpecification: { PredefinedMetricType: ECSServiceAverageCPUUtilization }
+        TargetValue: 60
+        ScaleInCooldown: 120
+        ScaleOutCooldown: 60
+  EscalaEvidencias:
+    Type: AWS::ApplicationAutoScaling::ScalableTarget
+    Properties:
+      ServiceNamespace: ecs
+      ScalableDimension: ecs:service:DesiredCount
+      ResourceId: !Sub "service/${Cluster}/${ServicioEvidencias.Name}"
+      MinCapacity: !Ref DesiredTasks
+      MaxCapacity: !If [TareasActivas, 3, 0]
+  PoliticaEvidencias:
+    Type: AWS::ApplicationAutoScaling::ScalingPolicy
+    Properties:
+      PolicyName: ecoraee-evidencias-cpu60
+      PolicyType: TargetTrackingScaling
+      ScalingTargetId: !Ref EscalaEvidencias
+      TargetTrackingScalingPolicyConfiguration:
+        PredefinedMetricSpecification: { PredefinedMetricType: ECSServiceAverageCPUUtilization }
+        TargetValue: 60
+        ScaleInCooldown: 120
+        ScaleOutCooldown: 60
+  EscalaAnalitica:
+    Type: AWS::ApplicationAutoScaling::ScalableTarget
+    Properties:
+      ServiceNamespace: ecs
+      ScalableDimension: ecs:service:DesiredCount
+      ResourceId: !Sub "service/${Cluster}/${ServicioAnalitica.Name}"
+      MinCapacity: !Ref DesiredTasks
+      MaxCapacity: !If [TareasActivas, 3, 0]
+  PoliticaAnalitica:
+    Type: AWS::ApplicationAutoScaling::ScalingPolicy
+    Properties:
+      PolicyName: ecoraee-analitica-cpu60
+      PolicyType: TargetTrackingScaling
+      ScalingTargetId: !Ref EscalaAnalitica
+      TargetTrackingScalingPolicyConfiguration:
+        PredefinedMetricSpecification: { PredefinedMetricType: ECSServiceAverageCPUUtilization }
+        TargetValue: 60
+        ScaleInCooldown: 120
+        ScaleOutCooldown: 60
+
+  # ------------------------------------------------------------------ Alarmas (se ven en la consola, sin SNS)
+  Alarm5xx:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmName: ecoraee-api-errores-5xx
+      AlarmDescription: Los servicios respondieron 5 o mas errores 5xx en 5 minutos (CP-13)
+      Namespace: AWS/ApplicationELB
+      MetricName: HTTPCode_Target_5XX_Count
+      Dimensions: [{ Name: LoadBalancer, Value: !GetAtt LoadBalancer.LoadBalancerFullName }]
+      Statistic: Sum
+      Period: 300
+      EvaluationPeriods: 1
+      Threshold: 5
+      ComparisonOperator: GreaterThanOrEqualToThreshold
+      TreatMissingData: notBreaching
+  AlarmSanaIdentidad:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmName: ecoraee-identidad-no-sano
+      AlarmDescription: El servicio identidad tiene una tarea que no pasa el health check del ALB
+      Namespace: AWS/ApplicationELB
+      MetricName: UnHealthyHostCount
+      Dimensions:
+        - { Name: LoadBalancer, Value: !GetAtt LoadBalancer.LoadBalancerFullName }
+        - { Name: TargetGroup, Value: !GetAtt TgIdentidad.TargetGroupFullName }
+      Statistic: Maximum
+      Period: 60
+      EvaluationPeriods: 3
+      Threshold: 1
+      ComparisonOperator: GreaterThanOrEqualToThreshold
+      TreatMissingData: notBreaching
+  AlarmSanaOperacion:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmName: ecoraee-operacion-no-sano
+      AlarmDescription: El servicio operacion tiene una tarea que no pasa el health check del ALB
+      Namespace: AWS/ApplicationELB
+      MetricName: UnHealthyHostCount
+      Dimensions:
+        - { Name: LoadBalancer, Value: !GetAtt LoadBalancer.LoadBalancerFullName }
+        - { Name: TargetGroup, Value: !GetAtt TgOperacion.TargetGroupFullName }
+      Statistic: Maximum
+      Period: 60
+      EvaluationPeriods: 3
+      Threshold: 1
+      ComparisonOperator: GreaterThanOrEqualToThreshold
+      TreatMissingData: notBreaching
+  AlarmSanaEvidencias:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmName: ecoraee-evidencias-no-sano
+      AlarmDescription: El servicio evidencias tiene una tarea que no pasa el health check del ALB
+      Namespace: AWS/ApplicationELB
+      MetricName: UnHealthyHostCount
+      Dimensions:
+        - { Name: LoadBalancer, Value: !GetAtt LoadBalancer.LoadBalancerFullName }
+        - { Name: TargetGroup, Value: !GetAtt TgEvidencias.TargetGroupFullName }
+      Statistic: Maximum
+      Period: 60
+      EvaluationPeriods: 3
+      Threshold: 1
+      ComparisonOperator: GreaterThanOrEqualToThreshold
+      TreatMissingData: notBreaching
+  AlarmSanaAnalitica:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmName: ecoraee-analitica-no-sano
+      AlarmDescription: El servicio analitica tiene una tarea que no pasa el health check del ALB
+      Namespace: AWS/ApplicationELB
+      MetricName: UnHealthyHostCount
+      Dimensions:
+        - { Name: LoadBalancer, Value: !GetAtt LoadBalancer.LoadBalancerFullName }
+        - { Name: TargetGroup, Value: !GetAtt TgAnalitica.TargetGroupFullName }
+      Statistic: Maximum
+      Period: 60
+      EvaluationPeriods: 3
+      Threshold: 1
+      ComparisonOperator: GreaterThanOrEqualToThreshold
+      TreatMissingData: notBreaching
+  AlarmDbCpu:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmName: ecoraee-rds-cpu-alta
+      AlarmDescription: CPU de RDS sobre 80 % durante 10 minutos
+      Namespace: AWS/RDS
+      MetricName: CPUUtilization
+      Dimensions: [{ Name: DBInstanceIdentifier, Value: !Ref Database }]
+      Statistic: Average
+      Period: 300
+      EvaluationPeriods: 2
+      Threshold: 80
+      ComparisonOperator: GreaterThanThreshold
+  AlarmDbStorage:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmName: ecoraee-rds-poco-espacio
+      AlarmDescription: Quedan menos de 2 GB libres en RDS
+      Namespace: AWS/RDS
+      MetricName: FreeStorageSpace
+      Dimensions: [{ Name: DBInstanceIdentifier, Value: !Ref Database }]
+      Statistic: Minimum
+      Period: 300
+      EvaluationPeriods: 1
+      Threshold: 2147483648
+      ComparisonOperator: LessThanThreshold
+  AlarmColaErrores:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmName: ecoraee-eventos-cola-de-errores
+      AlarmDescription: "Hay mensajes en la cola de errores (DLQ), un evento fallo 3 veces"
+      Namespace: AWS/SQS
+      MetricName: ApproximateNumberOfMessagesVisible
+      Dimensions: [{ Name: QueueName, Value: !GetAtt EventosDlq.QueueName }]
+      Statistic: Maximum
+      Period: 60
+      EvaluationPeriods: 1
+      Threshold: 1
+      ComparisonOperator: GreaterThanOrEqualToThreshold
+      TreatMissingData: notBreaching
+
+  # ------------------------------------------------------------------ Panel de CloudWatch
+  Panel:
+    Type: AWS::CloudWatch::Dashboard
+    Properties:
+      DashboardName: ecoraee
+      DashboardBody: !Sub |
+        {"widgets":[
+          {"type":"metric","x":0,"y":0,"width":12,"height":6,"properties":{"title":"Peticiones y errores 5xx (ALB)","region":"${AWS::Region}","stat":"Sum","period":60,"metrics":[["AWS/ApplicationELB","RequestCount","LoadBalancer","${LoadBalancer.LoadBalancerFullName}"],[".","HTTPCode_Target_5XX_Count",".","."]]}},
+          {"type":"metric","x":12,"y":0,"width":12,"height":6,"properties":{"title":"Tiempo de respuesta (s)","region":"${AWS::Region}","stat":"Average","period":60,"metrics":[["AWS/ApplicationELB","TargetResponseTime","LoadBalancer","${LoadBalancer.LoadBalancerFullName}"]]}},
+          {"type":"metric","x":0,"y":6,"width":12,"height":6,"properties":{"title":"CPU por servicio (ECS)","region":"${AWS::Region}","stat":"Average","period":60,"metrics":[["AWS/ECS","CPUUtilization","ClusterName","${Cluster}","ServiceName","ecoraee-identidad"],["...","ecoraee-operacion"],["...","ecoraee-evidencias"],["...","ecoraee-analitica"]]}},
+          {"type":"metric","x":12,"y":6,"width":12,"height":6,"properties":{"title":"Memoria por servicio (ECS)","region":"${AWS::Region}","stat":"Average","period":60,"metrics":[["AWS/ECS","MemoryUtilization","ClusterName","${Cluster}","ServiceName","ecoraee-identidad"],["...","ecoraee-operacion"],["...","ecoraee-evidencias"],["...","ecoraee-analitica"]]}},
+          {"type":"metric","x":0,"y":12,"width":12,"height":6,"properties":{"title":"Base de datos (RDS)","region":"${AWS::Region}","stat":"Average","period":300,"metrics":[["AWS/RDS","CPUUtilization","DBInstanceIdentifier","${Database}"],[".","DatabaseConnections",".","."]]}},
+          {"type":"metric","x":12,"y":12,"width":12,"height":6,"properties":{"title":"Cola de eventos (SQS)","region":"${AWS::Region}","stat":"Maximum","period":60,"metrics":[["AWS/SQS","ApproximateNumberOfMessagesVisible","QueueName","${EventosQueue.QueueName}"],[".",".",".","${EventosDlq.QueueName}"]]}}
+        ]}
+
+  # ------------------------------------------------------------------ Presupuesto (RNF-08)
+  MonthlyBudget:
+    Type: AWS::Budgets::Budget
+    Condition: ConPresupuesto
+    Properties:
+      Budget:
+        BudgetName: ecoraee-mensual
+        BudgetType: COST
+        TimeUnit: MONTHLY
+        BudgetLimit: { Amount: !Ref MonthlyBudgetUSD, Unit: USD }
+      NotificationsWithSubscribers:
+        - Notification: { NotificationType: ACTUAL, ComparisonOperator: GREATER_THAN, Threshold: 80, ThresholdType: PERCENTAGE }
+          Subscribers: [{ SubscriptionType: EMAIL, Address: !Ref BudgetEmail }]
+        - Notification: { NotificationType: FORECASTED, ComparisonOperator: GREATER_THAN, Threshold: 100, ThresholdType: PERCENTAGE }
+          Subscribers: [{ SubscriptionType: EMAIL, Address: !Ref BudgetEmail }]
+
+
+Outputs:
+  AppUrl:
+    Description: Direccion de la aplicacion (frontend en S3 por CloudFront, HTTPS)
+    Value: !Sub https://${Distribution.DomainName}
+  HealthUrl:
+    Description: Comprobacion de servicios y base (CP-10)
+    Value: !Sub https://${Distribution.DomainName}/api/health
+  AlbUrl:
+    Description: Balanceador directo (solo pruebas; la app oficial es AppUrl)
+    Value: !Sub http://${LoadBalancer.DNSName}
+  FrontendBucketName:
+    Description: Aqui se suben los archivos de la carpeta frontend/
+    Value: !Ref FrontendBucket
+  DistributionId:
+    Description: Para refrescar la cache (Invalidation /*) despues de subir el frontend
+    Value: !Ref Distribution
+  ClusterName:
+    Value: !Ref Cluster
+  AutoScalingGroupName:
+    Value: !Ref ClusterAutoScalingGroup
+  EcrRegistro:
+    Description: Prefijo de los repositorios ECR (docker tag <imagen> <prefijo>/ecoraee-<servicio>:latest)
+    Value: !Sub ${AWS::AccountId}.dkr.ecr.${AWS::Region}.amazonaws.com
+  DbEndpoint:
+    Description: Endpoint privado de RDS PostgreSQL (solo accesible desde la VPC)
+    Value: !GetAtt Database.Endpoint.Address
+  EvidenceBucketName:
+    Description: Bucket de evidencias; los scripts de carga de la base van en la carpeta carga/
+    Value: !Ref EvidenceBucket
+  EventosTopicArn:
+    Value: !Ref EventosTopic
+  EventosQueueUrl:
+    Value: !Ref EventosQueue
+  AvisosTopicArn:
+    Value: !Ref AvisosTopic
+  GruposIAM:
+    Description: Agregar los usuarios del equipo en IAM > User groups
+    Value: EcoRAEE-Admin, EcoRAEE-Frontend, EcoRAEE-Backend, EcoRAEE-Monitoreo
+  PanelCloudWatch:
+    Value: !Sub https://${AWS::Region}.console.aws.amazon.com/cloudwatch/home?region=${AWS::Region}#dashboards:name=ecoraee

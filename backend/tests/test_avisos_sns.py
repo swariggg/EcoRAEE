@@ -10,7 +10,10 @@ import pytest
 moto = pytest.importorskip("moto")
 import boto3  # noqa: E402
 
-from app import avisos, config  # noqa: E402
+from ecoraee_comun.aws import cliente as aws_cliente  # noqa: E402
+
+from ecoraee_comun import config
+from app import avisos  # noqa: E402
 
 DISP = {"id_dispositivo": "DISP-001", "nombre_categoria": "Laptop", "estado_actual": "Cerrado"}
 COO = {"id_usuario": "U-COO1", "nombres": "Coordinadora", "apellidos": "Uno"}
@@ -21,10 +24,10 @@ def aws(monkeypatch):
     monkeypatch.setenv("AWS_ACCESS_KEY_ID", "prueba")
     monkeypatch.setenv("AWS_SECRET_ACCESS_KEY", "prueba")
     monkeypatch.setattr(config, "AWS_REGION", "us-east-1")
-    monkeypatch.setattr(avisos, "_sns", None)
+    aws_cliente.cache_clear()
     with moto.mock_aws():
         yield
-    avisos._sns = None
+    aws_cliente.cache_clear()
 
 
 def test_en_local_no_envia(monkeypatch):

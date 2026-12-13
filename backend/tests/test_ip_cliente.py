@@ -1,5 +1,5 @@
 """Límite de intentos de login con la IP real cuando hay CloudFront y ALB delante (AWS)."""
-from app import config
+from ecoraee_comun import config
 
 def test_ip_real_detras_de_cloudfront_y_alb(monkeypatch):
     from starlette.requests import Request

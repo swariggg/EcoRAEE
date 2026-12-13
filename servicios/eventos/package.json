@@ -1,0 +1,13 @@
+{
+  "name": "ecoraee-eventos",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Servicio de eventos de EcoRAEE Cloud: lee la cola SQS y manda el aviso por SNS",
+  "main": "index.js",
+  "scripts": { "start": "node index.js", "test": "node --test" },
+  "engines": { "node": ">=20" },
+  "dependencies": {
+    "@aws-sdk/client-sns": "^3.600.0",
+    "@aws-sdk/client-sqs": "^3.600.0"
+  }
+}

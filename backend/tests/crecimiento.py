@@ -5,8 +5,8 @@ Uso, con la API encendida en http://localhost:8000:
     python tests/crecimiento.py            # 2000 equipos nuevos
     python tests/crecimiento.py 5000       # otra cantidad
 
-Escribe datos de prueba en la base. Al terminar, vuelva a ejecutar 01_esquema, 02_datos y
-05_usuarios_demo para dejar la base de la demo como estaba.
+Escribe datos de prueba en la base. Al terminar, vuelva a ejecutar 01_DDL, 02_DML y
+12_usuarios_demo para dejar la base de la demo como estaba.
 """
 import json
 import sys

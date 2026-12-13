@@ -1,23 +1,16 @@
-import { api, ErrorApi, guardarSesion, sesion } from "./api.js?v=20261122k";
-import { icono, LOGO } from "./ilustraciones.js?v=20261122k";
-import { FOTOS } from "./historia.js?v=20261122k";
+import { api, ErrorApi, guardarSesion, sesion } from "./api.js?v=20261212g";
+import { icono, LOGO, NOMBRE } from "./ilustraciones.js?v=20261212g";
+import { FOTOS } from "./historia.js?v=20261212g";
 
 if (sesion()?.token) location.href = "index.html";
 
-document.getElementById("logo").innerHTML = LOGO.replace('class="logo"', 'width="34" height="34"');
+document.getElementById("logo").outerHTML = `${LOGO}${NOMBRE}`;
 document.getElementById("c-correo").insertAdjacentHTML("afterbegin", icono("correo"));
 document.getElementById("c-pass").insertAdjacentHTML("afterbegin", icono("candado"));
 // Fondo: la misma franja de fotos del inicio (dos copias para que el bucle no se corte). Es decorativa.
 const tarjetas = FOTOS.map((f, i) => `<figure class="hz-tarjeta hz-t${i + 1}"><div class="hz-foto"><img src="${f.src}" alt="" decoding="async"></div></figure>`).join("");
 document.getElementById("pista").innerHTML = tarjetas + tarjetas;
 document.querySelectorAll("#pista img").forEach((im) => im.addEventListener("error", () => im.closest(".hz-foto").classList.add("sin-foto"), { once: true }));
-
-// Fecha de hoy en la tarjeta blanca.
-const hoy = new Date();
-const mes = hoy.toLocaleDateString("es-EC", { month: "short" }).replace(".", "");
-document.getElementById("fecha").innerHTML = `<b>${mes.charAt(0).toUpperCase() + mes.slice(1)}</b><span>${hoy.getFullYear()}</span>`;
-const dia = hoy.toLocaleDateString("es-EC", { weekday: "long", day: "numeric", month: "long" });
-document.getElementById("dia").innerHTML = `${dia.charAt(0).toUpperCase() + dia.slice(1)}<br>Quito · UIDE`;
 
 const ver = document.getElementById("ver");
 const pass = document.getElementById("password");

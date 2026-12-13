@@ -48,9 +48,9 @@ A continuación, se muestran los pasos principales:
 
 Desde SQL Server Management Studio (SSMS), ejecutar los siguientes scripts:
 
-- `database/01_esquema.sql`
-- `database/02_datos.sql`
-- `database/05_usuarios_demo.sql`
+- `database/01_DDL.sql`
+- `database/02_DML.sql`
+- `database/12_usuarios_demo.sql`
 
 **2. Preparar el backend**
 
@@ -80,7 +80,7 @@ Una vez iniciado el servidor, ingresar desde el navegador a:
 
 El sistema incluye varias cuentas para probar las funciones de cada rol.
 
-Todas utilizan la misma contraseña: `EcoRaee2026!`.
+Todas utilizan la misma contraseña: `EcoRaee2026!` (solo para uso local de demostración; no se carga en AWS).
 
 | Correo electrónico | Rol |
 |---|---|

@@ -1,0 +1,66 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Description: >-
+  EcoRAEE Cloud - destino de la replicacion entre regiones del bucket de evidencias. Se crea en OTRA region (por ejemplo us-west-2)
+  ANTES de la pila principal; sus salidas (ReplicaBucketArn y ReplicaKmsKeyArn) se pasan como parametros a ecoraee-ecs.yaml.
+
+Resources:
+  ReplicaKey:
+    Type: AWS::KMS::Key
+    Properties:
+      Description: Llave de la copia de evidencias de EcoRAEE (region de replica)
+      EnableKeyRotation: true
+      KeyPolicy:
+        Version: "2012-10-17"
+        Statement:
+          - Sid: AdministracionDesdeLaCuenta
+            Effect: Allow
+            Principal: { AWS: !Sub "arn:aws:iam::${AWS::AccountId}:root" }
+            Action: kms:*
+            Resource: "*"
+      Tags: [{ Key: Project, Value: EcoRAEE }]
+  ReplicaBucket:
+    Type: AWS::S3::Bucket
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      BucketName: !Sub ecoraee-evidencias-replica-${AWS::AccountId}
+      VersioningConfiguration: { Status: Enabled }
+      OwnershipControls:
+        Rules: [{ ObjectOwnership: BucketOwnerEnforced }]
+      PublicAccessBlockConfiguration:
+        BlockPublicAcls: true
+        BlockPublicPolicy: true
+        IgnorePublicAcls: true
+        RestrictPublicBuckets: true
+      BucketEncryption:
+        ServerSideEncryptionConfiguration:
+          - ServerSideEncryptionByDefault:
+              SSEAlgorithm: aws:kms
+              KMSMasterKeyID: !GetAtt ReplicaKey.Arn
+            BucketKeyEnabled: true
+      LifecycleConfiguration:
+        Rules:
+          - Id: archivo-frio
+            Status: Enabled
+            Transitions: [{ StorageClass: GLACIER_IR, TransitionInDays: 90 }]
+            AbortIncompleteMultipartUpload: { DaysAfterInitiation: 7 }
+      Tags: [{ Key: Project, Value: EcoRAEE }]
+  ReplicaBucketPolicy:
+    Type: AWS::S3::BucketPolicy
+    Properties:
+      Bucket: !Ref ReplicaBucket
+      PolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Sid: SoloHTTPS
+            Effect: Deny
+            Principal: "*"
+            Action: s3:*
+            Resource: [!GetAtt ReplicaBucket.Arn, !Sub "${ReplicaBucket.Arn}/*"]
+            Condition: { Bool: { aws:SecureTransport: "false" } }
+
+Outputs:
+  ReplicaBucketArn:
+    Value: !GetAtt ReplicaBucket.Arn
+  ReplicaKmsKeyArn:
+    Value: !GetAtt ReplicaKey.Arn

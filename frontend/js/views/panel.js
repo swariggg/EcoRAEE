@@ -1,8 +1,10 @@
-// Inicio: portada con fotos que avanzan solas, cifras del rol, accesos rápidos y actividad reciente.
-import { api } from "../api.js?v=20261122k";
-import { icono } from "../ilustraciones.js?v=20261122k";
-import { esc, estado, fmt, tabla } from "../ui.js?v=20261122k";
-import { activarPortada, portadaHtml } from "../historia.js?v=20261122k";
+// Inicio: portada con carrusel de fondo, cifras del rol que se animan al verse, accesos rápidos y actividad reciente.
+import { api } from "../api.js?v=20261212g";
+import { icono } from "../ilustraciones.js?v=20261212g";
+import { esc, estado, fmt, tabla } from "../ui.js?v=20261212g";
+import { activarPortada, portadaHtml } from "../historia.js?v=20261212g";
+import { activarTooltips, revelar } from "../graficas.js?v=20261212g";
+import { activarDashboards, cargarAdmin, dashboardsHtml } from "./panel_admin.js?v=20261212g";
 
 // Botones de la portada según lo que cada rol hace más seguido.
 const PORTADA = {
@@ -49,31 +51,31 @@ const cifra = ({ valor, dec = 0, unidad = "", texto, enlace = "", ic = "disposit
 const pctDe = (a, b) => (Number(b) > 0 ? (Number(a) / Number(b)) * 100 : 0);
 
 export async function render(v, { rol }) {
-  const p = await api.get("/api/panel");
   const gen = rol === "GEN";
   const adm = rol === "ADM";
+  const [p, datosAdmin] = await Promise.all([api.get("/api/panel"), adm ? cargarAdmin() : null]);   // el administrador ve además los tableros
   const resumen = (lista = []) => ({ n: lista.reduce((a, f) => a + f.n, 0), kg: lista.reduce((a, f) => a + Number(f.kg || 0), 0),
     cerrados: lista.find((f) => f.estado_actual === "Cerrado")?.n || 0 });
 
   let fotos, cifras;
   if (gen) {
     const e = resumen(p.por_estado);
-    fotos = [{ palabra: "Entregar", valor: e.n, unidad: "equipos" }, { palabra: "Recuperar", valor: fmt.num(e.kg, 1), unidad: "kg" }, { palabra: "Cerrar", valor: e.cerrados, unidad: "con destino" }];
+    fotos = [{ palabra: "Entregar", valor: e.n, unidad: "equipos" }, { palabra: "Recuperar", valor: e.kg, dec: 1, unidad: "kg" }, { palabra: "Cerrar", valor: e.cerrados, unidad: "con destino" }];
     cifras = [cifra({ valor: p.solicitudes, texto: "solicitudes registradas", enlace: "#/solicitudes", ic: "solicitud" }),
       cifra({ valor: e.n, texto: "equipos entregados por usted", enlace: "#/dispositivos", ic: "dispositivo" }),
       cifra({ valor: e.kg, dec: 1, unidad: "kg", texto: "que no fueron a la basura", ic: "peso" }),
       cifra({ valor: e.cerrados, texto: "equipos con destino final", enlace: "#/dispositivos?estado=Cerrado", ic: "check", pct: pctDe(e.cerrados, e.n), barra: `${fmt.num(pctDe(e.cerrados, e.n), 0)} % de sus equipos` })];
   } else if (p.externo) {
     const e = resumen(p.por_estado);
-    fotos = [{ palabra: "Recibir", valor: e.n, unidad: "equipos" }, { palabra: "Confirmar", valor: p.por_confirmar, unidad: "pendientes" }, { palabra: "Renovar", valor: fmt.num(e.kg, 1), unidad: "kg" }];
+    fotos = [{ palabra: "Recibir", valor: e.n, unidad: "equipos" }, { palabra: "Confirmar", valor: p.por_confirmar, unidad: "pendientes" }, { palabra: "Renovar", valor: e.kg, dec: 1, unidad: "kg" }];
     cifras = [cifra({ valor: p.por_confirmar, texto: "equipos esperan que confirme la recepción", enlace: "#/transferencias", ic: "transferencia" }),
       rol === "REA" ? cifra({ valor: p.por_tratar, texto: "equipos esperan su tratamiento", enlace: "#/transferencias", ic: "reciclar" })
         : cifra({ valor: e.cerrados, texto: "entregas ya cerradas", ic: "check", pct: pctDe(e.cerrados, e.n), barra: `${fmt.num(pctDe(e.cerrados, e.n), 0)} % de lo asignado` }),
       cifra({ valor: e.n, texto: "equipos asignados a su organización", enlace: "#/dispositivos", ic: "dispositivo" }),
       cifra({ valor: e.kg, dec: 1, unidad: "kg", texto: "recibidos por su organización", ic: "peso" })];
   } else {
-    fotos = [{ palabra: "Registrar", valor: p.total_dispositivos, unidad: "equipos" }, { palabra: "Recuperar", valor: fmt.num(p.kg_recuperados, 1), unidad: "kg" },
-      { palabra: "Trazar", valor: `${fmt.num(p.trazabilidad_pct, 0)} %`, unidad: "cerrados" }];
+    fotos = [{ palabra: "Registrar", valor: p.total_dispositivos, unidad: "equipos" }, { palabra: "Recuperar", valor: p.kg_recuperados, dec: 1, unidad: "kg" },
+      { palabra: "Trazar", valor: p.trazabilidad_pct, unidad: "% cerrados" }];
     cifras = [cifra({ valor: p.total_dispositivos, texto: "equipos registrados", enlace: "#/dispositivos", ic: "dispositivo",
         pct: pctDe(p.en_inventario, p.total_dispositivos), barra: `${p.en_inventario} hoy en un centro de acopio` }),
       cifra({ valor: p.kg_recuperados, dec: 1, unidad: "kg", texto: "reutilizados o valorizados", ic: "reciclar",
@@ -87,7 +89,7 @@ export async function render(v, { rol }) {
   const atajos = (ATAJOS[rol] || []).map(([h, ic, t, s], i) =>
     `<a class="atajo" href="${h}" style="--i:${i}"><span class="ic">${icono(ic)}</span><span><b>${esc(t)}</b></span><span class="sub">${esc(s)}</span></a>`).join("");
   const actividad = p.ultimos_cambios ? `<section>
-      <div class="seccion-t"><h2>Últimos cambios de estado</h2><a class="btn texto" href="#/dispositivos">Ver equipos ${icono("flechaDer")}</a></div>
+      <div class="seccion-t"><h2>Últimos cambios de estado</h2><a class="btn texto" href="#/dispositivos">Ver equipos</a></div>
       ${tabla(p.ultimos_cambios, [
         { t: "Equipo", v: (f) => `<a href="#/dispositivos/${esc(f.id_dispositivo)}"><b>${esc(f.id_dispositivo)}</b></a>` },
         { t: "Nuevo estado", v: (f) => estado(f.estado_nuevo) },
@@ -98,29 +100,30 @@ export async function render(v, { rol }) {
         Cada equipo que entra aquí no termina en la basura.</p>
     </section>`;
 
-  v.innerHTML = `${portadaHtml({ cifras: fotos, acciones: (PORTADA[rol] || PORTADA.ADM).map(([href, texto, clase]) => ({ href, texto, clase })) })}
-    <div class="cinta" aria-hidden="true"><div>${Array(16).fill("<span>Cada equipo cuenta</span>").join("")}</div></div>
+  const hoy = new Date().toLocaleDateString("es-EC", { weekday: "long", day: "numeric", month: "long" });
+  const cabeceraAdmin = adm ? `<header class="adm-cab">
+      <div><p class="adm-fecha">${esc(hoy)}</p><h1>Centro de control</h1>
+        <p class="adm-sub">Cómo va la recuperación de equipos: operación, centros, destinos y seguridad en un solo lugar.</p>
+        <div class="adm-acciones">${PORTADA.ADM.map(([href, texto, clase]) => `<a class="btn ${clase || ""}" href="${href}">${esc(texto)}</a>`).join("")}</div></div>
+      <div class="adm-datos">
+        <a class="adm-dato ${p.alertas_abiertas ? "aviso" : ""}" href="#/alertas"><b data-contar="${p.alertas_abiertas}" data-dec="0">${p.alertas_abiertas}</b><span>alertas abiertas</span></a>
+        <a class="adm-dato" href="#/solicitudes?estado=Pendiente"><b data-contar="${p.solicitudes_pendientes}" data-dec="0">${p.solicitudes_pendientes}</b><span>solicitudes pendientes</span></a>
+        <a class="adm-dato" href="#/dispositivos"><b data-contar="${p.en_inventario}" data-dec="0">${p.en_inventario}</b><span>equipos en centros</span></a>
+      </div></header>` : "";
+  const portada = adm ? cabeceraAdmin : `${portadaHtml({ cifras: fotos, acciones: (PORTADA[rol] || PORTADA.ADM).map(([href, texto, clase]) => ({ href, texto, clase })) })}
+    <div class="cinta" aria-hidden="true"><div>${Array(16).fill("<span>Cada equipo cuenta</span>").join("")}</div></div>`;
+  v.innerHTML = `${portada}
     <section class="bloque-cifras" aria-labelledby="t-cifras">
       <div class="seccion-t"><h2 id="t-cifras">${gen ? "Su aporte" : p.externo ? "Su organización" : "El sistema hoy"}</h2></div>
-      <div class="cifras escalon">${cifras.map((c, i) => c.replace('class="cifra"', `style="--i:${i}" class="cifra"`)).join("")}</div>
+      <div class="cifras">${cifras.map((c, i) => c.replace('class="cifra"', `style="--i:${i}" class="cifra"`)).join("")}</div>
     </section>
+    ${adm ? dashboardsHtml(p, datosAdmin) : ""}
     <div class="inicio-dos">
       <section><div class="seccion-t"><h2>Accesos rápidos</h2></div><div class="atajos escalon">${atajos}</div></section>
       ${actividad}
     </div>`;
-  activarPortada(v);
-  contar(v);
-}
-
-// Animación de conteo de 0 al valor (900 ms, desaceleración cúbica).
-function contar(raiz) {
-  const els = raiz.querySelectorAll("[data-contar]");
-  if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-  const t0 = performance.now(), dur = 900;
-  const paso = (t) => {
-    const k = Math.min(1, (t - t0) / dur), e = 1 - (1 - k) ** 3;
-    els.forEach((el) => { el.textContent = fmt.num(Number(el.dataset.contar) * e, Number(el.dataset.dec)); });
-    if (k < 1 && raiz.isConnected) requestAnimationFrame(paso);
-  };
-  requestAnimationFrame(paso);
+  if (!adm) activarPortada(v);
+  activarTooltips();
+  if (adm) activarDashboards(v);
+  revelar(v, ".cifra, .ph, .adm-dato");
 }

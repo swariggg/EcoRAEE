@@ -28,3 +28,15 @@ docs/arquitectura-empresarial/**/*.pdf
 database/entregas/**/*.docx
 database/entregas/**/*.pdf
 database/entregas/**/*.zip
+# Playwright CLI output (may contain credentials)
+.playwright-cli/
+
+# Servicio Node de eventos
+node_modules/
+
+# Paquetes instalados en modo desarrollo y archivos subidos al probar
+*.egg-info/
+servicios/evidencias/uploads/
+
+# Datos exportados de SQL Server (usuarios y hashes): no subir
+database/postgres/03_datos.sql

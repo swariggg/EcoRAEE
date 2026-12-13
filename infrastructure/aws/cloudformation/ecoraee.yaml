@@ -13,7 +13,7 @@ Metadata:
       - Label: { default: "Aplicacion" }
         Parameters: [RepoUrl, RepoBranch, InstanceType, MinSize, DesiredCapacity, MaxSize]
       - Label: { default: "Base de datos" }
-        Parameters: [DbInstanceClass, EncryptDatabase]
+        Parameters: [DbInstanceClass, EncryptDatabase, BackupRetentionDays]
       - Label: { default: "Avisos y costos" }
         Parameters: [AvisosEmail, BudgetEmail, MonthlyBudgetUSD]
 
@@ -51,6 +51,12 @@ Parameters:
     Default: "true"
     AllowedValues: ["true", "false"]
     Description: Cifrado en reposo de RDS con la llave KMS del proyecto. Si la clase elegida no lo admite, use false.
+  BackupRetentionDays:
+    Type: Number
+    Default: 1
+    MinValue: 0
+    MaxValue: 35
+    Description: Dias de copias automaticas de RDS. El plan gratuito de AWS solo permite 1; con plan pagado pueden subirlo a 7.
   AvisosEmail:
     Type: String
     Default: ""
@@ -318,7 +324,7 @@ Resources:
       VPCSecurityGroups: [!Ref DbSecurityGroup]
       MasterUsername: !Sub "{{resolve:secretsmanager:${DbMasterSecret}:SecretString:username}}"
       MasterUserPassword: !Sub "{{resolve:secretsmanager:${DbMasterSecret}:SecretString:password}}"
-      BackupRetentionPeriod: 7
+      BackupRetentionPeriod: !Ref BackupRetentionDays
       CopyTagsToSnapshot: true
       DeletionProtection: false
       Tags: [{ Key: Project, Value: EcoRAEE }]
@@ -679,20 +685,18 @@ Resources:
               set -euo pipefail
               exec > >(tee -a /var/log/ecoraee-arranque.log) 2>&1
 
-              dnf install -y python3.11 python3.11-pip git jq unixODBC amazon-cloudwatch-agent
-              curl -fsSL https://packages.microsoft.com/config/rhel/9/prod.repo -o /etc/yum.repos.d/mssql-release.repo
-              ACCEPT_EULA=Y dnf install -y msodbcsql18
+              # La API corre en un contenedor Docker: la misma imagen que se usa en local (Dockerfile del repositorio).
+              dnf install -y docker git jq amazon-cloudwatch-agent
+              systemctl enable --now docker
 
-              useradd --system --create-home --home-dir /opt/ecoraee ecoraee || true
               git clone --depth 1 --branch ${RepoBranch} ${RepoUrl} /opt/ecoraee/app
-              python3.11 -m venv /opt/ecoraee/venv
-              /opt/ecoraee/venv/bin/pip install -q -r /opt/ecoraee/app/backend/requirements.txt
+              docker build -t ecoraee-api /opt/ecoraee/app
 
-              # Secretos: se leen de Secrets Manager con el rol de la EC2. Nada queda en el repositorio.
+              # Secretos: se leen de Secrets Manager con el rol de la EC2. Nada queda en el repositorio ni en la imagen.
               APP=$(aws secretsmanager get-secret-value --region ${AWS::Region} --secret-id ${DbAppSecret} --query SecretString --output text)
               JWT=$(aws secretsmanager get-secret-value --region ${AWS::Region} --secret-id ${JwtSecret} --query SecretString --output text)
               umask 077
-              cat > /opt/ecoraee/app/backend/.env <<EOF
+              cat > /opt/ecoraee/ecoraee.env <<EOF
               DB_SERVER=${DbHost},1433
               DB_NAME=EcoRaEE_CLOUD
               DB_TRUSTED=no
@@ -704,31 +708,21 @@ Resources:
               SNS_TOPIC_ARN=${AvisosTopic}
               PROXY_SALTOS=2
               EOF
-              mkdir -p /var/log/ecoraee /opt/ecoraee/app/backend/uploads
-              chown -R ecoraee:ecoraee /opt/ecoraee /var/log/ecoraee
 
-              cat > /etc/systemd/system/ecoraee-api.service <<'EOF'
-              [Unit]
-              Description=API EcoRAEE Cloud
-              After=network-online.target
-              [Service]
-              User=ecoraee
-              WorkingDirectory=/opt/ecoraee/app/backend
-              ExecStart=/opt/ecoraee/venv/bin/uvicorn app.main:app --host 0.0.0.0 --port 8000 --workers 2
-              Restart=always
-              StandardOutput=append:/var/log/ecoraee/api.log
-              StandardError=append:/var/log/ecoraee/api.log
-              [Install]
-              WantedBy=multi-user.target
-              EOF
-              systemctl daemon-reload
-              systemctl enable --now ecoraee-api
+              # --network host: el contenedor usa la red de la EC2 (puerto 8000 para el ALB y acceso al rol IAM
+              # para S3 y SNS). Los logs van directo a CloudWatch con el driver awslogs.
+              TOKEN=$(curl -s -X PUT http://169.254.169.254/latest/api/token -H "X-aws-ec2-metadata-token-ttl-seconds: 300")
+              INSTANCIA=$(curl -s -H "X-aws-ec2-metadata-token: $TOKEN" http://169.254.169.254/latest/meta-data/instance-id)
+              docker run -d --name ecoraee-api --restart always --network host \
+                --env-file /opt/ecoraee/ecoraee.env \
+                --log-driver awslogs --log-opt awslogs-region=${AWS::Region} \
+                --log-opt awslogs-group=${ApiLogGroup} --log-opt awslogs-stream=$INSTANCIA/api \
+                ecoraee-api uvicorn app.main:app --host 0.0.0.0 --port 8000 --workers 2
 
-              # CloudWatch: log de la API y del arranque, y memoria y disco como metricas.
+              # CloudWatch: log del arranque, y memoria y disco como metricas (el log de la API lo envia Docker).
               cat > /opt/aws/amazon-cloudwatch-agent/etc/amazon-cloudwatch-agent.json <<'EOF'
               {
                 "logs": {"logs_collected": {"files": {"collect_list": [
-                  {"file_path": "/var/log/ecoraee/api.log", "log_group_name": "${ApiLogGroup}", "log_stream_name": "{instance_id}/api"},
                   {"file_path": "/var/log/ecoraee-arranque.log", "log_group_name": "${ApiLogGroup}", "log_stream_name": "{instance_id}/arranque"}
                 ]}}},
                 "metrics": {"namespace": "EcoRAEE", "append_dimensions": {"AutoScalingGroupName": "${!aws:AutoScalingGroupName}"},

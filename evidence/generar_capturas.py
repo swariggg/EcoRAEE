@@ -1,6 +1,6 @@
 """Genera las capturas de pantalla de la sección 10.4 del PDF en evidence/segundo-avance/capturas.
 
-Requisitos: la API encendida en http://localhost:8000 con la base recién creada (01, 02 y 05), y
+Requisitos: la API encendida en http://localhost:8000 con la base recién creada (01_DDL, 02_DML y 12_usuarios_demo), y
     pip install playwright
     python -m playwright install chromium
 

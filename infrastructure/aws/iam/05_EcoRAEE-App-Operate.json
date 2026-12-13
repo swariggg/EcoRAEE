@@ -44,8 +44,7 @@
       "Sid": "EntrarPorSessionManagerSoloALaAPI",
       "Effect": "Allow",
       "Action": [
-        "ssm:StartSession",
-        "ssm:SendCommand"
+        "ssm:StartSession"
       ],
       "Resource": "arn:aws:ec2:us-east-1:ACCOUNT_ID:instance/*",
       "Condition": {
@@ -58,13 +57,10 @@
       "Sid": "DocumentosPermitidos",
       "Effect": "Allow",
       "Action": [
-        "ssm:StartSession",
-        "ssm:SendCommand"
+        "ssm:StartSession"
       ],
       "Resource": [
-        "arn:aws:ssm:us-east-1::document/AWS-StartPortForwardingSessionToRemoteHost",
-        "arn:aws:ssm:us-east-1::document/AWS-RunShellScript",
-        "arn:aws:ssm:us-east-1:ACCOUNT_ID:document/SSM-SessionManagerRunShell"
+        "arn:aws:ssm:us-east-1::document/AWS-StartPortForwardingSessionToRemoteHost"
       ]
     },
     {

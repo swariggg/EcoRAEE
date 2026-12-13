@@ -5,7 +5,7 @@ Lo que pide el PDF en `/math` (8.2 y 9.1): modelo de red, datasets, algoritmo, p
 | Entregable | Dónde está |
 |---|---|
 | Informe: reglas con lógica proposicional y tablas de verdad (RF-MD-01), conjuntos, relaciones y funciones (RF-MD-02), grafo, algoritmo y escenarios | Informe de Discreta en PDF, en esta carpeta |
-| Modelo de red G = (V, E) con capacidades (RF-MD-03) | Tablas `nodo`, `arista` y `escenario` de `database/01_esquema.sql`, con datos en `database/02_datos.sql` |
+| Modelo de red G = (V, E) con capacidades (RF-MD-03) | Tablas `nodo`, `arista` y `escenario` de `database/01_DDL.sql`, con datos en `database/02_DML.sql` |
 | Dataset | `dataset/red_pequena.csv` (validación manual) y `dataset/ESC-1.csv` a `ESC-5.csv`, exportados de la vista `vw_red` |
 | Algoritmo de flujo máximo y corte mínimo (RF-MD-04) | `backend/app/flujo.py` (Edmonds-Karp, el mismo que usa la API); `flujo_maximo.py` lo ejecuta sobre un CSV |
 | Lectura desde la base (CP-09) | `ejecutar_desde_bd.py` |

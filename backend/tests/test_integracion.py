@@ -1,25 +1,28 @@
 """Pruebas de integración: API + SQL Server real (Parte 4 del segundo avance).
 
-Requisitos: la base EcoRaEE_CLOUD creada con 01_esquema, 02_datos y 05_usuarios_demo,
+Requisitos: la base EcoRaEE_CLOUD creada con 01_DDL, 02_DML y 12_usuarios_demo,
 y el archivo backend/.env configurado. Ejecutar desde backend/:
     python -m pytest -v
 Las pruebas crean sus propios datos (solicitud, equipos y un centro de acopio de
 prueba con capacidad amplia), así que se pueden repetir sin que se llene el
 Acopio Campus Norte de la demo. Para dejar la base limpia antes de presentar,
-vuelva a ejecutar 01_esquema, 02_datos y 05_usuarios_demo.
+vuelva a ejecutar 01_DDL, 02_DML y 12_usuarios_demo.
 """
 import io
+import os
 import struct
 import uuid
 import zlib
 
-import pytest
+import httpx
 from fastapi.testclient import TestClient
 
 from app.main import app
 
 CLAVE = "EcoRaee2026!"
-c = TestClient(app)
+# Con ECORAEE_URL (p. ej. http://localhost:8000, el gateway de levantar_servicios.py) las mismas pruebas corren por HTTP
+# contra los servicios separados, cada uno con su usuario de SQL; sin ella, contra la API en un solo proceso.
+c = httpx.Client(base_url=os.environ["ECORAEE_URL"], timeout=60) if os.environ.get("ECORAEE_URL") else TestClient(app)
 _tokens: dict[str, str] = {}
 
 
@@ -69,7 +72,10 @@ def subir_evidencia(correo, **origen):
 def test_health_frontend_backend_bd():
     r = c.get("/api/health")
     assert r.status_code == 200
-    assert r.json()["base"] == "EcoRaEE_CLOUD"
+    assert r.json() == {"estado": "ok"}              # anónimo: sin versión ni nombre de la base
+    assert c.get("/api/health/detalle").status_code == 401
+    assert c.get("/api/health/detalle", headers=h(COO)).status_code == 403
+    assert c.get("/api/health/detalle", headers=h(ADM)).json()["base"] in ("EcoRaEE_CLOUD", "ecoraee")
     assert c.get("/").status_code == 200            # el frontend se sirve
 
 
@@ -431,3 +437,84 @@ def test_operador_registra_a_nombre_del_generador():
     r = c.post("/api/solicitudes", headers=h(OPE), json={"id_centro_destino": centro_prueba(), "id_usuario_generador": "U-COO1",
                "dispositivos": [{"id_categoria": "CAT-CEL", "id_marca": "M-SAM", "peso_kg": 0.2}]})
     assert r.status_code == 400
+
+
+def test_ficha_marca_cuales_evidencias_son_foto():
+    """La ficha del equipo indica el tipo de archivo: solo las fotos (JPG/PNG) reemplazan el dibujo."""
+    r = subir_evidencia(COO, id_movimiento="MOV-001")
+    assert r.status_code == 201, r.text
+    ficha = c.get("/api/dispositivos/DSP-001", headers=h(COO)).json()
+    nueva = next(e for e in ficha["evidencias"] if e["id_evidencia"] == r.json()["id_evidencia"])
+    assert nueva["es_imagen"] is True and nueva["archivo_local"] is True and "url_s3" not in nueva
+
+
+def test_modelos_registrados_y_aviso_de_serie_repetida():
+    """La lista desplegable usa los modelos ya registrados; la serie repetida se avisa antes de guardar."""
+    d = c.get("/api/dispositivos/DSP-001", headers=h(COO)).json()
+    modelos = c.get(f"/api/dispositivos/modelos?id_marca={d['id_marca']}", headers=h(COO)).json()
+    assert d["modelo"] in modelos and modelos == sorted(modelos)
+    if d["numero_serie"]:
+        r = c.get("/api/dispositivos/serie-existe", params={"serie": d["numero_serie"]}, headers=h(COO)).json()
+        assert r == {"existe": True, "id_dispositivo": "DSP-001"}
+        assert c.get("/api/dispositivos/serie-existe", params={"serie": d["numero_serie"], "excepto": "DSP-001"}, headers=h(COO)).json()["existe"] is False
+    assert c.get("/api/dispositivos/serie-existe", params={"serie": "NO-EXISTE-XYZ"}, headers=h(COO)).json()["existe"] is False
+
+
+def test_tablero_kg_gestionados_por_mes():
+    t = c.get("/api/indicadores/tablero", headers=h(COO)).json()
+    assert t["por_periodo"], "debe haber al menos un mes"
+    assert sum(p["n_registrados"] for p in t["por_periodo"]) == sum(x["n"] for x in t["por_estado"])
+    assert all(p["kg_gestionados"] <= p["kg_registrados"] or p["periodo"] for p in t["por_periodo"])
+
+
+def test_externos_y_generadores_no_ven_equipos_ajenos_en_centros():
+    """Hallazgo de auditoría: la ficha de centro respeta RNF-10 (inventario filtrado, sin kg del centro)."""
+    todo = c.get("/api/centros/C-NOR", headers=h(COO)).json()
+    assert todo["inventario"] and todo["kg_en_centro"] is not None
+    for rol_ in (GEN, REA, BEN):
+        vista = c.get("/api/centros/C-NOR", headers=h(rol_)).json()
+        assert len(vista["inventario"]) < len(todo["inventario"]) and vista["kg_en_centro"] is None
+        assert all(f["kg_en_centro"] is None for f in c.get("/api/centros", headers=h(rol_)).json())
+    assert all(f["kg_en_centro"] is not None for f in c.get("/api/centros", headers=h(COO)).json())
+
+
+def test_serie_existe_no_revela_ids_a_externos():
+    d = c.get("/api/dispositivos/DSP-001", headers=h(COO)).json()
+    if d["numero_serie"]:
+        r = c.get("/api/dispositivos/serie-existe", params={"serie": d["numero_serie"]}, headers=h(GEN)).json()
+        assert r == {"existe": True, "id_dispositivo": None}
+
+
+def test_subida_enorme_se_rechaza_por_content_length():
+    r = c.post("/api/evidencias", headers=h(COO), content=b"x" * (7 * 1024 * 1024))
+    assert r.status_code == 413
+
+
+
+def test_login_tarda_parecido_exista_o_no_el_correo():
+    """Auditoría: un correo inexistente también gasta bcrypt, así que el tiempo no delata qué cuentas existen."""
+    import time
+    def mide(correo):
+        t = time.perf_counter(); r = c.post("/api/auth/login", json={"correo": correo, "password": "mala-clave-1"}); return r, time.perf_counter() - t
+    r1, t_inexistente = mide(f"nadie-{uuid.uuid4().hex[:6]}@ecoraee.test")
+    r2, t_inactivo = mide("tec2@ecoraee.test")
+    assert r1.status_code == r2.status_code == 401 and r1.json()["detalle"] == r2.json()["detalle"]
+    assert t_inexistente > 0.05 and t_inactivo > 0.05      # sin la simulación respondería en pocos milisegundos
+
+
+def test_busqueda_de_dispositivos_por_marca_categoria_y_varias_palabras():
+    todos_ = c.get("/api/dispositivos", headers=h(COO)).json()
+    assert todos_
+    marca = next(d["nombre_marca"] for d in todos_ if d["nombre_marca"])
+    por_marca = c.get("/api/dispositivos", headers=h(COO), params={"q": marca.lower()}).json()
+    assert por_marca and all(marca.lower() in d["nombre_marca"].lower() or marca.lower() in (d["modelo"] or "").lower()
+                             or marca.lower() in (d["nombre_categoria"] or "").lower() for d in por_marca)
+    ejemplo = por_marca[0]
+    # Varias palabras: marca + categoría del mismo equipo; todas deben coincidir
+    dos = c.get("/api/dispositivos", headers=h(COO), params={"q": f"{ejemplo['nombre_marca']} {ejemplo['nombre_categoria']}"}).json()
+    assert ejemplo["id_dispositivo"] in [d["id_dispositivo"] for d in dos]
+    assert all(d["nombre_marca"] == ejemplo["nombre_marca"] or ejemplo["nombre_marca"] in (d["modelo"] or "") for d in dos)
+    assert c.get("/api/dispositivos", headers=h(COO), params={"q": "zzzNoExiste"}).json() == []
+    # Un generador solo encuentra entre sus propios equipos
+    propios = {d["id_dispositivo"] for d in c.get("/api/dispositivos", headers=h(GEN)).json()}
+    assert {d["id_dispositivo"] for d in c.get("/api/dispositivos", headers=h(GEN), params={"q": marca}).json()} <= propios

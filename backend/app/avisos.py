@@ -6,18 +6,10 @@ Si SNS falla, el cierre del dispositivo igual queda guardado: el aviso es inform
 """
 import logging
 
-from . import config
+from ecoraee_comun import config
+from ecoraee_comun.aws import cliente
 
 log = logging.getLogger("ecoraee.avisos")
-_sns = None
-
-
-def _cliente():
-    global _sns
-    if _sns is None:
-        import boto3                         # solo hace falta en AWS
-        _sns = boto3.client("sns", region_name=config.AWS_REGION or None)
-    return _sns
 
 
 def enviar(asunto: str, mensaje: str) -> bool:
@@ -25,19 +17,28 @@ def enviar(asunto: str, mensaje: str) -> bool:
     if not config.SNS_TOPIC_ARN:
         return False
     try:
-        _cliente().publish(TopicArn=config.SNS_TOPIC_ARN, Subject=asunto[:100], Message=mensaje)
+        cliente("sns").publish(TopicArn=config.SNS_TOPIC_ARN, Subject=asunto[:100], Message=mensaje)
         return True
     except Exception:                         # noqa: BLE001  el aviso nunca rompe la operación
         log.exception("No se pudo enviar el aviso SNS")
         return False
 
 
+def nombre_de(usuario: dict) -> str:
+    return " ".join(x for x in (usuario.get("nombres"), usuario.get("apellidos")) if x) or usuario.get("id_usuario")
+
+
+def categoria_de(d: dict) -> str:
+    return d.get("nombre_categoria") or d.get("id_categoria") or "-"
+
+
 def dispositivo_cerrado(d: dict, usuario: dict) -> bool:
+    """Aviso directo por SNS: lo usa el modo de una sola pieza (local o EVENTOS_TOPIC_ARN vacío)."""
     return enviar(
         f"EcoRAEE: trazabilidad cerrada de {d['id_dispositivo']}",
         "Se cerró la trazabilidad de un dispositivo en EcoRAEE Cloud.\n\n"
         f"Dispositivo: {d['id_dispositivo']}\n"
-        f"Categoría: {d.get('nombre_categoria') or d.get('id_categoria') or '-'}\n"
+        f"Categoría: {categoria_de(d)}\n"
         f"Estado: {d.get('estado_actual')}\n"
-        f"Cerrado por: {' '.join(x for x in (usuario.get('nombres'), usuario.get('apellidos')) if x) or usuario.get('id_usuario')}\n",
+        f"Cerrado por: {nombre_de(usuario)}\n",
     )

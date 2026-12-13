@@ -7,9 +7,9 @@ from typing import Literal, Optional
 from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
 from fastapi.responses import Response
 
-from .. import almacen, config
-from ..db import ejecutar, get_db, siguiente_id, todos, transaccion, uno
-from ..seguridad import EXTERNOS, OPERAN, requiere
+from ecoraee_comun import almacen, config
+from ecoraee_comun.db import ejecutar, get_db, siguiente_id, todos, transaccion, uno
+from ecoraee_comun.seguridad import EXTERNOS, OPERAN, puede_ver_evidencia, requiere
 
 # El administrador no opera (6.1), por eso no sube evidencias; sí puede consultarlas.
 SUBEN = ("OPE", "TEC", "COO", "REA", "BEN")
@@ -20,7 +20,7 @@ FIRMAS = {b"\xff\xd8\xff": "image/jpeg", b"\x89PNG": "image/png", b"%PDF": "appl
 
 SQL_EVI = """SELECT ev.id_evidencia, ev.id_transferencia, ev.id_evaluacion, ev.id_movimiento, ev.tipo_documento,
        ev.nivel_acceso, ev.fecha_carga, ev.hash_sha256, ev.url_s3, ev.id_usuario_carga,
-       u.nombres + ' ' + u.apellidos AS cargado_por,
+       CONCAT(u.nombres, ' ', u.apellidos) AS cargado_por,
        COALESCE(t.id_dispositivo, e.id_dispositivo, m.id_dispositivo) AS id_dispositivo,
        de.id_organizacion AS org_destino
 FROM evidencia ev JOIN usuario u ON u.id_usuario = ev.id_usuario_carga
@@ -30,21 +30,11 @@ LEFT JOIN movimiento m ON m.id_movimiento = ev.id_movimiento
 LEFT JOIN destino de ON de.id_destino = t.id_destino"""
 
 
-def _puede_ver(ev: dict, u: dict) -> bool:
-    """RN-07: las evidencias restringidas solo las ven el coordinador, el administrador y quien las subió."""
-    if ev["id_usuario_carga"] == u["id_usuario"]:
-        return True
-    # RNF-10: una entidad externa solo ve las evidencias de las entregas a su organización.
-    if u["id_rol"] in EXTERNOS:
-        return ev["org_destino"] == u["id_organizacion"] and ev["nivel_acceso"] == "Interno"
-    return ev["nivel_acceso"] == "Interno" or u["id_rol"] == "COO"
-
-
 @router.get("")
 def listar(cn=Depends(get_db), u: dict = Depends(requiere(*OPERAN))):
     filas = todos(cn, SQL_EVI + " ORDER BY ev.fecha_carga DESC")
     return [dict(f, archivo_local=almacen.tiene_archivo(f["url_s3"]), url_s3=None, org_destino=None)
-            for f in filas if _puede_ver(f, u)]
+            for f in filas if puede_ver_evidencia(f, u)]
 
 
 @router.post("", status_code=201)
@@ -93,7 +83,7 @@ def descargar(id: str, cn=Depends(get_db), u: dict = Depends(requiere(*OPERAN)))
     ev = uno(cn, SQL_EVI + " WHERE ev.id_evidencia = ?", id)
     if not ev:
         raise HTTPException(404, "Evidencia no encontrada.")
-    if not _puede_ver(ev, u):
+    if not puede_ver_evidencia(ev, u):
         raise HTTPException(403, "RN-07: evidencia restringida.")
     if not almacen.tiene_archivo(ev["url_s3"]):
         raise HTTPException(404, "Esta evidencia es un dato de ejemplo y no tiene archivo cargado.")

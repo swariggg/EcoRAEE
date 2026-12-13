@@ -19,13 +19,13 @@ Estados: **Cumple**, **Parcial** (existe pero falta una parte) y **Pendiente**.
 
 | Objetivo | Requisito | Componente | Prueba | Evidencia | Estado |
 |---|---|---|---|---|---|
-| OE-BD | RF-BD-01 Modelos EER, lógico y físico | `database/diagramas/`, `01_esquema.sql` | Revisión del modelo | Diagramas EER y lógico | Cumple |
-| OE-BD | RF-BD-02 Tablas, claves y restricciones | `01_esquema.sql` (PK, FK, CHECK, UNIQUE, DEFAULT) | CP-02, CP-04 | `pruebas_sql.txt` (INT-PK, INT-FK, INT-CHECK) | Cumple |
+| OE-BD | RF-BD-01 Modelos EER, lógico y físico | `database/diagramas/`, `01_DDL.sql` | Revisión del modelo | Diagramas EER y lógico | Cumple |
+| OE-BD | RF-BD-02 Tablas, claves y restricciones | `01_DDL.sql` (PK, FK, CHECK, UNIQUE, DEFAULT) | CP-02, CP-04 | `pruebas_sql.txt` (INT-PK, INT-FK, INT-CHECK) | Cumple |
 | OE-BD | RF-BD-03 3FN | Diccionario y normalización (`database/entregas/`) | Revisión del documento | Documento de base de datos | Cumple |
-| OE-BD | RF-BD-04 Consultas, vistas y joins | `04_consultas.sql`, `tercer_avance/05_vistas.sql` | Ejecución de los scripts | Salida de los scripts | Cumple |
-| OE-BD | RF-BD-05 Procedimientos y triggers | `tercer_avance/06_programables.sql`, `07_triggers.sql` | CP-03, reglas RN-01 a RN-08 | `pruebas_sql.txt` | Cumple |
-| OE-BD | RF-BD-06 Índices antes y después | `09_indices.sql` | CP-06 | `indices.txt` | Cumple |
-| OE-BD | RF-BD-07 ACID, concurrencia y recuperación | `tercer_avance/08_transacciones.sql`, procedimientos con UPDLOCK | CP-05 | `pruebas_sql.txt` (CP-05), `test_rollback_centro_lleno` | Cumple |
+| OE-BD | RF-BD-04 Consultas, vistas y joins | `04_consultas.sql`, `05_vistas.sql` | Ejecución de los scripts | Salida de los scripts | Cumple |
+| OE-BD | RF-BD-05 Procedimientos y triggers | `06_programables.sql`, `07_triggers.sql` | CP-03, reglas RN-01 a RN-08 | `pruebas_sql.txt` | Cumple |
+| OE-BD | RF-BD-06 Índices antes y después | `09_optimizacion.sql` | CP-06 | `indices.txt` | Cumple |
+| OE-BD | RF-BD-07 ACID, concurrencia y recuperación | `08_transacciones.sql`, procedimientos con UPDLOCK | CP-05 | `pruebas_sql.txt` (CP-05), `test_rollback_centro_lleno` | Cumple |
 
 ## Matemática Discreta
 
@@ -35,7 +35,7 @@ Estados: **Cumple**, **Parcial** (existe pero falta una parte) y **Pendiente**.
 | OE-MD | RF-MD-02 Conjuntos, relaciones y funciones | Informe de Discreta; catálogos de estados, categorías y destinos | Revisión del informe | Informe de Discreta (matrices de K y T, cerradura T*) | Cumple: guardar el PDF del informe en `math/` |
 | OE-MD | RF-MD-03 Grafo dirigido con capacidades | Tablas `nodo` y `arista`; `math/dataset/`; `math/ejecutar_desde_bd.py` | CP-09 | Captura 10; `math/resultados/resultados.txt` | Cumple |
 | OE-MD | RF-MD-04 Flujo máximo, corte mínimo y cuellos de botella | `backend/app/flujo.py` (Edmonds-Karp), `math/flujo_maximo.py` | CP-07, CP-08, `math/tests/test_flujo.py` | `math/resultados/`; `pruebas_sql.txt`; capturas 10 y 11 | Cumple |
-| OE-MD | RF-MD-05 Dos escenarios o más | 5 escenarios en `02_datos.sql` (140 a 180 kg) | CP-08 | Selector de escenarios en Red e Indicadores | Cumple |
+| OE-MD | RF-MD-05 Dos escenarios o más | 5 escenarios en `02_DML.sql` (140 a 180 kg) | CP-08 | Selector de escenarios en Red e Indicadores | Cumple |
 
 ## Arquitectura en la Nube
 

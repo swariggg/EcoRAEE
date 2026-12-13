@@ -7,9 +7,9 @@ from typing import Optional
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 
-from ..db import ejecutar, get_db, siguiente_id, todos, transaccion, uno
+from ecoraee_comun.db import ejecutar, get_db, siguiente_id, todos, transaccion, uno
 from ..flujo import edmonds_karp
-from ..seguridad import INTERNOS, requiere
+from ecoraee_comun.seguridad import INTERNOS, requiere
 
 router = APIRouter(prefix="/api/red", tags=["Red y flujo máximo"])
 
@@ -46,8 +46,9 @@ def listar(cn=Depends(get_db), _: dict = Depends(requiere(*INTERNOS))):
     return todos(cn, """SELECT e.*, (SELECT COUNT(*) FROM arista a WHERE a.id_escenario = e.id_escenario) AS n_aristas,
                                ult.nro_ejecucion AS ultima_ejecucion, ult.flujo_maximo_kg, ult.fecha_ejecucion
                         FROM escenario e
-                        OUTER APPLY (SELECT TOP 1 r.nro_ejecucion, r.flujo_maximo_kg, r.fecha_ejecucion FROM resultado r
-                                     WHERE r.id_escenario = e.id_escenario ORDER BY r.nro_ejecucion DESC) ult
+                        LEFT JOIN (SELECT r.id_escenario, r.nro_ejecucion, r.flujo_maximo_kg, r.fecha_ejecucion,
+                                          ROW_NUMBER() OVER (PARTITION BY r.id_escenario ORDER BY r.nro_ejecucion DESC) AS fila
+                                   FROM resultado r) ult ON ult.id_escenario = e.id_escenario AND ult.fila = 1
                         ORDER BY e.id_escenario""")
 
 
@@ -71,6 +72,11 @@ def ver(id: str, cn=Depends(get_db), _: dict = Depends(requiere(*INTERNOS))):
     return _detalle(cn, id)
 
 
+def _insertar_arista(cn, id: str, nro: int, origen: str, destino: str, capacidad: Decimal):
+    ejecutar(cn, "INSERT INTO arista (id_escenario, nro_arista, id_nodo_origen, id_nodo_destino, capacidad_kg) VALUES (?, ?, ?, ?, ?)",
+             id, nro, origen, destino, capacidad)
+
+
 def _guardar_aristas(cn, id: str, aristas: list[Arista]):
     vistos = set()
     for i, a in enumerate(aristas, start=1):
@@ -78,8 +84,7 @@ def _guardar_aristas(cn, id: str, aristas: list[Arista]):
         if par in vistos:
             raise HTTPException(422, f"La arista {par[0]} -> {par[1]} está repetida.")
         vistos.add(par)
-        ejecutar(cn, "INSERT INTO arista (id_escenario, nro_arista, id_nodo_origen, id_nodo_destino, capacidad_kg) VALUES (?, ?, ?, ?, ?)",
-                 id, i, a.id_nodo_origen, a.id_nodo_destino, a.capacidad_kg)
+        _insertar_arista(cn, id, i, a.id_nodo_origen, a.id_nodo_destino, a.capacidad_kg)
 
 
 @router.post("/escenarios", status_code=201)
@@ -120,8 +125,7 @@ def actualizar(id: str, d: Escenario, cn=Depends(get_db), _: dict = Depends(requ
                              a.capacidad_kg, id, actuales[par])
                 else:
                     siguiente += 1
-                    ejecutar(cn, "INSERT INTO arista (id_escenario, nro_arista, id_nodo_origen, id_nodo_destino, capacidad_kg) VALUES (?, ?, ?, ?, ?)",
-                             id, siguiente, par[0], par[1], a.capacidad_kg)
+                    _insertar_arista(cn, id, siguiente, par[0], par[1], a.capacidad_kg)
     return _detalle(cn, id)
 
 

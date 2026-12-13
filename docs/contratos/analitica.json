@@ -1,0 +1,111 @@
+{
+ "GET /api/alertas": {
+  "parametros": [],
+  "cuerpo": {}
+ },
+ "POST /api/alertas/{id}/atender": {
+  "parametros": [
+   "path:id*"
+  ],
+  "cuerpo": {}
+ },
+ "GET /api/auditoria": {
+  "parametros": [
+   "query:limite",
+   "query:tabla"
+  ],
+  "cuerpo": {}
+ },
+ "GET /api/indicadores": {
+  "parametros": [
+   "query:periodo"
+  ],
+  "cuerpo": {}
+ },
+ "POST /api/indicadores/calcular": {
+  "parametros": [
+   "query:periodo"
+  ],
+  "cuerpo": {}
+ },
+ "GET /api/indicadores/tablero": {
+  "parametros": [
+   "query:escenario"
+  ],
+  "cuerpo": {}
+ },
+ "GET /api/panel": {
+  "parametros": [],
+  "cuerpo": {}
+ },
+ "GET /api/red/escenarios": {
+  "parametros": [],
+  "cuerpo": {}
+ },
+ "POST /api/red/escenarios": {
+  "parametros": [],
+  "cuerpo": {
+   "tipo": "application/json",
+   "campos": [
+    "aristas",
+    "copiar_de",
+    "descripcion",
+    "id_nodo_fuente",
+    "id_nodo_sumidero",
+    "nombre_escenario",
+    "periodo"
+   ],
+   "obligatorios": [
+    "aristas",
+    "nombre_escenario"
+   ]
+  }
+ },
+ "DELETE /api/red/escenarios/{id}": {
+  "parametros": [
+   "path:id*"
+  ],
+  "cuerpo": {}
+ },
+ "GET /api/red/escenarios/{id}": {
+  "parametros": [
+   "path:id*"
+  ],
+  "cuerpo": {}
+ },
+ "PUT /api/red/escenarios/{id}": {
+  "parametros": [
+   "path:id*"
+  ],
+  "cuerpo": {
+   "tipo": "application/json",
+   "campos": [
+    "aristas",
+    "copiar_de",
+    "descripcion",
+    "id_nodo_fuente",
+    "id_nodo_sumidero",
+    "nombre_escenario",
+    "periodo"
+   ],
+   "obligatorios": [
+    "aristas",
+    "nombre_escenario"
+   ]
+  }
+ },
+ "POST /api/red/escenarios/{id}/ejecutar": {
+  "parametros": [
+   "path:id*"
+  ],
+  "cuerpo": {}
+ },
+ "GET /api/red/nodos": {
+  "parametros": [],
+  "cuerpo": {}
+ },
+ "GET /api/red/oferta": {
+  "parametros": [],
+  "cuerpo": {}
+ }
+}

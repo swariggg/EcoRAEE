@@ -1,0 +1,17 @@
+# Solo backend/, frontend/ y librerias/ entran en la imagen; lo demás se deja fuera.
+.git
+**/.venv
+**/venv
+**/__pycache__
+**/*.pyc
+**/.pytest_cache
+backend/.env
+.env
+backend/uploads/*
+backend/tests
+database
+docs
+evidence
+infrastructure
+innovation
+math

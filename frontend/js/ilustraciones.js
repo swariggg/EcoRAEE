@@ -23,6 +23,7 @@ const P = {
   mas: '<path d="M12 5v14M5 12h14"/>',
   editar: '<path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/>',
   borrar: '<path d="M3 6h18M8 6V4h8v2M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/>',
+  info: '<circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/>',
   cerrar: '<path d="M18 6L6 18M6 6l12 12"/>',
   correo: '<rect x="2" y="4" width="20" height="16" rx="3"/><path d="M22 7l-10 6L2 7"/>',
   candado: '<rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>',
@@ -51,13 +52,11 @@ export function icono(nombre, clase = "i") {
   return `<svg class="${clase}" viewBox="0 0 24 24" aria-hidden="true">${P[nombre] || ""}</svg>`;
 }
 
-export const LOGO = `<svg class="logo" viewBox="0 0 48 48" aria-hidden="true">
-  <rect width="48" height="48" rx="14" fill="#910048"/>
-  <path d="M14 31h20l-2 6H16z" fill="#FCEEF4"/>
-  <path d="M24 31v-7" stroke="#FCEEF4" stroke-width="3" stroke-linecap="round"/>
-  <path d="M24 24c-1-5-6-8-11-7 0 5 5 8 11 7z" fill="#F6D5E3"/>
-  <path d="M24 22c1-5 6-8 11-7 0 5-5 8-11 7z" fill="#EBB0C9"/>
-</svg>`;
+// Logo de EcoRAEE: laptop con la órbita de reciclaje. Es una máscara (assets/img/logo-marca.png),
+// así toma el color del texto que la rodea y se ve bien en fondo claro, oscuro o azul.
+export const LOGO = `<span class="logo" aria-hidden="true"></span>`;
+// Nombre con los colores del logo, ajustados para que se lean (contraste AA).
+export const NOMBRE = `<b class="nombre-eco"><span class="eco">Eco</span>RAEE</b>`;
 
 // Ilustración del panel: equipos que vuelven a la vida (estilo de la referencia 3)
 export const HERO = `<svg class="ilustracion" viewBox="0 0 420 230" aria-hidden="true">

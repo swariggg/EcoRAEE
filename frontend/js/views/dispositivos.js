@@ -1,8 +1,8 @@
-import { api, catalogo } from "../api.js?v=20261122k";
-import { asignarDestino, evaluar, mover, subirEvidencia, verEvidencia } from "../acciones.js?v=20261122k";
-import { icono, iconoCategoria } from "../ilustraciones.js?v=20261122k";
-import { confirmar, enlazarTabla, esc, estado, fmt, formulario, mostrarError, tabla, toast, vacio } from "../ui.js?v=20261122k";
-import { CAMPOS_DISP, enlazarMarcas, enlazarPeso, unidadesPeso } from "./solicitudes.js?v=20261122k";
+import { api, catalogo } from "../api.js?v=20261212g";
+import { archivoEvidencia, asignarDestino, evaluar, mover, subirEvidencia, verEvidencia } from "../acciones.js?v=20261212g";
+import { icono, iconoCategoria } from "../ilustraciones.js?v=20261212g";
+import { confirmar, enlazarTabla, esc, estado, fmt, formulario, mostrarError, tabla, toast, vacio } from "../ui.js?v=20261212g";
+import { CAMPOS_DISP, enlazarMarcas, enlazarPeso, unidadesPeso } from "./solicitudes.js?v=20261212g";
 
 const ESTADOS = ["Registrado", "Recolectado", "Evaluado", "Reacondicionamiento", "Asignado", "Reciclaje", "Valorizado", "Disposicion", "Cerrado"];
 const POR_PAGINA = 120;
@@ -45,7 +45,7 @@ export async function render(v, ctx) {
       ${sel("categoria", cats, "id_categoria", "nombre_categoria", "Todas las categorías")}
       ${ctx.rol !== "GEN" ? sel("centro", centros, "id_centro", "nombre_centro", "Todos los centros") : ""}
       ${sel("clasificacion", clas, "nombre_clasificacion", "nombre_clasificacion", "Cualquier clasificación")}
-      <input data-f="q" placeholder="Código, QR, serie…" value="${esc(p.get("q") || "")}" aria-label="Buscar">
+      <input data-f="q" placeholder="Código, marca, modelo, serie…" value="${esc(p.get("q") || "")}" aria-label="Buscar">
       ${q.toString() ? '<a class="btn secundario chico" href="#/dispositivos">Limpiar</a>' : ""}</div>
     <div id="lista">${modo === "tarjetas" ? tarjetas(filas) : tabla(filas, [
       { t: "Equipo", v: (d) => `<b>${esc(d.id_dispositivo)}</b><div class="small muted mono">${esc(d.codigo_qr)}</div>` },
@@ -160,6 +160,18 @@ async function detalle(v, ctx) {
         { t: "Fecha", v: (x) => fmt.fechaHora(x.fecha_carga) }], { vacioTexto: "Sin evidencias.", acciones: (x) => `<button class="btn suave chico" data-ver="${esc(x.id_evidencia)}">${icono("bajar")}Ver</button>` })}</div>` : ""}`;
 
   const recargar = () => ctx.refrescar();
+  // Si el equipo tiene una foto como evidencia (JPG o PNG, no PDF), la última reemplaza el dibujo de la categoría.
+  const foto = (d.evidencias || []).filter((x) => x.es_imagen && x.archivo_local).at(-1);
+  if (foto) {
+    archivoEvidencia(foto.id_evidencia).then((blob) => {
+      const caja = v.querySelector(".ficha .foto");
+      if (!caja || !v.isConnected) return;
+      const img = new Image();
+      img.className = "foto-evidencia"; img.alt = `Foto de ${d.nombre_categoria} ${id}`;
+      img.src = URL.createObjectURL(blob);
+      caja.replaceChildren(img);
+    }).catch(() => { /* sin permiso o sin archivo: se queda el dibujo */ });
+  }
   const acciones = {
     editar: async () => {
       const [cats, marcas, unidades] = await Promise.all([catalogo("/api/catalogos/categorias"), catalogo("/api/catalogos/marcas"), unidadesPeso()]);
