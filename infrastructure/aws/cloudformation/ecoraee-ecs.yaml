@@ -1320,6 +1320,7 @@ Resources:
             - { Name: AWS_REGION, Value: !Ref "AWS::Region" }
             - { Name: PROXY_SALTOS, Value: "2" }
             - { Name: EVENTOS_TOPIC_ARN, Value: !Ref EventosTopic }
+            - { Name: EVIDENCE_BUCKET, Value: !Ref EvidenceBucket }
           Secrets:
             - { Name: DB_USER, ValueFrom: !Sub "${DbOperacionSecret}:username::" }
             - { Name: DB_PASSWORD, ValueFrom: !Sub "${DbOperacionSecret}:password::" }
