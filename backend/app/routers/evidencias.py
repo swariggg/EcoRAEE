@@ -20,7 +20,7 @@ FIRMAS = {b"\xff\xd8\xff": "image/jpeg", b"\x89PNG": "image/png", b"%PDF": "appl
 
 SQL_EVI = """SELECT ev.id_evidencia, ev.id_transferencia, ev.id_evaluacion, ev.id_movimiento, ev.tipo_documento,
        ev.nivel_acceso, ev.fecha_carga, ev.hash_sha256, ev.url_s3, ev.id_usuario_carga,
-       u.nombres + ' ' + u.apellidos AS cargado_por,
+       CONCAT(u.nombres, ' ', u.apellidos) AS cargado_por,
        COALESCE(t.id_dispositivo, e.id_dispositivo, m.id_dispositivo) AS id_dispositivo,
        de.id_organizacion AS org_destino
 FROM evidencia ev JOIN usuario u ON u.id_usuario = ev.id_usuario_carga

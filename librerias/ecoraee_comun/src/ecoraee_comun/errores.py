@@ -3,13 +3,19 @@ respuestas JSON claras en español: {"detalle": "...", "codigo": ...}."""
 import logging
 import re
 
-import pyodbc
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import FileResponse, JSONResponse
 from starlette.exceptions import HTTPException
 
 from . import config
+
+if config.DB_ENGINE == "postgres":
+    import psycopg
+    ErrorBD = psycopg.Error
+else:
+    import pyodbc
+    ErrorBD = pyodbc.Error
 
 log = logging.getLogger("ecoraee")
 PAGINA_ERROR = config.FRONTEND_DIR / "error.html"
@@ -25,7 +31,7 @@ RESTRICCIONES = {
 _NUM = re.compile(r"\((\d+)\)\s*\(SQL")
 
 
-def _mensaje_sql(exc: pyodbc.Error) -> tuple[int | None, str]:
+def _mensaje_sql(exc: "pyodbc.Error") -> tuple[int | None, str]:
     texto = str(exc.args[1] if len(exc.args) > 1 else exc)
     m = _NUM.search(texto)
     numero = int(m.group(1)) if m else None
@@ -35,7 +41,36 @@ def _mensaje_sql(exc: pyodbc.Error) -> tuple[int | None, str]:
     return numero, msg
 
 
-def traducir_error_sql(exc: pyodbc.Error) -> tuple[int, str, int | None]:
+def traducir_error_pg(exc) -> tuple[int, str, int | None]:
+    """Errores de PostgreSQL a la misma respuesta que da SQL Server (mismos códigos de estado y mensajes)."""
+    estado = getattr(exc, "sqlstate", None) or ""
+    d = getattr(exc, "diag", None)
+    msg = (d.message_primary if d else None) or str(exc)
+    if isinstance(exc, (psycopg.OperationalError, psycopg.InterfaceError)) and not estado.startswith(("23", "40", "P0")):
+        return 503, "No se pudo conectar con la base de datos. Revise que el servicio esté encendido y el archivo .env.", None
+    if estado == "P0001":                                    # regla de negocio: regla(codigo, mensaje) en 02_programables.sql
+        detalle = (d.message_detail if d else None) or ""
+        return 409, msg, int(detalle) if detalle.isdigit() else None
+    if estado == "23505":
+        return 409, "Ya existe un registro con ese valor (dato duplicado).", 2627
+    if estado == "23503":
+        if d and "update or delete" in (d.message_primary or ""):
+            return 409, "No se puede eliminar: hay otros registros que dependen de este.", 547
+        return 400, "Uno de los datos hace referencia a un registro que no existe.", 547
+    if estado == "23514":
+        nombre = (d.constraint_name if d else None) or ""
+        if nombre in RESTRICCIONES:
+            return 409, RESTRICCIONES[nombre], 547
+        return 400, f"Un dato no cumple las reglas de la base de datos ({nombre}).", 547
+    if estado in ("40001", "40P01"):
+        return 409, "La operación fue revertida por una regla de negocio.", 3609
+    log.exception("Error SQL no controlado")
+    return 500, "Error en la base de datos.", None
+
+
+def traducir_error_sql(exc) -> tuple[int, str, int | None]:
+    if config.DB_ENGINE == "postgres":
+        return traducir_error_pg(exc)
     numero, msg = _mensaje_sql(exc)
     estado = exc.args[0] if exc.args else ""
     if isinstance(exc, (pyodbc.OperationalError, pyodbc.InterfaceError)) or str(estado).startswith("08"):
@@ -65,8 +100,8 @@ def traducir_error_sql(exc: pyodbc.Error) -> tuple[int, str, int | None]:
 
 
 def registrar_manejadores(app: FastAPI) -> None:
-    @app.exception_handler(pyodbc.Error)
-    async def _sql(_: Request, exc: pyodbc.Error):
+    @app.exception_handler(ErrorBD)
+    async def _sql(_: Request, exc):
         status, msg, numero = traducir_error_sql(exc)
         return JSONResponse(status_code=status, content={"detalle": msg, "codigo": numero})
 

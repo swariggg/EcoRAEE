@@ -22,7 +22,7 @@ La definición vive en `backend/app/servicios.py`. La variable `SERVICIO` decide
 
 ## Librería común versionada
 
-`librerias/ecoraee_comun` (configuración, base de datos, seguridad, errores, AWS y almacenamiento) es un paquete con versión propia (`CHANGELOG.md`). Cada imagen instala una versión exacta, así que un servicio adopta un cambio solo cuando se reconstruye. En desarrollo: `pip install -e "librerias/ecoraee_comun[aws]"`. El servicio en Node no la usa: reimplementa la sesión y las reglas de acceso (JWT con el mismo secreto), que es el costo de ser políglota.
+`librerias/ecoraee_comun` (configuración, base de datos, seguridad, errores, AWS y almacenamiento) es un paquete con versión propia (`CHANGELOG.md`). Cada imagen instala una versión exacta, así que un servicio adopta un cambio solo cuando se reconstruye. En desarrollo: `pip install -e "librerias/ecoraee_comun[aws,sqlserver,postgres]"`. El servicio en Node no la usa: reimplementa la sesión y las reglas de acceso (JWT con el mismo secreto), que es el costo de ser políglota.
 
 ## Contratos
 

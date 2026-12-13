@@ -29,7 +29,8 @@ FROM python:3.12-slim-bookworm
 ARG SERVICIO
 ENV SERVICIO=$SERVICIO
 
-# Driver ODBC 18 de Microsoft: pyodbc lo necesita para hablar con SQL Server.
+# Driver ODBC 18 de Microsoft: pyodbc lo necesita para hablar con SQL Server (local). Con DB_ENGINE=postgres (AWS) no se usa,
+# pero la misma imagen sirve para los dos motores.
 RUN apt-get update \
  && apt-get install -y --no-install-recommends curl gnupg ca-certificates unixodbc \
  && curl -fsSL https://packages.microsoft.com/keys/microsoft.asc \
@@ -48,7 +49,7 @@ WORKDIR /app/backend
 # Cada servicio instala solo lo que usa: boto3 (S3 y SNS) lo necesitan operacion y evidencias.
 COPY librerias/ecoraee_comun /app/librerias/ecoraee_comun
 COPY backend/requirements.txt .
-RUN case "$SERVICIO" in identidad|analitica) extra="" ;; *) extra="[aws]" ;; esac \
+RUN case "$SERVICIO" in identidad|analitica) extra="[sqlserver,postgres]" ;; *) extra="[aws,sqlserver,postgres]" ;; esac \
  && grep -v -E '^(pytest|httpx|moto|-e|#)' requirements.txt > req-imagen.txt \
  && pip install --no-cache-dir -r req-imagen.txt "/app/librerias/ecoraee_comun$extra" && rm req-imagen.txt
 

@@ -75,7 +75,7 @@ def test_health_frontend_backend_bd():
     assert r.json() == {"estado": "ok"}              # anónimo: sin versión ni nombre de la base
     assert c.get("/api/health/detalle").status_code == 401
     assert c.get("/api/health/detalle", headers=h(COO)).status_code == 403
-    assert c.get("/api/health/detalle", headers=h(ADM)).json()["base"] == "EcoRaEE_CLOUD"
+    assert c.get("/api/health/detalle", headers=h(ADM)).json()["base"] in ("EcoRaEE_CLOUD", "ecoraee")
     assert c.get("/").status_code == 200            # el frontend se sirve
 
 

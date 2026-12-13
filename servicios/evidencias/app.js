@@ -11,7 +11,7 @@ const MAX = config.MAX_MB * 1024 * 1024;
 
 const SQL_EVI = `SELECT ev.id_evidencia, ev.id_transferencia, ev.id_evaluacion, ev.id_movimiento, ev.tipo_documento,
        ev.nivel_acceso, ev.fecha_carga, ev.hash_sha256, ev.url_s3, ev.id_usuario_carga,
-       u.nombres + ' ' + u.apellidos AS cargado_por,
+       CONCAT(u.nombres, ' ', u.apellidos) AS cargado_por,
        COALESCE(t.id_dispositivo, e.id_dispositivo, m.id_dispositivo) AS id_dispositivo,
        de.id_organizacion AS org_destino
 FROM evidencia ev JOIN usuario u ON u.id_usuario = ev.id_usuario_carga
@@ -21,7 +21,18 @@ LEFT JOIN movimiento m ON m.id_movimiento = ev.id_movimiento
 LEFT JOIN destino de ON de.id_destino = t.id_destino`;
 
 // Igual que traducir_error_sql de Python (solo los casos que esta tabla puede producir).
+function traducirPg(e) {
+  if (e.code === "P0001") { e.number = Number(e.detail) || undefined; return [409, e.message]; }   // regla(codigo, mensaje) en PostgreSQL
+  if (e.code === "23505") { e.number = 2627; return [409, "Ya existe un registro con ese valor (dato duplicado)."]; }
+  if (e.code === "23514" && e.constraint === "chk_evidencia_origen") { e.number = 547; return [409, "La evidencia debe respaldar exactamente una operación."]; }
+  if (e.code === "23503") { e.number = 547; return [400, "Uno de los datos hace referencia a un registro que no existe."]; }
+  if (["ECONNREFUSED", "ENOTFOUND", "ETIMEDOUT", "ECONNRESET", "57P01", "08006", "08001"].includes(e.code) || /timeout exceeded when trying to connect/.test(e.message || ""))
+    return [503, "No se pudo conectar con la base de datos. Revise que el servicio esté encendido."];
+  return null;
+}
+
 function traducirSql(e) {
+  if (config.DB_ENGINE === "postgres") return traducirPg(e);
   const n = e.number ?? e.originalError?.info?.number;
   if (n && n >= 50000 && n < 51000) return [409, e.message];
   if (n === 2627 || n === 2601) return [409, "Ya existe un registro con ese valor (dato duplicado)."];

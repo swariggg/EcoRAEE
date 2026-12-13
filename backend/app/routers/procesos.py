@@ -28,7 +28,7 @@ class EvaluacionEditar(BaseModel):
 
 SQL_EVAL = """SELECT e.id_evaluacion, e.id_dispositivo, cat.nombre_categoria, e.fecha_evaluacion, e.diagnostico,
        e.id_condicion, co.nombre_condicion, e.id_clasificacion, cl.nombre_clasificacion,
-       e.id_usuario_tecnico, u.nombres + ' ' + u.apellidos AS tecnico, d.estado_actual
+       e.id_usuario_tecnico, CONCAT(u.nombres, ' ', u.apellidos) AS tecnico, d.estado_actual
 FROM evaluacion e JOIN dispositivo d ON d.id_dispositivo = e.id_dispositivo
 JOIN categoria cat ON cat.id_categoria = d.id_categoria
 JOIN condicion co ON co.id_condicion = e.id_condicion
@@ -87,7 +87,7 @@ class Movimiento(BaseModel):
 
 SQL_MOV = """SELECT mv.id_movimiento, mv.id_dispositivo, mv.id_centro_origen, co.nombre_centro AS origen,
        mv.id_centro_destino, cd.nombre_centro AS destino, mv.fecha_salida, mv.fecha_recepcion, mv.estado_movimiento,
-       u.nombres + ' ' + u.apellidos AS coordinador,
+       CONCAT(u.nombres, ' ', u.apellidos) AS coordinador,
        (SELECT COUNT(*) FROM evidencia ev WHERE ev.id_movimiento = mv.id_movimiento) AS n_evidencias
 FROM movimiento mv JOIN centro co ON co.id_centro = mv.id_centro_origen
 JOIN centro cd ON cd.id_centro = mv.id_centro_destino
@@ -125,7 +125,7 @@ class Transferencia(BaseModel):
 
 SQL_TRA = """SELECT t.id_transferencia, t.id_dispositivo, cat.nombre_categoria, t.id_destino, de.nombre_entidad,
        td.nombre_tipo AS tipo_destino, t.fecha_transferencia, t.estado_cierre, t.fecha_confirmacion_cierre,
-       d.estado_actual, u.nombres + ' ' + u.apellidos AS coordinador, t.id_usuario_coordinador,
+       d.estado_actual, CONCAT(u.nombres, ' ', u.apellidos) AS coordinador, t.id_usuario_coordinador,
        tr.id_tratamiento, tr.tipo_tratamiento, tr.resultado AS resultado_tratamiento,
        (SELECT COUNT(*) FROM evidencia ev WHERE ev.id_transferencia = t.id_transferencia) AS n_evidencias
 FROM transferencia t JOIN destino de ON de.id_destino = t.id_destino
@@ -183,7 +183,7 @@ class Tratamiento(BaseModel):
 @router.get("/tratamientos")
 def listar_tratamientos(cn=Depends(get_db), u: dict = Depends(requiere(*OPERAN))):
     cond, p = _de_su_org(u)
-    return todos(cn, """SELECT tr.*, t.id_dispositivo, de.nombre_entidad, u.nombres + ' ' + u.apellidos AS responsable
+    return todos(cn, """SELECT tr.*, t.id_dispositivo, de.nombre_entidad, CONCAT(u.nombres, ' ', u.apellidos) AS responsable
                         FROM tratamiento tr JOIN transferencia t ON t.id_transferencia = tr.id_transferencia
                         JOIN destino de ON de.id_destino = t.id_destino
                         JOIN usuario u ON u.id_usuario = tr.id_usuario_responsable"""

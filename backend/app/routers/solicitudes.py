@@ -15,7 +15,7 @@ VEN_SOLICITUDES = ("GEN", "OPE", "TEC", "COO")
 router = APIRouter(prefix="/api/solicitudes", tags=["Solicitudes, lotes y recepción"])
 
 SQL_SOL = """SELECT s.id_solicitud, s.fecha_solicitud, s.estado_solicitud, s.id_usuario_generador,
-       u.nombres + ' ' + u.apellidos AS generador, o.nombre AS organizacion,
+       CONCAT(u.nombres, ' ', u.apellidos) AS generador, o.nombre AS organizacion,
        s.id_centro_destino, c.nombre_centro, s.modalidad,
        (SELECT COUNT(*) FROM dispositivo d JOIN lote l ON l.id_lote = d.id_lote WHERE l.id_solicitud = s.id_solicitud) AS n_dispositivos,
        (SELECT ISNULL(SUM(d.peso_kg), 0) FROM dispositivo d JOIN lote l ON l.id_lote = d.id_lote WHERE l.id_solicitud = s.id_solicitud) AS peso_total_kg,
@@ -111,7 +111,7 @@ def ver(id: str, cn=Depends(get_db), u: dict = Depends(requiere(*VEN_SOLICITUDES
                                      JOIN categoria cat ON cat.id_categoria = d.id_categoria
                                      JOIN marca m ON m.id_marca = d.id_marca
                                      WHERE l.id_solicitud = ? ORDER BY d.id_dispositivo""", id)
-    s["recepcion"] = uno(cn, """SELECT r.*, u.nombres + ' ' + u.apellidos AS operador FROM recepcion r
+    s["recepcion"] = uno(cn, """SELECT r.*, CONCAT(u.nombres, ' ', u.apellidos) AS operador FROM recepcion r
                                 JOIN usuario u ON u.id_usuario = r.id_usuario_operador WHERE r.id_solicitud = ?""", id)
     return s
 
@@ -195,7 +195,7 @@ def agregar_dispositivo(id: str, d: DispositivoNuevo, id_lote: Optional[str] = N
     s = obtener_solicitud(cn, id, u)
     _pendiente_y_propia(s, u)
     if not id_lote:
-        ultimo = uno(cn, "SELECT TOP 1 id_lote FROM lote WHERE id_solicitud = ? ORDER BY id_lote DESC", id)
+        ultimo = uno(cn, "SELECT id_lote FROM lote WHERE id_solicitud = ? ORDER BY id_lote DESC OFFSET 0 ROWS FETCH NEXT 1 ROWS ONLY", id)
         id_lote = ultimo["id_lote"] if ultimo else crear_lote(cn, id)
     elif not uno(cn, "SELECT 1 AS x FROM lote WHERE id_lote = ? AND id_solicitud = ?", id_lote, id):
         raise HTTPException(400, "El lote no pertenece a la solicitud.")

@@ -46,8 +46,9 @@ def listar(cn=Depends(get_db), _: dict = Depends(requiere(*INTERNOS))):
     return todos(cn, """SELECT e.*, (SELECT COUNT(*) FROM arista a WHERE a.id_escenario = e.id_escenario) AS n_aristas,
                                ult.nro_ejecucion AS ultima_ejecucion, ult.flujo_maximo_kg, ult.fecha_ejecucion
                         FROM escenario e
-                        OUTER APPLY (SELECT TOP 1 r.nro_ejecucion, r.flujo_maximo_kg, r.fecha_ejecucion FROM resultado r
-                                     WHERE r.id_escenario = e.id_escenario ORDER BY r.nro_ejecucion DESC) ult
+                        LEFT JOIN (SELECT r.id_escenario, r.nro_ejecucion, r.flujo_maximo_kg, r.fecha_ejecucion,
+                                          ROW_NUMBER() OVER (PARTITION BY r.id_escenario ORDER BY r.nro_ejecucion DESC) AS fila
+                                   FROM resultado r) ult ON ult.id_escenario = e.id_escenario AND ult.fila = 1
                         ORDER BY e.id_escenario""")
 
 

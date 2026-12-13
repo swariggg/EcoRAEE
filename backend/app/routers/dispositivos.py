@@ -24,8 +24,8 @@ SQL_DISP = """SELECT d.id_dispositivo, d.codigo_qr, d.numero_serie, d.modelo, d.
        d.fecha_registro, d.id_categoria, cat.nombre_categoria, d.id_marca, m.nombre_marca,
        d.id_lote, l.codigo_lote, l.id_solicitud, s.id_usuario_generador, s.estado_solicitud,
        d.id_centro_actual, c.nombre_centro, d.ubicacion_centro, d.fecha_ingreso_centro,
-       (SELECT TOP 1 cl.nombre_clasificacion FROM evaluacion e JOIN clasificacion cl ON cl.id_clasificacion = e.id_clasificacion
-         WHERE e.id_dispositivo = d.id_dispositivo ORDER BY e.fecha_evaluacion DESC, e.id_evaluacion DESC) AS clasificacion
+       (SELECT cl.nombre_clasificacion FROM evaluacion e JOIN clasificacion cl ON cl.id_clasificacion = e.id_clasificacion
+         WHERE e.id_dispositivo = d.id_dispositivo ORDER BY e.fecha_evaluacion DESC, e.id_evaluacion DESC OFFSET 0 ROWS FETCH NEXT 1 ROWS ONLY) AS clasificacion
 FROM dispositivo d
 JOIN categoria cat ON cat.id_categoria = d.id_categoria
 JOIN marca m ON m.id_marca = d.id_marca
@@ -107,7 +107,7 @@ def ver(id: str, cn=Depends(get_db), u: dict = Depends(usuario_actual)):
     i = d["id_dispositivo"]
     d["historial"] = todos(cn, "SELECT * FROM vw_trazabilidad WHERE id_dispositivo = ? ORDER BY nro_cambio", i)
     d["evaluaciones"] = todos(cn, """SELECT e.id_evaluacion, e.fecha_evaluacion, e.diagnostico, co.nombre_condicion,
-                                            cl.nombre_clasificacion, u.nombres + ' ' + u.apellidos AS tecnico
+                                            cl.nombre_clasificacion, CONCAT(u.nombres, ' ', u.apellidos) AS tecnico
                                      FROM evaluacion e JOIN condicion co ON co.id_condicion = e.id_condicion
                                      JOIN clasificacion cl ON cl.id_clasificacion = e.id_clasificacion
                                      JOIN usuario u ON u.id_usuario = e.id_usuario_tecnico

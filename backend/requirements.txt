@@ -1,6 +1,6 @@
 # Código común de los servicios (versionado, ver librerias/ecoraee_comun/CHANGELOG.md): trae fastapi, pyodbc, bcrypt, PyJWT y python-dotenv.
 # El extra [aws] agrega boto3 (evidencias en S3 y avisos por SNS).
--e ../librerias/ecoraee_comun[aws]
+-e ../librerias/ecoraee_comun[aws,sqlserver,postgres]
 uvicorn[standard]>=0.30
 python-multipart>=0.0.18
 # pruebas

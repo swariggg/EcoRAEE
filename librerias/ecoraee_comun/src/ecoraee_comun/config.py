@@ -8,9 +8,14 @@ from dotenv import load_dotenv
 BASE_DIR = Path(os.getenv("ECORAEE_BASE") or Path.cwd()).resolve()   # carpeta backend/
 load_dotenv(BASE_DIR / ".env")
 
-# ---- Base de datos (SQL Server local) ----
-DB_SERVER = os.getenv("DB_SERVER", "localhost")
-DB_NAME = os.getenv("DB_NAME", "EcoRaEE_CLOUD")
+# ---- Base de datos: SQL Server en local, PostgreSQL en AWS (Amazon RDS). DB_ENGINE elige el motor. ----
+DB_ENGINE = os.getenv("DB_ENGINE", "sqlserver").strip().lower()
+if DB_ENGINE not in ("sqlserver", "postgres"):
+    raise RuntimeError("DB_ENGINE debe ser 'sqlserver' o 'postgres'.")
+DB_SERVER = os.getenv("DB_SERVER", "localhost")             # servidor SQL Server, o el endpoint de RDS en PostgreSQL
+DB_PORT = int(os.getenv("DB_PORT", "5432" if DB_ENGINE == "postgres" else "1433"))
+DB_NAME = os.getenv("DB_NAME") or ("ecoraee" if DB_ENGINE == "postgres" else "EcoRaEE_CLOUD")
+DB_SSLMODE = os.getenv("DB_SSLMODE", "prefer")              # solo PostgreSQL; en RDS use "require"
 # "yes" = autenticación de Windows. "no" = usuario y contraseña de SQL Server.
 DB_TRUSTED = os.getenv("DB_TRUSTED", "yes").lower() in ("yes", "true", "1", "si", "sí")
 DB_USER = os.getenv("DB_USER", "")
