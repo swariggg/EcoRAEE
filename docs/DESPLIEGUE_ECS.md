@@ -28,3 +28,9 @@ Las cuentas exportadas traen `hash_demo`. En AWS se calculan los hashes bcrypt f
 - No se configuró la página de error de CloudFront (403/404 → error.html): se aplicaría también a las respuestas 403/404 de la API y rompería los mensajes de permiso.
 
 - Fargate: el SG de ECS también deja entrar al puerto 8000 desde el ALB (los target groups de Fargate son de tipo `ip`). La API cierra /docs, /redoc y /openapi.json salvo que se defina DOCS_PUBLICAS=1.
+
+## Los mismos servicios en local con Docker Compose
+
+`docker-compose.microservicios.yml` levanta en tu equipo la misma arquitectura: una puerta nginx (hace de CloudFront y del balanceador: sirve el frontend y reparte `/api/*` por ruta), los 4 servicios de API, cada uno con su Dockerfile y su usuario de base de datos, y PostgreSQL con un esquema por servicio. El servicio de eventos (SNS y SQS) solo corre en AWS.
+Pasos: `copy docker\env.microservicios.ejemplo .env` (cambiar las claves), `python database\postgres\exportar_datos.py` (genera `03_datos.sql` desde SQL Server), `docker compose -f docker-compose.microservicios.yml up --build` y abrir http://localhost:8000.
+En AWS no se usa Compose: la plantilla `ecoraee-ecs.yaml` cumple ese papel con una definición de tarea y un servicio ECS por servicio.
