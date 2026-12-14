@@ -1,7 +1,7 @@
 // Utilidades de interfaz: escapar texto, formatos, insignias, tablas, modales con
 // formularios validados, confirmaciones y notificaciones.
-import { ErrorApi } from "./api.js?v=20261213a";
-import { icono, VACIO } from "./ilustraciones.js?v=20261213a";
+import { ErrorApi } from "./api.js?v=20261214a";
+import { icono, VACIO } from "./ilustraciones.js?v=20261214a";
 
 // Icono (i) con el texto explicativo en un globo flotante (se crea en el body, así ninguna banda lo recorta).
 export const ayuda = (texto, clase = "") => `<span class="info ${clase}" tabindex="0" role="button" aria-label="Información" data-info="${String(texto ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]))}">${icono("info")}</span>`;
@@ -138,7 +138,7 @@ export function confirmar(titulo, texto, { boton = "Confirmar", peligro = false 
 // ------------------------------------------------------------------ formularios
 /**
  * campos: [{ n: "nombre", l: "Etiqueta", tipo: "text|number|select|textarea|datetime-local|file|checkbox|password|email",
- *            req, min, max, step, maxlength, minlength, patron, msgPatron, opciones: [{v, t}], ayuda, completo, valor }]
+ *            req, min, max, step, maxlength, minlength, patron, msgPatron, opciones: [{v, t}], ayuda, sugerencias, completo, valor }]
  * enviar(valores) => Promise. Si lanza ErrorApi con campos (422), se marcan en el formulario.
  */
 export function formulario({ titulo, subtitulo, campos, valores = {}, boton = "Guardar", enviar, ancho = false, extra = "" }) {
@@ -231,7 +231,9 @@ function campoHtml(c, valor) {
       <label for="${id}" class="btn suave chico">${icono("mas")}Elegir archivo</label><span class="nombre-archivo">Ningún archivo seleccionado</span></div>
       <div class="vista-previa" hidden></div>`;
   } else {
-    control = `<input id="${id}" name="${c.n}" type="${c.tipo || "text"}" ${req} ${attrs} ${c.mayuscula ? "data-mayuscula" : ""} value="${esc(valor ?? "")}">`;
+    // sugerencias: lista de valores frecuentes (datalist); se puede escribir otro.
+    const lista = c.sugerencias?.length ? `<datalist id="${id}-sug">${c.sugerencias.map((t) => `<option value="${esc(t)}"></option>`).join("")}</datalist>` : "";
+    control = `<input id="${id}" name="${c.n}" type="${c.tipo || "text"}" ${req} ${attrs} ${lista ? `list="${id}-sug"` : ""} ${c.mayuscula ? "data-mayuscula" : ""} value="${esc(valor ?? "")}">${lista}`;
   }
   return `<div class="campo ${c.completo ? "completo" : ""}">${etiqueta}${control}${c.ayuda ? `<span class="ayuda">${esc(c.ayuda)}</span>` : ""}<span class="msg" aria-live="polite"></span></div>`;
 }

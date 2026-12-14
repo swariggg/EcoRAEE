@@ -62,9 +62,9 @@ def png_unico() -> bytes:
             + chunk(b"IDAT", zlib.compress(b"\x00\x00\x00\x00")) + chunk(b"IEND", b""))
 
 
-def subir_evidencia(correo, **origen):
+def subir_evidencia(correo, tipo="Foto de prueba", **origen):
     return c.post("/api/evidencias", headers=h(correo),
-                  data={"tipo_documento": "Foto de prueba", **origen},
+                  data={"tipo_documento": tipo, **origen},
                   files={"archivo": ("foto.png", io.BytesIO(png_unico()), "image/png")})
 
 
@@ -364,8 +364,11 @@ def _equipo_enviado_al_taller() -> tuple[str, str]:
     assert c.put(f"/api/solicitudes/{sol}/recoleccion", headers=h(OPE),
                  json={"id_usuario_operador": "U-OPE1", "fecha_programada": "2030-02-01T09:00:00"}).status_code == 200
     assert c.post(f"/api/solicitudes/{sol}/recibir", headers=h(OPE), json={"ubicacion": "Estante O"}).status_code == 200
-    assert c.post("/api/evaluaciones", headers=h(TEC), json={"id_dispositivo": disp, "id_condicion": "CON-FME",
-                  "id_clasificacion": "CL-REP", "diagnostico": "Batería agotada, se puede reparar"}).status_code == 201
+    r = c.post("/api/evaluaciones", headers=h(TEC), json={"id_dispositivo": disp, "id_condicion": "CON-FME",
+               "id_clasificacion": "CL-REP", "diagnostico": "Batería agotada, se puede reparar"})
+    assert r.status_code == 201, r.text
+    # RN-09: una laptop sale de la universidad solo con el acta de borrado de datos
+    assert subir_evidencia(TEC, tipo="Acta de borrado de datos", id_evaluacion=r.json()["id_evaluacion"]).status_code == 201
     r = c.post("/api/transferencias", headers=h(COO), json={"id_dispositivo": disp, "id_destino": "D-TAL"})
     assert r.status_code == 201, r.text
     return disp, r.json()["id_transferencia"]
@@ -400,6 +403,47 @@ def test_acceso_por_organizacion():
                   "resultado": "Cambio de batería y formateo"}).status_code == 201
     assert subir_evidencia(TAL, id_transferencia=tr).status_code == 201
     assert c.post(f"/api/transferencias/{tr}/confirmar", headers=h(TAL)).json()["estado_cierre"] == "Cerrado"
+
+
+# ------------------------------------------------------------------ 10. borrado seguro de datos (RN-09, decisión DEC-IN-01 de Innovación)
+def _equipo_evaluado(categoria: str, marca: str, clasificacion="CL-REU", condicion="CON-FUN") -> tuple[str, str]:
+    r = c.post("/api/solicitudes", headers=h(GEN), json={"id_centro_destino": centro_prueba(), "modalidad": "Entrega",
+               "dispositivos": [{"id_categoria": categoria, "id_marca": marca, "peso_kg": 1.5}]})
+    assert r.status_code == 201, r.text
+    sol, disp = r.json()["id_solicitud"], r.json()["dispositivos"][0]["id_dispositivo"]
+    assert c.post(f"/api/solicitudes/{sol}/recibir", headers=h(OPE), json={"ubicacion": "Estante B9"}).status_code == 200
+    r = c.post("/api/evaluaciones", headers=h(TEC), json={"id_dispositivo": disp, "id_condicion": condicion,
+               "id_clasificacion": clasificacion, "diagnostico": "Diagnóstico de prueba de borrado"})
+    assert r.status_code == 201, r.text
+    return disp, r.json()["id_evaluacion"]
+
+
+def test_borrado_de_datos_antes_de_salir():
+    disp, ev = _equipo_evaluado("CAT-CEL", "M-SAM")
+    # Sin acta de borrado, un celular no se envía al taller externo
+    r = c.post("/api/transferencias", headers=h(COO), json={"id_dispositivo": disp, "id_destino": "D-TAL"})
+    assert r.status_code == 409 and "RN-09" in r.json()["detalle"]
+    # Una foto del equipo no reemplaza el acta
+    assert subir_evidencia(TEC, id_evaluacion=ev).status_code == 201
+    assert c.post("/api/transferencias", headers=h(COO), json={"id_dispositivo": disp, "id_destino": "D-TAL"}).status_code == 409
+    # Con el acta, la transferencia se registra
+    assert subir_evidencia(TEC, tipo="Acta de borrado de datos", id_evaluacion=ev).status_code == 201
+    r = c.post("/api/transferencias", headers=h(COO), json={"id_dispositivo": disp, "id_destino": "D-TAL"})
+    assert r.status_code == 201, r.text
+
+
+def test_borrado_no_aplica_a_equipos_sin_datos():
+    # Un monitor no guarda datos: sale sin acta de borrado
+    disp, _ = _equipo_evaluado("CAT-MON", "M-SAM", "CL-REC", "CON-FMA")
+    r = c.post("/api/transferencias", headers=h(COO), json={"id_dispositivo": disp, "id_destino": "D-REC"})
+    assert r.status_code == 201, r.text
+
+
+def test_borrado_no_tapa_la_regla_de_compatibilidad():
+    # Si el destino no es compatible, el error sigue siendo RN-04 (no RN-09)
+    disp, _ = _equipo_evaluado("CAT-LAP", "M-DEL", "CL-NRE", "CON-DES")
+    r = c.post("/api/transferencias", headers=h(COO), json={"id_dispositivo": disp, "id_destino": "D-FUN"})
+    assert r.status_code == 409 and "RN-04" in r.json()["detalle"]
 
 
 def test_separacion_de_funciones():
