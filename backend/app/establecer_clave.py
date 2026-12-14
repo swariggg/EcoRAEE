@@ -35,10 +35,10 @@ def main() -> None:
     cn = conectar()
     cur = cn.cursor()
     if a.demo:
-        cur.execute("UPDATE usuario SET hash_password = ? WHERE hash_password = 'hash_demo'", seguridad.hash_password(_clave("ECORAEE_CLAVE_DEMO")))
+        cur.execute("UPDATE usuario SET hash_password = ? WHERE hash_password = 'hash_demo'", (seguridad.hash_password(_clave("ECORAEE_CLAVE_DEMO")),))
     else:
         cur.execute("UPDATE usuario SET hash_password = ?, activo = 1 WHERE LOWER(correo_institucional) = ?",
-                    seguridad.hash_password(_clave("NUEVA_CLAVE")), a.correo.strip().lower())
+                    (seguridad.hash_password(_clave("NUEVA_CLAVE")), a.correo.strip().lower()))
     print(f"Cuentas actualizadas: {cur.rowcount}")
     if not cur.rowcount:
         sys.exit(1)

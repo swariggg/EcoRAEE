@@ -78,6 +78,16 @@ services:
     image: ecoraee-evidencias
     environment: { <<: *entorno, DB_USER: svc_evidencias, DB_PASSWORD: "${SVC_DB_PASSWORD}", PORT: "8000" }
 
+  # Las cuentas de 03_datos.sql vienen con una marca en lugar de contraseña: este paso único les pone la clave de demostración
+  # (CLAVE_DEMO en .env.micro; por defecto EcoRaee2026!). Solo en local: en AWS la clave de admin es aparte.
+  claves-demo:
+    image: ecoraee-identidad
+    command: ["sh", "-c", "python -m app.establecer_clave --demo || true"]
+    environment: { <<: *entorno, DB_USER: svc_identidad, DB_PASSWORD: "${SVC_DB_PASSWORD}", ECORAEE_CLAVE_DEMO: "${CLAVE_DEMO:-EcoRaee2026!}" }
+    depends_on:
+      identidad: { condition: service_started }
+    restart: "no"
+
   puerta:
     image: nginx:1.27-alpine
     ports:
@@ -85,7 +95,7 @@ services:
     volumes:
       - ./docker/nginx.conf:/etc/nginx/conf.d/default.conf:ro
       - ./frontend:/usr/share/nginx/html:ro
-    depends_on: [identidad, operacion, analitica, evidencias]
+    depends_on: [identidad, operacion, analitica, evidencias, claves-demo]
     restart: unless-stopped
 
 volumes:
