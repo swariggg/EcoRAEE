@@ -144,8 +144,32 @@ def listar_transferencias(estado: Optional[str] = None, cn=Depends(get_db), u: d
     return todos(cn, SQL_TRA + donde(cond) + " ORDER BY t.fecha_transferencia DESC, t.id_transferencia DESC", *p)
 
 
+# RN-09 (decisión DEC-IN-01 de Innovación en la Sociedad): los equipos que guardan datos de las personas
+# (laptop, computador de escritorio y celular) no salen de la universidad sin un acta de borrado seguro.
+CATEGORIAS_CON_DATOS = ("CAT-LAP", "CAT-PC", "CAT-CEL")
+PALABRA_ACTA_BORRADO = "borrado"           # el tipo de documento debe decir, por ejemplo, "Acta de borrado de datos"
+
+
+def exigir_borrado_de_datos(cn, id_dispositivo: str, id_destino: str) -> None:
+    """RN-09: antes de asignar un destino externo, la evaluación del equipo debe tener su acta de borrado.
+    Si el destino no es compatible con la clasificación se deja pasar: ese error lo da el trigger (RN-04)."""
+    e = uno(cn, """SELECT d.id_categoria,
+                          (SELECT COUNT(*) FROM compatibilidad_destino cd JOIN destino de ON de.id_tipo_destino = cd.id_tipo_destino
+                            WHERE de.id_destino = ? AND cd.id_clasificacion = (
+                                  SELECT ev.id_clasificacion FROM evaluacion ev WHERE ev.id_dispositivo = d.id_dispositivo
+                                  ORDER BY ev.fecha_evaluacion DESC, ev.id_evaluacion DESC OFFSET 0 ROWS FETCH NEXT 1 ROWS ONLY)) AS compatible,
+                          (SELECT COUNT(*) FROM evidencia x JOIN evaluacion ev ON ev.id_evaluacion = x.id_evaluacion
+                            WHERE ev.id_dispositivo = d.id_dispositivo AND LOWER(x.tipo_documento) LIKE ?) AS actas
+                   FROM dispositivo d WHERE d.id_dispositivo = ?""",
+            id_destino, f"%{PALABRA_ACTA_BORRADO}%", id_dispositivo)
+    if e and e["id_categoria"] in CATEGORIAS_CON_DATOS and e["compatible"] and not e["actas"]:
+        raise HTTPException(409, "RN-09: este equipo puede guardar datos personales. Antes de enviarlo fuera de la universidad, "
+                                 "el técnico debe subir en su evaluación el «Acta de borrado de datos».")
+
+
 @router.post("/transferencias", status_code=201)
 def asignar_destino(d: Transferencia, cn=Depends(get_db), u: dict = Depends(requiere("COO"))):
+    exigir_borrado_de_datos(cn, d.id_dispositivo, d.id_destino)      # RN-09 (DEC-IN-01)
     nuevo = siguiente_id(cn, "transferencia", "id_transferencia", "TR-")
     # RN-04 (compatibilidad clasificación-destino) la valida el trigger.
     ejecutar(cn, "EXEC sp_asignar_destino ?, ?, ?, ?", nuevo, d.id_dispositivo, d.id_destino, u["id_usuario"])

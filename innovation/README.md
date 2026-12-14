@@ -4,12 +4,14 @@ Lo que pide el PDF en `/innovation` (8.2 y 9.4): análisis social, indicadores, 
 
 | Entregable | Requisito | Estado |
 |---|---|---|
-| Mapa de actores e intereses, con actores poco visibles | RF-IN-01 | Pendiente |
-| Comparación top-down y bottom-up | RF-IN-02 | Pendiente |
-| Evaluación de privacidad, acceso, propiedad, dependencia tecnológica y justicia ambiental | RF-IN-03 | Pendiente |
-| Matriz de riesgos: acceso, privacidad, poder, propiedad, exclusión y sostenibilidad | RNF-10 | Pendiente |
-| Plan de intervención con indicadores sociales y ambientales | RF-IN-04 | Pendiente |
-| Escenario futuro, reflexión crítica, resumen ejecutivo y pitch de 5 minutos en inglés | RF-IN-05 | Pendiente |
+| Mapa de actores e intereses, con actores poco visibles | RF-IN-01 | Hecho: informe, sección II y `mapa_poder_interes.png` |
+| Comparación top-down y bottom-up | RF-IN-02 | Hecho: informe, sección III |
+| Evaluación de privacidad, acceso, propiedad, dependencia tecnológica y justicia ambiental | RF-IN-03 | Hecho: informe, sección IV |
+| Matriz de riesgos: acceso, privacidad, poder, propiedad, exclusión y sostenibilidad | RNF-10 | Hecho: informe, sección V (12 riesgos: 3 mitigados, 7 parciales, 2 pendientes) |
+| Plan de intervención con indicadores sociales y ambientales | RF-IN-04 | Hecho: informe, sección VII (Circuito Abierto EcoRAEE) |
+| Escenario futuro, reflexión crítica, resumen ejecutivo y pitch de 5 minutos en inglés | RF-IN-05 | Hecho: informe (resumen, secciones VIII y IX, anexo A) y `Grupo_4_Innovacion_Pitch_EN.docx` |
+
+Archivos: `Grupo_4_Innovacion_EcoRAEE.docx` (informe APA 7) y `Grupo_4_Innovacion_Pitch_EN.docx` (guion del pitch).
 
 ## Decisiones del producto que ya responden a este análisis
 
@@ -17,6 +19,7 @@ El Apéndice B pide que el análisis de innovación cambie al menos una decisió
 
 | Riesgo o barrera | Decisión en la aplicación | Dónde se comprueba |
 |---|---|---|
+| **Datos personales en laptops, computadores y celulares que salen de la universidad (R-IN-03, decisión DEC-IN-01, nueva)** | **RN-09: no se asigna destino a estos equipos sin el «Acta de borrado de datos» en su evaluación** | `exigir_borrado_de_datos` en `backend/app/routers/procesos.py`; `test_borrado_de_datos_antes_de_salir`, `test_borrado_no_aplica_a_equipos_sin_datos`, `test_borrado_no_tapa_la_regla_de_compatibilidad`; `evidence/innovacion/RN-09_acta_borrado.png` |
 | Personas con poca alfabetización digital o sin conexión | El operador puede registrar la solicitud a nombre del generador | `test_operador_registra_a_nombre_del_generador` |
 | Privacidad de quien entrega equipos | Las entidades externas solo ven los equipos asignados a su organización | `test_acceso_por_organizacion`, captura 14 |
 | Datos personales en reportes | Los indicadores solo muestran totales y porcentajes | `test_indicadores_tablero`, captura 11 |
