@@ -2,7 +2,7 @@
 
 Uso, desde la carpeta del repositorio:
     python math/flujo_maximo.py math/dataset/ESC-1.csv
-    python math/flujo_maximo.py math/dataset/red_pequena.csv
+    python math/flujo_maximo.py "math/dataset/red a mano.csv"
 
 El algoritmo es el mismo que usa la API (backend/app/flujo.py); aquí se lee la red
 desde un CSV con las columnas nro_arista, origen, destino, capacidad_kg.
