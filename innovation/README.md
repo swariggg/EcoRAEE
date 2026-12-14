@@ -4,12 +4,12 @@ Lo que pide el PDF en `/innovation` (8.2 y 9.4): análisis social, indicadores, 
 
 | Entregable | Requisito | Estado |
 |---|---|---|
-| Mapa de actores e intereses, con actores poco visibles | RF-IN-01 | Hecho: informe, sección II y `mapa_poder_interes.png` |
+| Mapa de actores e intereses, con actores poco visibles | RF-IN-01 | Hecho: informe, sección II; `mapa_poder_interes.png` y su fuente Mermaid editable `mapa_actores.mmd` |
 | Comparación top-down y bottom-up | RF-IN-02 | Hecho: informe, sección III |
 | Evaluación de privacidad, acceso, propiedad, dependencia tecnológica y justicia ambiental | RF-IN-03 | Hecho: informe, sección IV |
 | Matriz de riesgos: acceso, privacidad, poder, propiedad, exclusión y sostenibilidad | RNF-10 | Hecho: informe, sección V (12 riesgos: 3 mitigados, 7 parciales, 2 pendientes) |
 | Plan de intervención con indicadores sociales y ambientales | RF-IN-04 | Hecho: informe, sección VII (Circuito Abierto EcoRAEE) |
-| Escenario futuro, reflexión crítica, resumen ejecutivo y pitch de 5 minutos en inglés | RF-IN-05 | Hecho: informe (resumen, secciones VIII y IX, anexo A) y `Grupo_4_Innovacion_Pitch_EN.docx` |
+| Escenario futuro, reflexión crítica, resumen ejecutivo y pitch de 5 minutos en inglés | RF-IN-05 | Hecho: informe (resumen en español y en inglés, secciones VIII y IX, anexo A) y `Grupo_4_Innovacion_Pitch_EN.docx` (todo en inglés) |
 
 Archivos: `Grupo_4_Innovacion_EcoRAEE.docx` (informe APA 7) y `Grupo_4_Innovacion_Pitch_EN.docx` (guion del pitch).
 
