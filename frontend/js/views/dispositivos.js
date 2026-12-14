@@ -1,8 +1,8 @@
-import { api, catalogo } from "../api.js?v=20261212g";
-import { archivoEvidencia, asignarDestino, evaluar, mover, subirEvidencia, verEvidencia } from "../acciones.js?v=20261212g";
-import { icono, iconoCategoria } from "../ilustraciones.js?v=20261212g";
-import { confirmar, enlazarTabla, esc, estado, fmt, formulario, mostrarError, tabla, toast, vacio } from "../ui.js?v=20261212g";
-import { CAMPOS_DISP, enlazarMarcas, enlazarPeso, unidadesPeso } from "./solicitudes.js?v=20261212g";
+import { api, catalogo } from "../api.js?v=20261213a";
+import { archivoEvidencia, asignarDestino, evaluar, mover, subirEvidencia, verEvidencia } from "../acciones.js?v=20261213a";
+import { icono, iconoCategoria } from "../ilustraciones.js?v=20261213a";
+import { confirmar, esc, estado, fmt, formulario, mostrarError, tabla, toast, vacio } from "../ui.js?v=20261213a";
+import { CAMPOS_DISP, enlazarMarcas, enlazarPeso, unidadesPeso } from "./solicitudes.js?v=20261213a";
 
 const ESTADOS = ["Registrado", "Recolectado", "Evaluado", "Reacondicionamiento", "Asignado", "Reciclaje", "Valorizado", "Disposicion", "Cerrado"];
 const POR_PAGINA = 120;
@@ -33,12 +33,9 @@ export async function render(v, ctx) {
   const buscado = (p.get("q") || "").trim().toLowerCase();
   const exacto = buscado && filas.length === 1 && [filas[0].id_dispositivo, filas[0].codigo_qr, filas[0].numero_serie].some((x) => String(x || "").toLowerCase() === buscado);
   if (exacto) { location.replace(`#/dispositivos/${encodeURIComponent(filas[0].id_dispositivo)}`); return; }
-  const modo = leerModo();
   v.innerHTML = `<div class="cabecera"><div><h1>${ctx.rol === "GEN" ? "Mis equipos" : "Dispositivos"}</h1>
       <p>${hayMas ? `Primeros ${filas.length}` : filas.length} equipos${p.get("q") ? ` que coinciden con “${esc(p.get("q"))}”` : ""}. Toque uno para ver su trazabilidad completa.</p></div>
-      <div class="acciones"><div class="vista-modo" role="group" aria-label="Ver como">
-        <button type="button" data-modo="tarjetas" aria-pressed="${modo === "tarjetas"}">${icono("cuadricula")}Tarjetas</button>
-        <button type="button" data-modo="tabla" aria-pressed="${modo === "tabla"}">${icono("lista")}Tabla</button></div>
+      <div class="acciones">
       ${["GEN", "OPE"].includes(ctx.rol) ? `<a class="btn" href="#/solicitudes?nueva=1">${icono("mas")}Registrar equipos</a>` : ""}</div></div>
     <div class="filtros">${icono("filtro")}
       ${sel("estado", ESTADOS.map((e) => ({ e })), "e", "e", "Todos los estados")}
@@ -47,26 +44,14 @@ export async function render(v, ctx) {
       ${sel("clasificacion", clas, "nombre_clasificacion", "nombre_clasificacion", "Cualquier clasificación")}
       <input data-f="q" placeholder="Código, marca, modelo, serie…" value="${esc(p.get("q") || "")}" aria-label="Buscar">
       ${q.toString() ? '<a class="btn secundario chico" href="#/dispositivos">Limpiar</a>' : ""}</div>
-    <div id="lista">${modo === "tarjetas" ? tarjetas(filas) : tabla(filas, [
-      { t: "Equipo", v: (d) => `<b>${esc(d.id_dispositivo)}</b><div class="small muted mono">${esc(d.codigo_qr)}</div>` },
-      { t: "Categoría", v: (d) => esc(d.nombre_categoria) },
-      { t: "Marca y modelo", v: (d) => `${esc(d.nombre_marca)} <span class="muted">${esc(d.modelo || "")}</span>` },
-      { t: "Peso", v: (d) => fmt.kg(d.peso_kg), clase: "nowrap" },
-      { t: "Ubicación", v: (d) => (d.nombre_centro ? `${esc(d.nombre_centro)}<div class="small muted">${esc(d.ubicacion_centro || "")}</div>` : '<span class="muted">Fuera de centro</span>') },
-      { t: "Clasificación", v: (d) => (d.clasificacion ? estado(d.clasificacion) : '<span class="muted">—</span>') },
-      { t: "Estado", v: (d) => estado(d.estado_actual) },
-    ], { alClic: true, vacioTexto: "No hay equipos con estos filtros." })}</div>
+    <div id="lista">${tarjetas(filas)}</div>
     ${hayMas ? `<div class="mas-filas"><button type="button" class="btn secundario" data-mas>${icono("mas")}Mostrar ${POR_PAGINA} más</button></div>` : ""}`;
   v.querySelector("[data-mas]")?.addEventListener("click", () => {
     const n = new URLSearchParams(q);
     n.set("ver", String(ver + POR_PAGINA));
     location.hash = `#/dispositivos?${n}`;
   });
-  enlazarTabla(v.querySelector("#lista"), filas, (d) => (location.hash = `#/dispositivos/${d.id_dispositivo}`));
-  v.querySelectorAll("[data-modo]").forEach((b) => b.addEventListener("click", () => {
-    try { localStorage.setItem("ecoraee.vista-dispositivos", b.dataset.modo); } catch { /* sin almacenamiento */ }
-    ctx.refrescar();
-  }));
+  ponerFotos(v.querySelector("#lista"));
   v.querySelectorAll("[data-f]").forEach((el) => el.addEventListener(el.tagName === "INPUT" ? "change" : "input", () => {
     const n = new URLSearchParams();
     v.querySelectorAll("[data-f]").forEach((x) => { if (x.value.trim()) n.set(x.dataset.f, x.value.trim()); });
@@ -74,16 +59,35 @@ export async function render(v, ctx) {
   }));
 }
 
-// Preferencia de cada usuario en este navegador: tarjetas (por defecto) o tabla.
-function leerModo() {
-  try { return localStorage.getItem("ecoraee.vista-dispositivos") === "tabla" ? "tabla" : "tarjetas"; } catch { return "tarjetas"; }
+// Las fotos subidas como evidencia (JPG o PNG) reemplazan el dibujo de la categoría en la tarjeta. Se bajan con la sesión, de a pocas a la vez,
+// y se guardan en memoria mientras la página esté abierta.
+const FOTOS = new Map();
+function ponerFotos(raiz) {
+  const cajas = [...raiz.querySelectorAll("[data-foto]")];
+  const poner = (caja, url) => {
+    if (!caja.isConnected) return;
+    const img = new Image();
+    img.className = "foto-evidencia"; img.alt = caja.dataset.alt || ""; img.src = url;
+    caja.querySelector("svg")?.replaceWith(img);
+  };
+  const siguiente = async () => {
+    const caja = cajas.shift();
+    if (!caja) return;
+    const id = caja.dataset.foto;
+    try {
+      if (!FOTOS.has(id)) FOTOS.set(id, URL.createObjectURL(await archivoEvidencia(id)));
+      poner(caja, FOTOS.get(id));
+    } catch { /* sin permiso o sin archivo: se queda el dibujo */ }
+    return siguiente();
+  };
+  for (let n = 0; n < 4; n++) siguiente();
 }
 const TONO = { Reutilizable: "c1", Reparable: "c1", Reciclable: "c2", "No recuperable": "c3" };
 function tarjetas(filas) {
   if (!filas.length) return vacio("No hay equipos con estos filtros.");
   return `<div class="rejilla-disp escalon">${filas.map((d, i) => `<a class="disp" href="#/dispositivos/${encodeURIComponent(d.id_dispositivo)}" style="--i:${i}"
       aria-label="${esc(`${d.id_dispositivo}, ${d.nombre_categoria}, ${d.estado_actual}`)}">
-      <div class="arte ${TONO[d.clasificacion] || "c1"}">${iconoCategoria(d.nombre_categoria)}${estado(d.estado_actual)}</div>
+      <div class="arte ${TONO[d.clasificacion] || "c1"}"${d.foto_evidencia ? ` data-foto="${esc(d.foto_evidencia)}" data-alt="${esc(`Foto de ${d.nombre_categoria} ${d.id_dispositivo}`)}"` : ""}>${iconoCategoria(d.nombre_categoria)}${estado(d.estado_actual)}</div>
       <div class="cuerpo">
         <div class="cod"><b>${esc(d.id_dispositivo)}</b><span class="mono">${esc(d.codigo_qr || "")}</span></div>
         <div class="marca">${esc(d.nombre_categoria)} · ${esc(d.nombre_marca)} ${esc(d.modelo || "")}</div>

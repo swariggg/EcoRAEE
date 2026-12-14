@@ -1,7 +1,7 @@
 // Gráficas sencillas en HTML y SVG (sin librerías): barras, anillo, columnas, mosaico y medidor.
 // Reglas: una sola escala por gráfica, marcas finas con el extremo redondeado, 2 px de separación entre rellenos, leyenda con valores,
 // tooltip al pasar el puntero o enfocar, una tabla oculta para lectores de pantalla y animación de entrada al verse en pantalla.
-import { esc, fmt } from "./ui.js?v=20261212g";
+import { esc, fmt } from "./ui.js?v=20261213a";
 
 const tabla = (titulo, filas) => `<table class="sr-only"><caption>${esc(titulo)}</caption><tbody>${filas.map(([a, b]) => `<tr><th scope="row">${esc(a)}</th><td>${esc(b)}</td></tr>`).join("")}</tbody></table>`;
 const tip = (t) => esc(t);

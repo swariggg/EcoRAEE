@@ -1183,3 +1183,8 @@ h3 .info, h1 .info { font-size: 0; }
   .cab-equipo { width: 200px; top: 10px; right: calc(6% + 40px); }
   .cab-banda h1 .info-cab { vertical-align: .22em; }
 }
+
+/* Foto real (evidencia) en la tarjeta de un equipo: ocupa todo el recuadro del dibujo */
+.disp .arte img.foto-evidencia { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: block; }
+.disp .arte .est { z-index: 1; }
+.disp:hover .arte img.foto-evidencia { transform: scale(1.04); transition: transform .35s; }

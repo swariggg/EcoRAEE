@@ -1,7 +1,7 @@
-import { api } from "../api.js?v=20261212g";
-import { verEvidencia } from "../acciones.js?v=20261212g";
-import { icono } from "../ilustraciones.js?v=20261212g";
-import { esc, estado, fmt, tabla } from "../ui.js?v=20261212g";
+import { api } from "../api.js?v=20261213a";
+import { verEvidencia } from "../acciones.js?v=20261213a";
+import { icono } from "../ilustraciones.js?v=20261213a";
+import { esc, estado, fmt, tabla } from "../ui.js?v=20261213a";
 
 export async function render(v) {
   const filas = await api.get("/api/evidencias");
