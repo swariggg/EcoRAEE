@@ -670,6 +670,20 @@ Resources:
       TopicArn: !Ref AvisosTopic
       Protocol: email
       Endpoint: !Ref AvisosEmail
+  # Tema aparte para las alarmas de CloudWatch: un tema cifrado con la llave administrada de SNS no deja publicar a las alarmas.
+  AlarmasTopic:
+    Type: AWS::SNS::Topic
+    Properties:
+      TopicName: ecoraee-alarmas
+      DisplayName: EcoRAEE alarmas
+      Tags: [{ Key: Project, Value: EcoRAEE }]
+  AlarmasSuscripcion:
+    Type: AWS::SNS::Subscription
+    Condition: ConAvisos
+    Properties:
+      TopicArn: !Ref AlarmasTopic
+      Protocol: email
+      Endpoint: !Ref AvisosEmail
   EventosTopic:
     Type: AWS::SNS::Topic
     Properties:
@@ -1599,11 +1613,13 @@ Resources:
         ScaleInCooldown: 120
         ScaleOutCooldown: 60
 
-  # ------------------------------------------------------------------ Alarmas (se ven en la consola, sin SNS)
+  # ------------------------------------------------------------------ Alarmas (se ven en la consola y avisan por correo con el tema ecoraee-alarmas)
   Alarm5xx:
     Type: AWS::CloudWatch::Alarm
     Properties:
       AlarmName: ecoraee-api-errores-5xx
+      AlarmActions: [!Ref AlarmasTopic]
+      OKActions: [!Ref AlarmasTopic]
       AlarmDescription: Los servicios respondieron 5 o mas errores 5xx en 5 minutos (CP-13)
       Namespace: AWS/ApplicationELB
       MetricName: HTTPCode_Target_5XX_Count
@@ -1618,6 +1634,8 @@ Resources:
     Type: AWS::CloudWatch::Alarm
     Properties:
       AlarmName: ecoraee-identidad-no-sano
+      AlarmActions: [!Ref AlarmasTopic]
+      OKActions: [!Ref AlarmasTopic]
       AlarmDescription: El servicio identidad tiene una tarea que no pasa el health check del ALB
       Namespace: AWS/ApplicationELB
       MetricName: UnHealthyHostCount
@@ -1634,6 +1652,8 @@ Resources:
     Type: AWS::CloudWatch::Alarm
     Properties:
       AlarmName: ecoraee-operacion-no-sano
+      AlarmActions: [!Ref AlarmasTopic]
+      OKActions: [!Ref AlarmasTopic]
       AlarmDescription: El servicio operacion tiene una tarea que no pasa el health check del ALB
       Namespace: AWS/ApplicationELB
       MetricName: UnHealthyHostCount
@@ -1650,6 +1670,8 @@ Resources:
     Type: AWS::CloudWatch::Alarm
     Properties:
       AlarmName: ecoraee-evidencias-no-sano
+      AlarmActions: [!Ref AlarmasTopic]
+      OKActions: [!Ref AlarmasTopic]
       AlarmDescription: El servicio evidencias tiene una tarea que no pasa el health check del ALB
       Namespace: AWS/ApplicationELB
       MetricName: UnHealthyHostCount
@@ -1666,6 +1688,8 @@ Resources:
     Type: AWS::CloudWatch::Alarm
     Properties:
       AlarmName: ecoraee-analitica-no-sano
+      AlarmActions: [!Ref AlarmasTopic]
+      OKActions: [!Ref AlarmasTopic]
       AlarmDescription: El servicio analitica tiene una tarea que no pasa el health check del ALB
       Namespace: AWS/ApplicationELB
       MetricName: UnHealthyHostCount
@@ -1682,6 +1706,8 @@ Resources:
     Type: AWS::CloudWatch::Alarm
     Properties:
       AlarmName: ecoraee-rds-cpu-alta
+      AlarmActions: [!Ref AlarmasTopic]
+      OKActions: [!Ref AlarmasTopic]
       AlarmDescription: CPU de RDS sobre 80 % durante 10 minutos
       Namespace: AWS/RDS
       MetricName: CPUUtilization
@@ -1695,6 +1721,8 @@ Resources:
     Type: AWS::CloudWatch::Alarm
     Properties:
       AlarmName: ecoraee-rds-poco-espacio
+      AlarmActions: [!Ref AlarmasTopic]
+      OKActions: [!Ref AlarmasTopic]
       AlarmDescription: Quedan menos de 2 GB libres en RDS
       Namespace: AWS/RDS
       MetricName: FreeStorageSpace
@@ -1708,6 +1736,8 @@ Resources:
     Type: AWS::CloudWatch::Alarm
     Properties:
       AlarmName: ecoraee-eventos-cola-de-errores
+      AlarmActions: [!Ref AlarmasTopic]
+      OKActions: [!Ref AlarmasTopic]
       AlarmDescription: "Hay mensajes en la cola de errores (DLQ), un evento fallo 3 veces"
       Namespace: AWS/SQS
       MetricName: ApproximateNumberOfMessagesVisible
@@ -1784,6 +1814,8 @@ Outputs:
     Value: !Ref EventosTopic
   EventosQueueUrl:
     Value: !Ref EventosQueue
+  AlarmasTopicArn:
+    Value: !Ref AlarmasTopic
   AvisosTopicArn:
     Value: !Ref AvisosTopic
   GruposIAM:
