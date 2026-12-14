@@ -1,6 +1,6 @@
 // Acciones del ciclo de vida que se usan desde varias pantallas.
-import { api, API_BASE, catalogo, limpiarCache, sesion } from "./api.js?v=20261213a";
-import { fmt, formulario, opciones, toast } from "./ui.js?v=20261213a";
+import { api, API_BASE, catalogo, limpiarCache, sesion } from "./api.js?v=20261214a";
+import { fmt, formulario, opciones, toast } from "./ui.js?v=20261214a";
 
 export async function evaluar(idDispositivo, alTerminar) {
   const [conds, clas, previas] = await Promise.all([catalogo("/api/catalogos/condiciones"), catalogo("/api/catalogos/clasificaciones"),
@@ -43,6 +43,9 @@ export async function mover(disp, alTerminar) {
   });
 }
 
+// RN-09 (decisión DEC-IN-01 de Innovación): laptops, computadores y celulares salen solo con acta de borrado de datos.
+const CON_DATOS = ["CAT-LAP", "CAT-PC", "CAT-CEL"];
+
 export async function asignarDestino(disp, alTerminar) {
   const [destinos, compat] = await Promise.all([api.get("/api/destinos"), catalogo("/api/catalogos/compatibilidad")]);
   const permitidos = new Set(compat.filter((c) => c.nombre_clasificacion === disp.clasificacion).map((c) => c.id_tipo_destino));
@@ -52,7 +55,8 @@ export async function asignarDestino(disp, alTerminar) {
   if (disp.estado_actual === "Evaluado") lista = lista.filter((d) => d.id_tipo_destino !== "TD-BEN");
   formulario({
     titulo: "Asignar destino", boton: "Asignar",
-    subtitulo: `Equipo ${disp.id_dispositivo} · clasificación ${disp.clasificacion || "sin evaluar"}. Solo se muestran destinos compatibles (RN-04).`,
+    subtitulo: `Equipo ${disp.id_dispositivo} · clasificación ${disp.clasificacion || "sin evaluar"}. Solo se muestran destinos compatibles (RN-04).`
+      + (CON_DATOS.includes(disp.id_categoria) ? " Este equipo guarda datos: necesita el «Acta de borrado de datos» en su evaluación (RN-09)." : ""),
     campos: [{ n: "id_destino", l: "Destino", tipo: "select", req: true, opciones: opciones(lista, "id_destino", (d) => `${d.nombre_entidad} · ${d.nombre_tipo}`) }],
     enviar: async (d) => {
       const r = await api.post("/api/transferencias", { ...d, id_dispositivo: disp.id_dispositivo });
@@ -70,7 +74,9 @@ export function subirEvidencia(origen, alTerminar) {
     campos: [
       { n: "archivo", l: "Archivo", tipo: "file", req: true, accept: "image/jpeg,image/png,application/pdf", completo: true,
         info: "Foto (JPG o PNG) o acta en PDF, de hasta 5 MB. Se guarda en el almacenamiento privado y la base registra su huella SHA-256 para detectar cambios. Si es una foto, reemplaza el dibujo del equipo en su ficha." },
-      { n: "tipo_documento", l: "Tipo de documento", req: true, minlength: 3, maxlength: 50, mayuscula: true, placeholder: "Acta de entrega, foto, guía de traslado…" },
+      { n: "tipo_documento", l: "Tipo de documento", req: true, minlength: 3, maxlength: 50, mayuscula: true, placeholder: "Acta de entrega, foto, guía de traslado…",
+        sugerencias: clave === "id_evaluacion" ? ["Acta de borrado de datos", "Informe de diagnóstico", "Fotografía del equipo"] : ["Acta de entrega", "Acta de recepción", "Guía de traslado", "Certificado de reciclaje"],
+        ayuda: clave === "id_evaluacion" ? "Laptops, computadores y celulares necesitan el «Acta de borrado de datos» antes de salir de la universidad (RN-09)." : undefined },
       { n: "nivel_acceso", l: "Acceso", tipo: "select", req: true, valor: "Interno", opciones: [{ v: "Interno", t: "Interno" }, { v: "Restringido", t: "Restringido (solo coordinación)" }] },
     ],
     enviar: async (d) => {

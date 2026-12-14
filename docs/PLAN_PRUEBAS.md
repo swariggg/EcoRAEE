@@ -194,6 +194,7 @@ Totales de la última ejecución: 243 pruebas de la API aprobadas y 3 omitidas a
 | RNF-01 Rendimiento | `tests/carga.py 200 5`: 7 operaciones, 200 pedidos cada una, 5 a la vez | p95 entre 31 y 72 ms (objetivo ≤ 500 ms) | `carga.txt` |
 | RNF-03 Seguridad | `tests/test_matriz_acceso.py`: 7 roles × 28 operaciones y sin token | Todo según la matriz | `docs/MATRIZ_ACCESO.md`, `pytest.txt` |
 | RNF-05 Escalabilidad | `tests/crecimiento.py 2000`: 5 centros, 1 categoría y 2000 equipos nuevos solo con la API, sin cambiar código ni esquema | De 37 a 2037 equipos; p95 de todas las operaciones ≤ 109 ms | `crecimiento.txt` |
+| RNF-10 Ética y privacidad (RN-09, decisión DEC-IN-01 de Innovación) | `test_borrado_de_datos_antes_de_salir`, `test_borrado_no_aplica_a_equipos_sin_datos`, `test_borrado_no_tapa_la_regla_de_compatibilidad` | Una laptop, PC o celular no recibe destino sin «Acta de borrado de datos» en su evaluación (409 RN-09); un monitor sí; un destino incompatible sigue dando RN-04 | `evidence/innovacion/RN-09_acta_borrado.png`; suite 284 aprobadas, 5 omitidas (14-12-2026, PostgreSQL 16 local) |
 | Evidencias en S3 | `tests/test_evidencias_s3.py` con S3 simulado (moto) | Guarda en `s3://<bucket>/evidencias/`, entrega con RN-07 y no deja la fila si S3 falla | `pytest.txt` |
 
 ## Cómo repetir todo

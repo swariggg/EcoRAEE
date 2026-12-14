@@ -53,11 +53,11 @@ Estados: **Cumple**, **Parcial** (existe pero falta una parte) y **Pendiente**.
 
 | Objetivo | Requisito | Componente | Prueba | Evidencia | Estado |
 |---|---|---|---|---|---|
-| OE-IN | RF-IN-01 Actores, poder y exclusión | `innovation/` | Revisión del análisis | — | Pendiente |
-| OE-IN | RF-IN-02 Top-down y bottom-up | `innovation/` | Revisión del análisis | — | Pendiente |
-| OE-IN | RF-IN-03 Privacidad, acceso, propiedad y justicia ambiental | `innovation/`; controles ya aplicados en la app (ver `innovation/README.md`) | CP-01, CP-15 | Capturas 13 y 14 | Parcial |
-| OE-IN | RF-IN-04 Intervención con indicadores | `innovation/`; pantalla Indicadores | `test_indicadores_tablero` | Captura 11 | Parcial |
-| OE-IN | RF-IN-05 Escenario futuro y pitch en inglés | `innovation/` | Presentación | — | Pendiente |
+| OE-IN | RF-IN-01 Actores, poder y exclusión | `innovation/Grupo_4_Innovacion_EcoRAEE.docx` (sección II) | Revisión del análisis | `innovation/mapa_poder_interes.png` | Cumple |
+| OE-IN | RF-IN-02 Top-down y bottom-up | `innovation/Grupo_4_Innovacion_EcoRAEE.docx` (sección III) | Revisión del análisis | Tablas 3 y 4 del informe | Cumple |
+| OE-IN | RF-IN-03 Privacidad, acceso, propiedad y justicia ambiental | Informe, secciones IV a VI; regla RN-09 (DEC-IN-01) en `backend/app/routers/procesos.py` | CP-01, CP-15; `test_borrado_de_datos_antes_de_salir` y 2 pruebas más | Capturas 13 y 14; `evidence/innovacion/RN-09_acta_borrado.png` | Cumple |
+| OE-IN | RF-IN-04 Intervención con indicadores | Informe, sección VII (IS-01 a IS-06, IA-01 a IA-05); pantalla Indicadores | `test_indicadores_tablero` | Captura 11 | Cumple (indicadores sociales sin línea base medida) |
+| OE-IN | RF-IN-05 Escenario futuro y pitch en inglés | Informe, secciones VIII y IX; `innovation/Grupo_4_Innovacion_Pitch_EN.docx` | Presentación | Guion de 5 minutos | Cumple |
 
 ## Arquitectura Empresarial
 

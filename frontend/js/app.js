@@ -1,7 +1,7 @@
 // Aplicación de una sola página: menú por rol, barra superior y rutas (#/ruta/id).
-import { api, cerrarSesion, sesion } from "./api.js?v=20261213a";
-import { icono, LOGO, NOMBRE } from "./ilustraciones.js?v=20261213a";
-import { ayuda, esc, esqueleto, fmt, mostrarError } from "./ui.js?v=20261213a";
+import { api, cerrarSesion, sesion } from "./api.js?v=20261214a";
+import { icono, LOGO, NOMBRE } from "./ilustraciones.js?v=20261214a";
+import { ayuda, esc, esqueleto, fmt, mostrarError } from "./ui.js?v=20261214a";
 
 const s = sesion();
 if (!s?.token) location.href = "login.html";
@@ -28,21 +28,21 @@ const MENU = [
   ["auditoria", "Auditoría", "auditoria", ["ADM"], "Administración"],
 ];
 const VISTAS = {
-  panel: () => import("./views/panel.js?v=20261213a"),
-  solicitudes: () => import("./views/solicitudes.js?v=20261213a"),
-  dispositivos: () => import("./views/dispositivos.js?v=20261213a"),
-  evaluaciones: () => import("./views/evaluaciones.js?v=20261213a"),
-  movimientos: () => import("./views/movimientos.js?v=20261213a"),
-  transferencias: () => import("./views/transferencias.js?v=20261213a"),
-  evidencias: () => import("./views/evidencias.js?v=20261213a"),
-  indicadores: () => import("./views/indicadores.js?v=20261213a"),
-  red: () => import("./views/red.js?v=20261213a"),
-  centros: () => import("./views/centros.js?v=20261213a"),
-  destinos: () => import("./views/destinos.js?v=20261213a"),
-  catalogos: () => import("./views/catalogos.js?v=20261213a"),
-  usuarios: () => import("./views/usuarios.js?v=20261213a"),
-  auditoria: () => import("./views/auditoria.js?v=20261213a"),
-  alertas: () => import("./views/alertas.js?v=20261213a"),
+  panel: () => import("./views/panel.js?v=20261214a"),
+  solicitudes: () => import("./views/solicitudes.js?v=20261214a"),
+  dispositivos: () => import("./views/dispositivos.js?v=20261214a"),
+  evaluaciones: () => import("./views/evaluaciones.js?v=20261214a"),
+  movimientos: () => import("./views/movimientos.js?v=20261214a"),
+  transferencias: () => import("./views/transferencias.js?v=20261214a"),
+  evidencias: () => import("./views/evidencias.js?v=20261214a"),
+  indicadores: () => import("./views/indicadores.js?v=20261214a"),
+  red: () => import("./views/red.js?v=20261214a"),
+  centros: () => import("./views/centros.js?v=20261214a"),
+  destinos: () => import("./views/destinos.js?v=20261214a"),
+  catalogos: () => import("./views/catalogos.js?v=20261214a"),
+  usuarios: () => import("./views/usuarios.js?v=20261214a"),
+  auditoria: () => import("./views/auditoria.js?v=20261214a"),
+  alertas: () => import("./views/alertas.js?v=20261214a"),
 };
 const puede = (roles) => !roles || roles.includes(rol);
 
