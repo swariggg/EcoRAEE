@@ -33,7 +33,7 @@ services:
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Falta POSTGRES_PASSWORD en .env.micro}
       SVC_DB_PASSWORD: ${SVC_DB_PASSWORD:?Falta SVC_DB_PASSWORD en .env.micro}
     ports:
-      - "127.0.0.1:5432:5432"     # solo desde este equipo (psql o DBeaver con el usuario postgres); nunca abierto a la red
+      - "127.0.0.1:${DB_PUERTO:-55432}:5432"     # solo desde este equipo (psql o DBeaver, usuario postgres, puerto 55432); nunca abierto a la red
     volumes:
       - pgdata:/var/lib/postgresql/data
       - ./database:/database:ro
