@@ -1,8 +1,8 @@
 // Dashboards del administrador: varios tableros (operación, centros, destinos y materiales, usuarios y seguridad, actividad)
 // en pestañas. Cada gráfica se anima al abrirse la pestaña y todas las barras y celdas llevan a la pantalla de detalle.
-import { api } from "../api.js?v=20261212g";
-import { esc, fmt } from "../ui.js?v=20261212g";
-import { anillo, barrasH, columnas, medidor, mosaico, revelar } from "../graficas.js?v=20261212g";
+import { api } from "../api.js?v=20261213a";
+import { esc, fmt } from "../ui.js?v=20261213a";
+import { anillo, barrasH, columnas, medidor, mosaico, revelar } from "../graficas.js?v=20261213a";
 
 const TABS = [["op", "Operación"], ["ce", "Centros"], ["de", "Destinos y materiales"], ["us", "Usuarios y seguridad"], ["ac", "Actividad"]];
 const NOMBRE_ESTADO = { Disposicion: "Disposición", Pendiente_Evidencia: "Pendiente de evidencia" };

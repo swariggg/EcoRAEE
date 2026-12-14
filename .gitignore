@@ -40,3 +40,6 @@ servicios/evidencias/uploads/
 
 # Datos exportados de SQL Server (usuarios y hashes): no subir
 database/postgres/03_datos.sql
+
+# Archivo de claves del compose de microservicios (local)
+.env.micro

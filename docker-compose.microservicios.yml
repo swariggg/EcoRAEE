@@ -1,0 +1,103 @@
+# EcoRAEE Cloud en microservicios, en local con Docker: la misma arquitectura que en AWS, pero con PostgreSQL en un contenedor.
+#   1) copy docker\env.microservicios.ejemplo .env.micro      (y cambiar las 3 claves; no pise su .env, que usa el compose viejo)
+#   2) python database\postgres\exportar_datos.py        (genera database\postgres\03_datos.sql desde su SQL Server; sin él la base queda vacía)
+#   3) docker compose -f docker-compose.microservicios.yml --env-file .env.micro up --build
+#   4) abrir http://localhost:8000
+# Piezas: puerta (nginx: frontend + reparto por ruta, como CloudFront y el ALB), 4 servicios de API (cada uno con su Dockerfile y su
+# usuario de base de datos) y PostgreSQL con un esquema por servicio. El servicio de eventos (SNS y SQS) solo corre en AWS.
+# Para volver a crear la base desde cero: docker compose -f docker-compose.microservicios.yml --env-file .env.micro down -v
+# Nombre propio del proyecto: así no reemplaza los contenedores del docker-compose.yml viejo (SQL Server), que usa el nombre de la carpeta.
+name: ecoraee-micro
+
+x-servicio: &servicio
+  restart: unless-stopped
+  depends_on:
+    db: { condition: service_healthy }
+    carpeta-evidencias: { condition: service_completed_successfully }
+  volumes:
+    - evidencias:/evidencias
+
+x-entorno: &entorno
+  DB_ENGINE: postgres
+  DB_SERVER: db
+  DB_PORT: "5432"
+  DB_NAME: ecoraee
+  DB_SSLMODE: disable
+  DB_TRUSTED: "no"
+  JWT_SECRET: ${JWT_SECRET:?Falta JWT_SECRET en .env.micro}
+  UPLOAD_DIR: /evidencias
+  PROXY_SALTOS: "1"
+
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: ecoraee
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Falta POSTGRES_PASSWORD en .env.micro}
+      SVC_DB_PASSWORD: ${SVC_DB_PASSWORD:?Falta SVC_DB_PASSWORD en .env.micro}
+    ports:
+      - "127.0.0.1:${DB_PUERTO:-55432}:5432"     # solo desde este equipo (psql o DBeaver, usuario postgres, puerto 55432); nunca abierto a la red
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./database:/database:ro
+      - ./docker/db/init-postgres.sh:/docker-entrypoint-initdb.d/10-ecoraee.sh:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d ecoraee"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  carpeta-evidencias:
+    image: alpine:3.20
+    command: ["sh", "-c", "mkdir -p /evidencias && chmod 777 /evidencias"]
+    volumes:
+      - evidencias:/evidencias
+    restart: "no"
+
+  identidad:
+    <<: *servicio
+    build: { context: ., dockerfile: servicios/identidad/Dockerfile }
+    image: ecoraee-identidad
+    environment: { <<: *entorno, DB_USER: svc_identidad, DB_PASSWORD: "${SVC_DB_PASSWORD}" }
+
+  operacion:
+    <<: *servicio
+    build: { context: ., dockerfile: servicios/operacion/Dockerfile }
+    image: ecoraee-operacion
+    environment: { <<: *entorno, DB_USER: svc_operacion, DB_PASSWORD: "${SVC_DB_PASSWORD}" }
+
+  analitica:
+    <<: *servicio
+    build: { context: ., dockerfile: servicios/analitica/Dockerfile }
+    image: ecoraee-analitica
+    environment: { <<: *entorno, DB_USER: svc_analitica, DB_PASSWORD: "${SVC_DB_PASSWORD}" }
+
+  evidencias:
+    <<: *servicio
+    build: { context: servicios/evidencias }
+    image: ecoraee-evidencias
+    environment: { <<: *entorno, DB_USER: svc_evidencias, DB_PASSWORD: "${SVC_DB_PASSWORD}", PORT: "8000" }
+
+  # Las cuentas de 03_datos.sql vienen con una marca en lugar de contraseña: este paso único les pone la clave de demostración
+  # (CLAVE_DEMO en .env.micro; por defecto EcoRaee2026!). Solo en local: en AWS la clave de admin es aparte.
+  claves-demo:
+    image: ecoraee-identidad
+    command: ["sh", "-c", "python -m app.establecer_clave --demo || true"]
+    environment: { <<: *entorno, DB_USER: svc_identidad, DB_PASSWORD: "${SVC_DB_PASSWORD}", ECORAEE_CLAVE_DEMO: "${CLAVE_DEMO:-EcoRaee2026!}" }
+    depends_on:
+      identidad: { condition: service_started }
+    restart: "no"
+
+  puerta:
+    image: nginx:1.27-alpine
+    ports:
+      - "8000:8000"
+    volumes:
+      - ./docker/nginx.conf:/etc/nginx/conf.d/default.conf:ro
+      - ./frontend:/usr/share/nginx/html:ro
+    depends_on: [identidad, operacion, analitica, evidencias, claves-demo]
+    restart: unless-stopped
+
+volumes:
+  pgdata:
+  evidencias:

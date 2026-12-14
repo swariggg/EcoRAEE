@@ -19,13 +19,13 @@ Estados: **Cumple**, **Parcial** (existe pero falta una parte) y **Pendiente**.
 
 | Objetivo | Requisito | Componente | Prueba | Evidencia | Estado |
 |---|---|---|---|---|---|
-| OE-BD | RF-BD-01 Modelos EER, lógico y físico | `database/diagramas/`, `01_DDL.sql` | Revisión del modelo | Diagramas EER y lógico | Cumple |
-| OE-BD | RF-BD-02 Tablas, claves y restricciones | `01_DDL.sql` (PK, FK, CHECK, UNIQUE, DEFAULT) | CP-02, CP-04 | `pruebas_sql.txt` (INT-PK, INT-FK, INT-CHECK) | Cumple |
+| OE-BD | RF-BD-01 Modelos EER, lógico y físico | `database/diagramas/`, `01_esquema.sql` | Revisión del modelo | Diagramas EER y lógico | Cumple |
+| OE-BD | RF-BD-02 Tablas, claves y restricciones | `01_esquema.sql` (PK, FK, CHECK, UNIQUE, DEFAULT) | CP-02, CP-04 | `pruebas_sql.txt` (INT-PK, INT-FK, INT-CHECK) | Cumple |
 | OE-BD | RF-BD-03 3FN | Diccionario y normalización (`database/entregas/`) | Revisión del documento | Documento de base de datos | Cumple |
-| OE-BD | RF-BD-04 Consultas, vistas y joins | `04_consultas.sql`, `05_vistas.sql` | Ejecución de los scripts | Salida de los scripts | Cumple |
-| OE-BD | RF-BD-05 Procedimientos y triggers | `06_programables.sql`, `07_triggers.sql` | CP-03, reglas RN-01 a RN-08 | `pruebas_sql.txt` | Cumple |
-| OE-BD | RF-BD-06 Índices antes y después | `09_optimizacion.sql` | CP-06 | `indices.txt` | Cumple |
-| OE-BD | RF-BD-07 ACID, concurrencia y recuperación | `08_transacciones.sql`, procedimientos con UPDLOCK | CP-05 | `pruebas_sql.txt` (CP-05), `test_rollback_centro_lleno` | Cumple |
+| OE-BD | RF-BD-04 Consultas, vistas y joins | `04_consultas.sql`, `tercer_avance/05_vistas.sql` | Ejecución de los scripts | Salida de los scripts | Cumple |
+| OE-BD | RF-BD-05 Procedimientos y triggers | `tercer_avance/06_programables.sql`, `07_triggers.sql` | CP-03, reglas RN-01 a RN-08 | `pruebas_sql.txt` | Cumple |
+| OE-BD | RF-BD-06 Índices antes y después | `09_indices.sql` | CP-06 | `indices.txt` | Cumple |
+| OE-BD | RF-BD-07 ACID, concurrencia y recuperación | `tercer_avance/08_transacciones.sql`, procedimientos con UPDLOCK | CP-05 | `pruebas_sql.txt` (CP-05), `test_rollback_centro_lleno` | Cumple |
 
 ## Matemática Discreta
 
@@ -35,19 +35,19 @@ Estados: **Cumple**, **Parcial** (existe pero falta una parte) y **Pendiente**.
 | OE-MD | RF-MD-02 Conjuntos, relaciones y funciones | Informe de Discreta; catálogos de estados, categorías y destinos | Revisión del informe | Informe de Discreta (matrices de K y T, cerradura T*) | Cumple: guardar el PDF del informe en `math/` |
 | OE-MD | RF-MD-03 Grafo dirigido con capacidades | Tablas `nodo` y `arista`; `math/dataset/`; `math/ejecutar_desde_bd.py` | CP-09 | Captura 10; `math/resultados/resultados.txt` | Cumple |
 | OE-MD | RF-MD-04 Flujo máximo, corte mínimo y cuellos de botella | `backend/app/flujo.py` (Edmonds-Karp), `math/flujo_maximo.py` | CP-07, CP-08, `math/tests/test_flujo.py` | `math/resultados/`; `pruebas_sql.txt`; capturas 10 y 11 | Cumple |
-| OE-MD | RF-MD-05 Dos escenarios o más | 5 escenarios en `02_DML.sql` (140 a 180 kg) | CP-08 | Selector de escenarios en Red e Indicadores | Cumple |
+| OE-MD | RF-MD-05 Dos escenarios o más | 5 escenarios en `02_datos.sql` (140 a 180 kg) | CP-08 | Selector de escenarios en Red e Indicadores | Cumple |
 
 ## Arquitectura en la Nube
 
 | Objetivo | Requisito | Componente | Prueba | Evidencia | Estado |
 |---|---|---|---|---|---|
-| OE-CL | RF-CL-01 Frontend publicado | Diseño v3: EC2 detrás del ALB (`infrastructure/aws/EXPLICACION_AWS.md`) | CP-10 | — | Pendiente |
+| OE-CL | RF-CL-01 Frontend publicado | CloudFront + S3 y ALB hacia ECS (`docs/DESPLIEGUE_ECS.md`) | CP-10 | — | Pendiente |
 | OE-CL | RF-CL-02 API en EC2 | ASG de EC2 en subredes privadas | CP-10 | — | Pendiente |
 | OE-CL | RF-CL-03 VPC pública y privada | Diagrama `Arquitectura_AWS` | CP-10 | Diagrama | Parcial: falta crearla |
-| OE-CL | RF-CL-04 IAM de mínimo privilegio | `infrastructure/aws/iam/` | CP-11 | Políticas JSON | Parcial: falta aplicarlas |
-| OE-CL | RF-CL-05 CloudFormation | `infrastructure/aws/cloudformation/ecoraee.yaml` (validada con cfn-lint) y su guía | CP-12 | — | Parcial: falta crear la pila |
+| OE-CL | RF-CL-04 IAM de mínimo privilegio | Grupos, políticas y roles por servicio en `ecoraee-ecs.yaml` | CP-11 | Consola de IAM | Desplegado |
+| OE-CL | RF-CL-05 CloudFormation | `infrastructure/aws/cloudformation/ecoraee-ecs.yaml` y `ecoraee-replica.yaml` (cfn-lint; desplegadas) y `docs/DESPLIEGUE_ECS.md` | CP-12 | — | Parcial: falta crear la pila |
 | OE-CL | RF-CL-06 CloudWatch | Logs, métricas y alarmas | CP-13 | — | Pendiente |
-| OE-CL | RF-CL-07 CI/CD, costos, escalado y resiliencia | `EXPLICACION_AWS.md` | Revisión del documento | Estimación de costos | Parcial |
+| OE-CL | RF-CL-07 CI/CD, costos, escalado y resiliencia | `docs/DESPLIEGUE_ECS.md`, `infrastructure/aws/actualizar.ps1` | Revisión del documento | Estimación de costos | Parcial |
 
 ## Innovación en la Sociedad
 
@@ -81,6 +81,6 @@ Estados: **Cumple**, **Parcial** (existe pero falta una parte) y **Pendiente**.
 | OE-CL | RNF-05 Escalabilidad | Catálogos de centros y categorías por API; lista de dispositivos paginada; ASG | Escenario de crecimiento (`backend/tests/crecimiento.py`) | `crecimiento.txt` (de 37 a 2037 equipos, p95 ≤ 109 ms) | Parcial: falta el autoescalado en AWS |
 | OE-INT | RNF-06 Mantenibilidad | Código por módulos, `.env`, scripts versionados, guía | Ejecución desde cero | `docs/GUIA_EJECUCION.md` | Cumple |
 | OE-IN, OE-INT | RNF-07 Usabilidad y acceso | Diseño adaptable, modo oscuro, registro asistido | CP-15 | Capturas 15 y 16 | Cumple |
-| OE-CL | RNF-08 Costos | Estimación en `EXPLICACION_AWS.md`; presupuesto y etiquetas | Revisión | — | Parcial |
-| OE-CL, OE-BD | RNF-09 Reproducibilidad | Scripts 01, 02 y 05; `infrastructure/aws/cloudformation/ecoraee.yaml` | CP-12; ejecución desde cero | `evidence/segundo-avance/` | Parcial: la base sí se recrea; la plantilla está lista, falta probarla en AWS |
+| OE-CL | RNF-08 Costos | Estimación en `docs/DESPLIEGUE_ECS.md`; presupuesto y etiquetas | Revisión | — | Parcial |
+| OE-CL, OE-BD | RNF-09 Reproducibilidad | Scripts 01, 02 y 05; `infrastructure/aws/cloudformation/ecoraee-ecs.yaml` | CP-12; ejecución desde cero | `evidence/segundo-avance/` | Parcial: la base sí se recrea; la plantilla está lista, falta probarla en AWS |
 | OE-IN | RNF-10 Ética y privacidad | Datos ficticios, acceso por organización, indicadores sin datos personales | CP-01, `test_indicadores_tablero` | Captura 14 | Parcial: falta la matriz de riesgos |

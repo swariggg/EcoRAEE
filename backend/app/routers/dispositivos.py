@@ -46,6 +46,35 @@ def obtener(cn, id: str, u: dict) -> dict:
     return d
 
 
+def _poner_fotos(cn, filas: list, u: dict) -> None:
+    """Agrega foto_evidencia (id de la última foto JPG o PNG subida como evidencia) a cada equipo de la lista, para que la tarjeta
+    muestre la foto real en lugar del dibujo. Solo si esa persona podría abrir la evidencia (RN-07, RNF-10) y el archivo existe.
+    Igual que en la ficha, quien registra equipos (GEN) no ve evidencias."""
+    for f in filas:
+        f["foto_evidencia"] = None
+    if u["id_rol"] == "GEN" or not filas:
+        return
+    ids = {f["id_dispositivo"] for f in filas}
+    imagenes = todos(cn, """SELECT x.id_dispositivo, ev.id_evidencia, ev.nivel_acceso, ev.id_usuario_carga, ev.url_s3, dd.id_organizacion AS org_destino
+                            FROM (SELECT e.id_dispositivo, ev.id_evidencia FROM evidencia ev JOIN evaluacion e ON e.id_evaluacion = ev.id_evaluacion
+                                  UNION ALL SELECT m.id_dispositivo, ev.id_evidencia FROM evidencia ev JOIN movimiento m ON m.id_movimiento = ev.id_movimiento
+                                  UNION ALL SELECT t.id_dispositivo, ev.id_evidencia FROM evidencia ev JOIN transferencia t ON t.id_transferencia = ev.id_transferencia) x
+                            JOIN evidencia ev ON ev.id_evidencia = x.id_evidencia
+                            LEFT JOIN transferencia tt ON tt.id_transferencia = ev.id_transferencia
+                            LEFT JOIN destino dd ON dd.id_destino = tt.id_destino
+                            WHERE RIGHT(LOWER(ev.url_s3), 4) IN ('.jpg', '.png') OR RIGHT(LOWER(ev.url_s3), 5) = '.jpeg'
+                            ORDER BY ev.fecha_carga""")
+    por_equipo = {}
+    for ev in imagenes:
+        if ev["id_dispositivo"] in ids and puede_ver_evidencia(ev, u):
+            por_equipo.setdefault(ev["id_dispositivo"], []).append(ev)
+    for f in filas:
+        for ev in reversed(por_equipo.get(f["id_dispositivo"], [])):      # la más reciente primero
+            if almacen.tiene_archivo(ev["url_s3"]):
+                f["foto_evidencia"] = ev["id_evidencia"]
+                break
+
+
 @router.get("")
 def listar(estado: Optional[str] = None, centro: Optional[str] = None, categoria: Optional[str] = None,
            clasificacion: Optional[str] = None, q: Optional[str] = None,
@@ -71,6 +100,7 @@ def listar(estado: Optional[str] = None, centro: Optional[str] = None, categoria
     filas = todos(cn, f"SELECT * FROM ({sql}) x" + (" WHERE x.clasificacion = ?" if clasificacion else "")
                   + " ORDER BY LEN(x.id_dispositivo), x.id_dispositivo" + (" OFFSET 0 ROWS FETCH NEXT ? ROWS ONLY" if limite else ""),
                   *p, *([clasificacion] if clasificacion else []), *([limite] if limite else []))
+    _poner_fotos(cn, filas, u)
     return filas
 
 

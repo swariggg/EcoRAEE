@@ -518,3 +518,15 @@ def test_busqueda_de_dispositivos_por_marca_categoria_y_varias_palabras():
     # Un generador solo encuentra entre sus propios equipos
     propios = {d["id_dispositivo"] for d in c.get("/api/dispositivos", headers=h(GEN)).json()}
     assert {d["id_dispositivo"] for d in c.get("/api/dispositivos", headers=h(GEN), params={"q": marca}).json()} <= propios
+
+
+def test_lista_trae_la_foto_de_evidencia_para_la_tarjeta():
+    """La lista de equipos indica la foto (JPG/PNG) más reciente que esa persona puede abrir, para mostrarla en la tarjeta."""
+    r = subir_evidencia(COO, id_movimiento="MOV-001")
+    assert r.status_code == 201, r.text
+    ficha = c.get("/api/dispositivos/DSP-001", headers=h(COO)).json()
+    lista = {d["id_dispositivo"]: d for d in c.get("/api/dispositivos?q=DSP-001", headers=h(COO)).json()}
+    assert lista["DSP-001"]["foto_evidencia"] == [e for e in ficha["evidencias"] if e["es_imagen"]][-1]["id_evidencia"]
+    # Quien registra equipos (GEN) no ve evidencias, y el resto de equipos sin foto trae null
+    assert all(d["foto_evidencia"] is None for d in c.get("/api/dispositivos?limite=20", headers=h(GEN)).json())
+    assert "foto_evidencia" in c.get("/api/dispositivos?limite=5", headers=h(COO)).json()[0]

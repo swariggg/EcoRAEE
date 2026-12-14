@@ -7,9 +7,9 @@ Cada caso tiene identificador, propósito, precondiciones, datos, pasos, resulta
 
 ## Precondición común
 
-1. Base recién creada con `database/01_DDL.sql`, `02_DML.sql` y `12_usuarios_demo.sql`.
+1. Base recién creada con `database/01_esquema.sql`, `02_datos.sql` y `05_usuarios_demo.sql`.
 2. API encendida en `http://localhost:8000` (ver `docs/GUIA_EJECUCION.md`).
-3. Usuarios de prueba `@ecoraee.test` con la contraseña de `12_usuarios_demo.sql`.
+3. Usuarios de prueba `@ecoraee.test` con la contraseña de `05_usuarios_demo.sql`.
 
 ## Resumen
 
@@ -20,12 +20,12 @@ Cada caso tiene identificador, propósito, precondiciones, datos, pasos, resulta
 | CP-03 | Transición de estado | Aprobada | `03_pruebas.sql` (CP-03, CP-03b) |
 | CP-04 | Integridad referencial | Aprobada | `03_pruebas.sql` (INT-FK, INT-DEL), `test_crud_marca` |
 | CP-05 | Transacción | Aprobada | `03_pruebas.sql` (CP-05), `test_rollback_centro_lleno` |
-| CP-06 | Optimización SQL | Aprobada | `database/09_optimizacion.sql`, `evidence/segundo-avance/indices.txt` |
+| CP-06 | Optimización SQL | Aprobada | `database/09_indices.sql`, `evidence/segundo-avance/indices.txt` |
 | CP-07 | Flujo máximo | Aprobada | `03_pruebas.sql` (CP-07), `math/tests/test_flujo.py`, informe de Discreta, captura 10 |
 | CP-08 | Corte mínimo | Aprobada | `03_pruebas.sql` (CP-08), captura 10 y 11 |
 | CP-09 | Integración matemática | Aprobada en local; repetir con RDS | `test_flujo_maximo_desde_bd`, `test_indicadores_tablero` |
 | CP-10 | Conectividad cloud | Pendiente (AWS) | — |
-| CP-11 | IAM | Pendiente (AWS) | Políticas en `infrastructure/aws/iam/` |
+| CP-11 | IAM | Pendiente (AWS) | Grupos, políticas y roles en `ecoraee-ecs.yaml` |
 | CP-12 | IaC | Pendiente (AWS) | — |
 | CP-13 | Monitorización | Pendiente (AWS) | — |
 | CP-14 | Trazabilidad | Aprobada | `test_ciclo_completo_de_trazabilidad`, captura 12 |
@@ -82,14 +82,14 @@ Totales de la última ejecución: 243 pruebas de la API aprobadas y 3 omitidas a
 - **Pasos:** ejecutar el procedimiento de movimiento dentro de la transacción.
 - **Resultado esperado:** rollback completo, sin inventario inconsistente.
 - **Resultado obtenido:** la restricción de capacidad falla y se revierte todo. La ocupación de origen queda igual (16 antes y 16 después) y el equipo sigue en C-NOR.
-- **Evidencia:** `pruebas_sql.txt` fila CP-05; `test_rollback_centro_lleno`; `database/08_transacciones.sql`.
+- **Evidencia:** `pruebas_sql.txt` fila CP-05; `test_rollback_centro_lleno`; `database/tercer_avance/08_transacciones.sql`.
 - **Estado:** Aprobada.
 
 ### CP-06 Optimización SQL
 - **Propósito:** comparar una consulta antes y después de crear un índice (RF-BD-06).
 - **Precondiciones:** común.
 - **Datos:** 200 000 filas sintéticas en una tabla temporal con las columnas de `dispositivo`; consulta de inventario por centro y estado (la que usan el inventario del centro y la alerta RN-06).
-- **Pasos:** ejecutar `database/09_optimizacion.sql`. Mide con `SET STATISTICS IO/TIME` y muestra el plan sin índice; crea `ix_inventario_centro_estado (id_centro_actual, estado_actual) INCLUDE (id_categoria, peso_kg)`; repite la medición.
+- **Pasos:** ejecutar `database/09_indices.sql`. Mide con `SET STATISTICS IO/TIME` y muestra el plan sin índice; crea `ix_inventario_centro_estado (id_centro_actual, estado_actual) INCLUDE (id_categoria, peso_kg)`; repite la medición.
 - **Resultado esperado:** el plan o el tiempo mejoran y se justifica.
 - **Resultado obtenido:** el plan pasa de *Clustered Index Scan* a *Index Seek*; las lecturas lógicas bajan de 1 459 a 321 (78 % menos) y el tiempo de 27 a 15 ms. El índice cubre la consulta porque incluye las columnas que se suman, y no se lee la tabla completa.
 - **Evidencia:** `evidence/segundo-avance/indices.txt`.
@@ -97,7 +97,7 @@ Totales de la última ejecución: 243 pruebas de la API aprobadas y 3 omitidas a
 
 ### CP-07 Flujo máximo
 - **Propósito:** que el algoritmo coincida con el cálculo manual (RF-MD-04).
-- **Precondiciones:** común; escenario ESC-1 cargado en `02_DML.sql`.
+- **Precondiciones:** común; escenario ESC-1 cargado en `02_datos.sql`.
 - **Datos:** red ESC-1 de la base; red pequeña del informe de Discreta.
 - **Pasos:** ejecutar el algoritmo desde la pantalla Red o con `POST /api/red/escenarios/ESC-1/ejecutar`.
 - **Resultado esperado:** coincide con el cálculo manual.
@@ -135,11 +135,11 @@ Totales de la última ejecución: 243 pruebas de la API aprobadas y 3 omitidas a
 - **Propósito:** aplicar mínimo privilegio.
 - **Pasos previstos:** con el rol de la EC2, leer y escribir en el bucket de evidencias y leer el secreto (permitido); intentar borrar el bucket o leer otro secreto (denegado).
 - **Resultado esperado:** aplica mínimo privilegio.
-- **Estado:** Pendiente (AWS). Las políticas ya están escritas en `infrastructure/aws/iam/`.
+- **Estado:** Pendiente (AWS). Los grupos, las políticas y los roles por servicio están en `ecoraee-ecs.yaml` y desplegados.
 
 ### CP-12 IaC
 - **Propósito:** recrear los recursos principales desde la plantilla.
-- **Pasos previstos:** crear la pila con `infrastructure/aws/cloudformation/ecoraee.yaml` en una cuenta limpia (guía en el `README.md` de esa carpeta), cargar la base, borrar la pila y crearla otra vez.
+- **Pasos previstos:** crear la pila con `infrastructure/aws/cloudformation/ecoraee-ecs.yaml` en una cuenta limpia (guía en `docs/DESPLIEGUE_ECS.md`), cargar la base, borrar la pila y crearla otra vez.
 - **Resultado esperado:** los recursos principales se recrean sin pasos ocultos.
 - **Estado:** Pendiente (AWS). La plantilla pasa `cfn-lint` sin errores.
 
@@ -185,7 +185,7 @@ Totales de la última ejecución: 243 pruebas de la API aprobadas y 3 omitidas a
 | D-10 | Poco contraste de los dibujos de equipos en modo claro y oscuro | Fondo neutro y dibujos con relieve | Capturas 04 y 15: aprobado |
 | D-11 | En Indicadores los nombres de las aristas se cortaban y los valores no se alineaban | Columnas fijas y leyenda de colores | Captura 11: aprobado |
 | D-12 | Con 2037 equipos, `GET /api/dispositivos` tardaba 3 s (p95) porque devolvía toda la lista | La lista se pide de 120 en 120 con "Mostrar 120 más" (parámetro `limite`) | `crecimiento.txt`: p95 de 101 ms, aprobado |
-| D-13 | Los permisos de `app_api` escritos en EXPLICACION_AWS no alcanzaban para la API | Script `usuario_app_api.sql` con los permisos reales | Pruebas de la API con `app_api`: aprobado |
+| D-13 | Los permisos de `app_api` escritos en la guía de AWS de la versión 3 no alcanzaban para la API | Script `usuario_app_api.sql` con los permisos reales | Pruebas de la API con `app_api`: aprobado |
 
 ## Otras pruebas de requisitos no funcionales
 
@@ -199,9 +199,9 @@ Totales de la última ejecución: 243 pruebas de la API aprobadas y 3 omitidas a
 ## Cómo repetir todo
 
 ```
-sqlcmd ... -i database/01_DDL.sql   (luego 02_DML.sql y 12_usuarios_demo.sql)
+sqlcmd ... -i database/01_esquema.sql   (luego 02_datos.sql y 05_usuarios_demo.sql)
 sqlcmd ... -i database/03_pruebas.sql    -> 22 de 22 OK
-sqlcmd ... -i database/09_optimizacion.sql    -> antes y después del índice
+sqlcmd ... -i database/09_indices.sql    -> antes y después del índice
 cd backend
 pip install -r requirements.txt          (incluye boto3 y moto)
 python -m pytest -v                      -> 243 passed, 3 skipped

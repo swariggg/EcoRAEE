@@ -1,6 +1,6 @@
-import { api, ErrorApi, guardarSesion, sesion } from "./api.js?v=20261212g";
-import { icono, LOGO, NOMBRE } from "./ilustraciones.js?v=20261212g";
-import { FOTOS } from "./historia.js?v=20261212g";
+import { api, ErrorApi, guardarSesion, sesion } from "./api.js?v=20261213a";
+import { icono, LOGO, NOMBRE } from "./ilustraciones.js?v=20261213a";
+import { FOTOS } from "./historia.js?v=20261213a";
 
 if (sesion()?.token) location.href = "index.html";
 
