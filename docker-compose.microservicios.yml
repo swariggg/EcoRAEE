@@ -6,6 +6,9 @@
 # Piezas: puerta (nginx: frontend + reparto por ruta, como CloudFront y el ALB), 4 servicios de API (cada uno con su Dockerfile y su
 # usuario de base de datos) y PostgreSQL con un esquema por servicio. El servicio de eventos (SNS y SQS) solo corre en AWS.
 # Para volver a crear la base desde cero: docker compose -f docker-compose.microservicios.yml --env-file .env.micro down -v
+# Nombre propio del proyecto: así no reemplaza los contenedores del docker-compose.yml viejo (SQL Server), que usa el nombre de la carpeta.
+name: ecoraee-micro
+
 x-servicio: &servicio
   restart: unless-stopped
   depends_on:
