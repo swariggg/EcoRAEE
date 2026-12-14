@@ -34,3 +34,5 @@ node_modules/
 *.egg-info/
 servicios/evidencias/uploads/
 database/postgres/03_datos.sql
+
+.env.micro

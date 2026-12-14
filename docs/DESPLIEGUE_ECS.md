@@ -32,5 +32,5 @@ Las cuentas exportadas traen `hash_demo`. En AWS se calculan los hashes bcrypt f
 ## Los mismos servicios en local con Docker Compose
 
 `docker-compose.microservicios.yml` levanta en tu equipo la misma arquitectura: una puerta nginx (hace de CloudFront y del balanceador: sirve el frontend y reparte `/api/*` por ruta), los 4 servicios de API, cada uno con su Dockerfile y su usuario de base de datos, y PostgreSQL con un esquema por servicio. El servicio de eventos (SNS y SQS) solo corre en AWS.
-Pasos: `copy docker\env.microservicios.ejemplo .env` (cambiar las claves), `python database\postgres\exportar_datos.py` (genera `03_datos.sql` desde SQL Server), `docker compose -f docker-compose.microservicios.yml up --build` y abrir http://localhost:8000.
+Pasos: `copy docker\env.microservicios.ejemplo .env.micro` (cambiar las 3 claves; no pisar el `.env` del compose viejo), `python database\postgres\exportar_datos.py` (genera `03_datos.sql` desde SQL Server), `docker compose -f docker-compose.microservicios.yml --env-file .env.micro up --build` y abrir http://localhost:8000.
 En AWS no se usa Compose: la plantilla `ecoraee-ecs.yaml` cumple ese papel con una definición de tarea y un servicio ECS por servicio.

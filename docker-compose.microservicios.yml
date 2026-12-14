@@ -1,11 +1,11 @@
 # EcoRAEE Cloud en microservicios, en local con Docker: la misma arquitectura que en AWS, pero con PostgreSQL en un contenedor.
-#   1) copy docker\env.microservicios.ejemplo .env      (y cambiar las claves)
+#   1) copy docker\env.microservicios.ejemplo .env.micro      (y cambiar las 3 claves; no pise su .env, que usa el compose viejo)
 #   2) python database\postgres\exportar_datos.py        (genera database\postgres\03_datos.sql desde su SQL Server; sin él la base queda vacía)
-#   3) docker compose -f docker-compose.microservicios.yml up --build
+#   3) docker compose -f docker-compose.microservicios.yml --env-file .env.micro up --build
 #   4) abrir http://localhost:8000
 # Piezas: puerta (nginx: frontend + reparto por ruta, como CloudFront y el ALB), 4 servicios de API (cada uno con su Dockerfile y su
 # usuario de base de datos) y PostgreSQL con un esquema por servicio. El servicio de eventos (SNS y SQS) solo corre en AWS.
-# Para volver a crear la base desde cero: docker compose -f docker-compose.microservicios.yml down -v
+# Para volver a crear la base desde cero: docker compose -f docker-compose.microservicios.yml --env-file .env.micro down -v
 x-servicio: &servicio
   restart: unless-stopped
   depends_on:
@@ -21,7 +21,7 @@ x-entorno: &entorno
   DB_NAME: ecoraee
   DB_SSLMODE: disable
   DB_TRUSTED: "no"
-  JWT_SECRET: ${JWT_SECRET:?Falta JWT_SECRET en .env}
+  JWT_SECRET: ${JWT_SECRET:?Falta JWT_SECRET en .env.micro}
   UPLOAD_DIR: /evidencias
   PROXY_SALTOS: "1"
 
@@ -30,8 +30,8 @@ services:
     image: postgres:16-alpine
     environment:
       POSTGRES_DB: ecoraee
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Falta POSTGRES_PASSWORD en .env}
-      SVC_DB_PASSWORD: ${SVC_DB_PASSWORD:?Falta SVC_DB_PASSWORD en .env}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Falta POSTGRES_PASSWORD en .env.micro}
+      SVC_DB_PASSWORD: ${SVC_DB_PASSWORD:?Falta SVC_DB_PASSWORD en .env.micro}
     ports:
       - "127.0.0.1:5432:5432"     # solo desde este equipo (psql o DBeaver con el usuario postgres); nunca abierto a la red
     volumes:
