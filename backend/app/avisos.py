@@ -19,7 +19,7 @@ def enviar(asunto: str, mensaje: str) -> bool:
     try:
         cliente("sns").publish(TopicArn=config.SNS_TOPIC_ARN, Subject=asunto[:100], Message=mensaje)
         return True
-    except Exception:                         # noqa: BLE001  el aviso nunca rompe la operación
+    except Exception:                         
         log.exception("No se pudo enviar el aviso SNS")
         return False
 
