@@ -456,6 +456,9 @@ Resources:
             Transitions:
               - { StorageClass: STANDARD_IA, TransitionInDays: 30 }
               - { StorageClass: GLACIER_IR, TransitionInDays: 90 }
+            # Plazo de conservación (aviso de privacidad, riesgo R-IN-04): 5 años y luego se borran.
+            # Glacier solo abarata el guardado; el borrado a los 5 años lo hace ExpirationInDays.
+            ExpirationInDays: 1825
             NoncurrentVersionExpiration: { NoncurrentDays: 365 }
             AbortIncompleteMultipartUpload: { DaysAfterInitiation: 7 }
       ReplicationConfiguration: !If

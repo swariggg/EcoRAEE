@@ -446,6 +446,28 @@ def test_borrado_no_tapa_la_regla_de_compatibilidad():
     assert r.status_code == 409 and "RN-04" in r.json()["detalle"]
 
 
+def test_gestor_sin_licencia_no_recibe_equipos():
+    # RN-10: el administrador no puede registrar un gestor de reciclaje sin licencia ambiental
+    gestor = {"id_tipo_destino": "TD-GES", "nombre_entidad": "Gestor de prueba RN-10", "ruc_identificacion": "1790000000099"}
+    assert c.post("/api/destinos", headers=h(ADM), json=gestor).status_code == 422
+    # Si en la base quedó un gestor sin licencia (dato antiguo), no se le envían equipos
+    r = c.post("/api/destinos", headers=h(ADM), json={**gestor, "certificacion_ambiental": "LIC-AMB-0099 (ficticia)"})
+    assert r.status_code == 201, r.text
+    nuevo = r.json()["id_destino"]
+    disp, _ = _equipo_evaluado("CAT-MON", "M-SAM", "CL-REC", "CON-FMA")
+    if not os.getenv("ECORAEE_URL"):            # contra un servidor remoto no se toca la base directamente
+        from ecoraee_comun.db import conectar, ejecutar
+        cn = conectar()
+        ejecutar(cn, "UPDATE destino SET certificacion_ambiental = NULL WHERE id_destino = ?", nuevo)
+        cn.close()
+        r = c.post("/api/transferencias", headers=h(COO), json={"id_dispositivo": disp, "id_destino": nuevo})
+        assert r.status_code == 409 and "RN-10" in r.json()["detalle"]
+    # Con licencia sí recibe
+    r = c.post("/api/transferencias", headers=h(COO), json={"id_dispositivo": disp, "id_destino": "D-REC"})
+    assert r.status_code == 201, r.text
+    assert c.delete(f"/api/destinos/{nuevo}", headers=h(ADM)).status_code == 204
+
+
 def test_separacion_de_funciones():
     _, tr = _equipo_enviado_al_taller()
     assert subir_evidencia(COO, id_transferencia=tr).status_code == 201

@@ -1,8 +1,8 @@
 // Indicadores del sistema (RF-INT-05, métricas mínimas del PDF 10.2).
 // Solo muestra totales y porcentajes: ningún dato personal (RNF-10).
-import { api } from "../api.js?v=20261214a";
-import { icono } from "../ilustraciones.js?v=20261214a";
-import { esc, estado, fmt, mostrarError, toast } from "../ui.js?v=20261214a";
+import { api } from "../api.js?v=20261215a";
+import { icono } from "../ilustraciones.js?v=20261215a";
+import { esc, estado, fmt, mostrarError, toast } from "../ui.js?v=20261215a";
 
 // Orden del ciclo y nombre de cada ruta de tratamiento; el color siempre va con su texto.
 const RUTAS = [

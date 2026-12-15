@@ -167,8 +167,21 @@ def exigir_borrado_de_datos(cn, id_dispositivo: str, id_destino: str) -> None:
                                  "el técnico debe subir en su evaluación el «Acta de borrado de datos».")
 
 
+# RN-10 (decisión DEC-IN-02 de Innovación en la Sociedad): los residuos solo van a gestores de reciclaje o a disposición
+# final que tengan registrada su licencia ambiental (riesgo R-IN-12: que terminen en gestores sin licencia).
+TIPOS_CON_LICENCIA = ("TD-GES", "TD-DIS")
+
+
+def exigir_licencia_ambiental(cn, id_destino: str) -> None:
+    de = uno(cn, "SELECT id_tipo_destino, certificacion_ambiental FROM destino WHERE id_destino = ?", id_destino)
+    if de and de["id_tipo_destino"] in TIPOS_CON_LICENCIA and not (de["certificacion_ambiental"] or "").strip():
+        raise HTTPException(409, "RN-10: este gestor o sitio de disposición no tiene registrada su licencia ambiental. "
+                                 "El administrador debe registrarla en Destinos antes de enviarle equipos.")
+
+
 @router.post("/transferencias", status_code=201)
 def asignar_destino(d: Transferencia, cn=Depends(get_db), u: dict = Depends(requiere("COO"))):
+    exigir_licencia_ambiental(cn, d.id_destino)                      # RN-10 (DEC-IN-02)
     exigir_borrado_de_datos(cn, d.id_dispositivo, d.id_destino)      # RN-09 (DEC-IN-01)
     nuevo = siguiente_id(cn, "transferencia", "id_transferencia", "TR-")
     # RN-04 (compatibilidad clasificación-destino) la valida el trigger.

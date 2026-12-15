@@ -43,6 +43,8 @@ Resources:
           - Id: archivo-frio
             Status: Enabled
             Transitions: [{ StorageClass: GLACIER_IR, TransitionInDays: 90 }]
+            ExpirationInDays: 1825          # mismo plazo de 5 años que el bucket original (los borrados por ciclo de vida no se replican)
+            NoncurrentVersionExpiration: { NoncurrentDays: 365 }
             AbortIncompleteMultipartUpload: { DaysAfterInitiation: 7 }
       Tags: [{ Key: Project, Value: EcoRAEE }]
   ReplicaBucketPolicy:

@@ -1,7 +1,7 @@
 // Gráficas sencillas en HTML y SVG (sin librerías): barras, anillo, columnas, mosaico y medidor.
 // Reglas: una sola escala por gráfica, marcas finas con el extremo redondeado, 2 px de separación entre rellenos, leyenda con valores,
 // tooltip al pasar el puntero o enfocar, una tabla oculta para lectores de pantalla y animación de entrada al verse en pantalla.
-import { esc, fmt } from "./ui.js?v=20261214a";
+import { esc, fmt } from "./ui.js?v=20261215a";
 
 const tabla = (titulo, filas) => `<table class="sr-only"><caption>${esc(titulo)}</caption><tbody>${filas.map(([a, b]) => `<tr><th scope="row">${esc(a)}</th><td>${esc(b)}</td></tr>`).join("")}</tbody></table>`;
 const tip = (t) => esc(t);
@@ -25,7 +25,7 @@ export function anillo(items, { centro, titulo = "Anillo", unidad = "" } = {}) {
   let acum = 0;
   const arcos = items.map((it, i) => {
     const len = Math.max(0, (it.valor / total) * C - GAP), ini = acum; acum += (it.valor / total) * C;
-    return `<circle class="gr-arco" data-i="${i}" cx="60" cy="60" r="${R}" style="--len:${len.toFixed(2)};--c:${C.toFixed(2)};--off:${(-ini).toFixed(2)};--k:${i};stroke:var(--gr-${(i % 8) + 1})" data-tip="${tip(`${it.etiqueta}: ${fmt.num(it.valor)}${unidad ? " " + unidad : ""} (${fmt.num((it.valor / total) * 100, 1)} %)`)}" tabindex="0"/>`;
+    return `<circle class="gr-arco" data-i="${i}" cx="60" cy="60" r="${R}" style="--len:${len.toFixed(2)};--c:${C.toFixed(2)};--off:${(-ini).toFixed(2)};--k:${i};stroke:var(--gr-${(i % 8) + 1})" data-tip="${tip(`${it.etiqueta}: ${fmt.num(it.valor)}${unidad ? " " + unidad : ""} (${fmt.num((it.valor / total) * 100, 1)} %)`)}" role="img" aria-label="${tip(`${it.etiqueta}: ${fmt.num(it.valor)}${unidad ? " " + unidad : ""} (${fmt.num((it.valor / total) * 100, 1)} %)`)}" tabindex="0"/>`;
   }).join("");
   const leyenda = items.map((it, i) => `<li data-i="${i}"><i style="background:var(--gr-${(i % 8) + 1})"></i><span>${esc(it.etiqueta)}</span><b>${fmt.num(it.valor)}</b><small>${fmt.num((it.valor / total) * 100, 0)} %</small></li>`).join("");
   return `<div class="gr-anillo"><svg viewBox="0 0 120 120" role="img" aria-label="${esc(titulo)}"><circle class="gr-riel" cx="60" cy="60" r="${R}"/>${arcos}
@@ -37,7 +37,7 @@ export function anillo(items, { centro, titulo = "Anillo", unidad = "" } = {}) {
 export function columnas(items, { titulo = "Columnas", unidad = "" } = {}) {
   const max = Math.max(1, ...items.map((i) => i.valor));
   const salto = Math.ceil(items.length / 8);
-  const cols = items.map((it, i) => `<li style="--v:${(it.valor / max).toFixed(4)};--i:${i}" data-tip="${tip(`${it.etiqueta}: ${fmt.num(it.valor, it.dec || 0)}${unidad ? " " + unidad : ""}`)}" tabindex="0"><span class="gr-col"><i></i></span><small>${i % salto === 0 ? esc(it.etiqueta) : ""}</small></li>`).join("");
+  const cols = items.map((it, i) => `<li style="--v:${(it.valor / max).toFixed(4)};--i:${i}" data-tip="${tip(`${it.etiqueta}: ${fmt.num(it.valor, it.dec || 0)}${unidad ? " " + unidad : ""}`)}" role="img" aria-label="${tip(`${it.etiqueta}: ${fmt.num(it.valor, it.dec || 0)}${unidad ? " " + unidad : ""}`)}" tabindex="0"><span class="gr-col"><i></i></span><small>${i % salto === 0 ? esc(it.etiqueta) : ""}</small></li>`).join("");
   return `<ul class="gr-columnas" style="--n:${items.length}">${cols}</ul>${tabla(titulo, items.map((i) => [i.etiqueta, `${fmt.num(i.valor, i.dec || 0)} ${unidad}`]))}`;
 }
 
@@ -53,7 +53,7 @@ export function mosaico(items, { titulo = "Mosaico" } = {}) {
 export function medidor(pct, { texto, titulo = "Medidor" } = {}) {
   const R = 44, C = 2 * Math.PI * R, p = Math.max(0, Math.min(100, Number(pct) || 0));
   return `<div class="gr-medidor"><svg viewBox="0 0 120 120" role="img" aria-label="${esc(titulo)}: ${fmt.num(p, 1)} %"><circle class="gr-riel" cx="60" cy="60" r="${R}"/>
-    <circle class="gr-arco gr-prog" cx="60" cy="60" r="${R}" style="--len:${((p / 100) * C).toFixed(2)};--c:${C.toFixed(2)};--off:0;--k:0;stroke:var(--gr-1)" data-tip="${tip(`${titulo}: ${fmt.num(p, 1)} %`)}" tabindex="0"/>
+    <circle class="gr-arco gr-prog" cx="60" cy="60" r="${R}" style="--len:${((p / 100) * C).toFixed(2)};--c:${C.toFixed(2)};--off:0;--k:0;stroke:var(--gr-1)" data-tip="${tip(`${titulo}: ${fmt.num(p, 1)} %`)}" role="img" aria-label="${tip(`${titulo}: ${fmt.num(p, 1)} %`)}" tabindex="0"/>
     <text x="60" y="64" class="gr-c-valor"><tspan data-contar="${p}" data-dec="${p % 1 ? 1 : 0}">${fmt.num(p, 1)}</tspan><tspan class="gr-pct">%</tspan></text></svg><p>${esc(texto || "")}</p></div>`;
 }
 
@@ -90,7 +90,8 @@ export function revelar(raiz, selector = ".cifra, .ph, .gr") {
 let globo;
 export function activarTooltips() {
   if (globo) return;
-  globo = document.createElement("div"); globo.className = "gr-tip"; globo.setAttribute("role", "tooltip"); document.body.append(globo);
+  globo = document.createElement("div"); globo.className = "gr-tip"; globo.setAttribute("aria-hidden", "true"); document.body.append(globo);
+  // El globo es solo visual: cada elemento de la gráfica lleva su propio aria-label con el mismo texto.
   const poner = (el, x, y) => {
     globo.textContent = el.dataset.tip; globo.classList.add("on");
     const w = globo.offsetWidth, h = globo.offsetHeight;
