@@ -522,7 +522,14 @@ GRANT EXECUTE ON PROCEDURE sp_recibir_solicitud TO rol_operador;
 GRANT EXECUTE ON PROCEDURE sp_registrar_tratamiento TO rol_destino;
 GRANT SELECT ON vw_inventario TO rol_operador;
 GRANT EXECUTE ON PROCEDURE sp_registrar_evaluacion TO rol_tecnico;
-GRANT SELECT, INSERT ON evidencia TO rol_tecnico;
+GRANT INSERT ON evidencia TO rol_tecnico;
+-- RN-07: el técnico solo lee las evidencias 'Interno' (las 'Restringido' son del coordinador).
+CREATE VIEW vw_evidencia_interna AS
+SELECT id_evidencia, id_transferencia, id_evaluacion, id_movimiento, id_usuario_carga,
+       url_s3, hash_sha256, tipo_documento, nivel_acceso, fecha_carga
+FROM evidencia
+WHERE nivel_acceso = 'Interno';
+GRANT SELECT ON vw_evidencia_interna TO rol_tecnico;
 GRANT SELECT ON evidencia TO rol_coordinador;
 GRANT EXECUTE ON PROCEDURE sp_mover_dispositivo TO rol_coordinador;
 GRANT EXECUTE ON PROCEDURE sp_cerrar_movimiento TO rol_coordinador;

@@ -11,7 +11,7 @@ from ecoraee_comun import almacen, config
 from ecoraee_comun.db import ejecutar, get_db, siguiente_id, todos, transaccion, uno
 from ecoraee_comun.seguridad import EXTERNOS, OPERAN, puede_ver_evidencia, requiere
 
-# El administrador no opera (6.1), por eso no sube evidencias; sí puede consultarlas.
+# El administrador no opera (6.1), por eso no sube ni consulta evidencias.
 SUBEN = ("OPE", "TEC", "COO", "REA", "BEN")
 
 router = APIRouter(prefix="/api/evidencias", tags=["Evidencias"])

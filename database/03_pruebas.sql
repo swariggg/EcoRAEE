@@ -283,6 +283,49 @@ BEGIN CATCH
 END CATCH;
 GO
 
+-- RN-07: las evidencias solo las ven los roles definidos.
+-- Se crean dos usuarios de base de datos sin login (uno de rol_consulta y otro de rol_tecnico) dentro
+-- de una transacción que se deshace al final. Los resultados se guardan en variables, porque el
+-- ROLLBACK también desharía lo insertado en #resultado_pruebas.
+DECLARE @r1 VARCHAR(10) = 'FALLA', @d1 VARCHAR(400) = 'rol_consulta pudo leer la tabla evidencia',
+        @r2 VARCHAR(10) = 'FALLA', @d2 VARCHAR(400) = '', @r3 VARCHAR(10) = 'FALLA', @d3 VARCHAR(400) = 'rol_tecnico pudo leer la tabla evidencia',
+        @internas INT, @vistas INT, @restringidas_vistas INT;
+BEGIN TRANSACTION;
+CREATE USER prueba_consulta WITHOUT LOGIN;
+CREATE USER prueba_tecnico WITHOUT LOGIN;
+ALTER ROLE rol_consulta ADD MEMBER prueba_consulta;
+ALTER ROLE rol_tecnico ADD MEMBER prueba_tecnico;
+
+EXECUTE AS USER = 'prueba_consulta';
+BEGIN TRY
+    SELECT @vistas = COUNT(*) FROM evidencia;
+END TRY
+BEGIN CATCH
+    SELECT @r1 = 'OK', @d1 = ERROR_MESSAGE();
+END CATCH;
+REVERT;
+
+SELECT @internas = COUNT(*) FROM evidencia WHERE nivel_acceso = 'Interno';
+EXECUTE AS USER = 'prueba_tecnico';
+SELECT @vistas = COUNT(*), @restringidas_vistas = SUM(CASE WHEN nivel_acceso = 'Restringido' THEN 1 ELSE 0 END)
+FROM vw_evidencia_interna;
+BEGIN TRY
+    SELECT @restringidas_vistas = @restringidas_vistas + COUNT(*) FROM evidencia WHERE nivel_acceso = 'Restringido';
+END TRY
+BEGIN CATCH
+    SELECT @r3 = 'OK', @d3 = ERROR_MESSAGE();
+END CATCH;
+REVERT;
+ROLLBACK TRANSACTION;
+
+IF @vistas = @internas AND ISNULL(@restringidas_vistas, 0) = 0 SET @r2 = 'OK';
+SET @d2 = 'El técnico ve ' + CAST(@vistas AS VARCHAR(10)) + ' de ' + CAST(@internas AS VARCHAR(10))
+        + ' evidencias internas y ' + CAST(ISNULL(@restringidas_vistas, 0) AS VARCHAR(10)) + ' restringidas';
+INSERT INTO #resultado_pruebas VALUES ('RN-07', 'Consulta no ve evidencias', @r1, @d1);
+INSERT INTO #resultado_pruebas VALUES ('RN-07b', 'Técnico solo ve las internas', @r2, @d2);
+INSERT INTO #resultado_pruebas VALUES ('RN-07c', 'Técnico no lee la tabla', @r3, @d3);
+GO
+
 SELECT id_prueba, descripcion, estado, LEFT(detalle, 120) AS detalle FROM #resultado_pruebas;
 SELECT COUNT(*) AS total, SUM(CASE WHEN estado = 'OK' THEN 1 ELSE 0 END) AS aprobadas FROM #resultado_pruebas;
 GO

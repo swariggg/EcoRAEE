@@ -574,3 +574,34 @@ def test_lista_trae_la_foto_de_evidencia_para_la_tarjeta():
     # Quien registra equipos (GEN) no ve evidencias, y el resto de equipos sin foto trae null
     assert all(d["foto_evidencia"] is None for d in c.get("/api/dispositivos?limite=20", headers=h(GEN)).json())
     assert "foto_evidencia" in c.get("/api/dispositivos?limite=5", headers=h(COO)).json()[0]
+
+
+def test_rn07_evidencia_restringida_solo_coordinador_y_quien_la_subio():
+    """RN-07: una evidencia 'Restringido' la ven los coordinadores y quien la cargó; nadie más la lista ni la descarga."""
+    r = c.post("/api/evidencias", headers=h(TEC),
+               data={"tipo_documento": "Acta restringida de prueba", "nivel_acceso": "Restringido", "id_evaluacion": "EV-001"},
+               files={"archivo": ("acta.png", io.BytesIO(png_unico()), "image/png")})
+    assert r.status_code == 201, r.text
+    evi = r.json()["id_evidencia"]
+    assert r.json()["nivel_acceso"] == "Restringido"
+
+    def la_ve(correo):
+        lista = c.get("/api/evidencias", headers=h(correo))
+        assert lista.status_code == 200, lista.text
+        return any(e["id_evidencia"] == evi for e in lista.json())
+
+    # Quien la subió y los dos coordinadores la ven y la descargan
+    for correo in (TEC, COO, COO2):
+        assert la_ve(correo), correo
+        assert c.get(f"/api/evidencias/{evi}/archivo", headers=h(correo)).status_code == 200, correo
+    # El operador, el reciclador, el taller y el beneficiario no la ven y la descarga da 403 (RN-07)
+    for correo in (OPE, REA, TAL, BEN):
+        assert not la_ve(correo), correo
+        d = c.get(f"/api/evidencias/{evi}/archivo", headers=h(correo))
+        assert d.status_code == 403, (correo, d.status_code)
+    # Quien registra equipos y el administrador no entran a evidencias
+    for correo in (GEN, ADM):
+        assert c.get("/api/evidencias", headers=h(correo)).status_code == 403, correo
+    # Una evidencia 'Interno' del mismo equipo sí la ve el operador
+    interna = subir_evidencia(TEC, tipo="Foto interna de prueba", id_evaluacion="EV-001").json()["id_evidencia"]
+    assert any(e["id_evidencia"] == interna for e in c.get("/api/evidencias", headers=h(OPE)).json())

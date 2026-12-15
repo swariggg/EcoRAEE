@@ -1066,7 +1066,7 @@ GRANT EXECUTE ON sp_recibir_solicitud TO rol_operador;
 GRANT EXECUTE ON sp_registrar_tratamiento TO rol_destino;
 GRANT SELECT ON vw_inventario TO rol_operador;
 GRANT EXECUTE ON sp_registrar_evaluacion TO rol_tecnico;
-GRANT SELECT, INSERT ON evidencia TO rol_tecnico;
+GRANT INSERT ON evidencia TO rol_tecnico;
 GRANT SELECT ON evidencia TO rol_coordinador;
 GRANT EXECUTE ON sp_mover_dispositivo TO rol_coordinador;
 GRANT EXECUTE ON sp_cerrar_movimiento TO rol_coordinador;
@@ -1078,4 +1078,16 @@ GRANT SELECT ON vw_resultado_flujo TO rol_coordinador;
 GRANT SELECT ON vw_trazabilidad TO rol_consulta;
 GRANT SELECT ON estado_dispositivo TO rol_operador, rol_tecnico, rol_coordinador, rol_destino, rol_consulta;
 DENY SELECT ON evidencia TO rol_consulta;
+GO
+
+-- RN-07: las evidencias 'Restringido' (p. ej. actas de entrega a un beneficiario) solo las ve
+-- el coordinador. El técnico ya no lee la tabla evidencia: lee esta vista, que solo trae las de
+-- nivel 'Interno'. Funciona por encadenamiento de propiedad (la vista y la tabla son de dbo).
+CREATE VIEW vw_evidencia_interna AS
+SELECT id_evidencia, id_transferencia, id_evaluacion, id_movimiento, id_usuario_carga,
+       url_s3, hash_sha256, tipo_documento, nivel_acceso, fecha_carga
+FROM evidencia
+WHERE nivel_acceso = 'Interno';
+GO
+GRANT SELECT ON vw_evidencia_interna TO rol_tecnico;
 GO

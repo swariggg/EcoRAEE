@@ -130,7 +130,8 @@ def requiere(*roles: str):
 
 
 def puede_ver_evidencia(ev: dict, u: dict) -> bool:
-    """RN-07: las evidencias restringidas solo las ven el coordinador, el administrador y quien las subió."""
+    """RN-07: las evidencias restringidas solo las ven los coordinadores y quien las subió.
+    (El administrador no entra a evidencias: requiere(*OPERAN) lo deja fuera.)"""
     if ev["id_usuario_carga"] == u["id_usuario"]:
         return True
     # RNF-10: una entidad externa solo ve las evidencias de las entregas a su organización.
