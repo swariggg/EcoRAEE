@@ -1,0 +1,11 @@
+# CP-13 · Suscripciones del tema SNS ecoraee-alarmas (correo oculto)
+# Fecha: 2026-12-15T14:48:10Z (UTC) | Cuenta 003399066603 | us-east-1 | usuario IAM ecoraee-deploy
+# Comando: aws sns list-subscriptions-by-topic --topic-arn arn:aws:sns:us-east-1:003399066603:ecoraee-alarmas
+
+-------------------------------------------------------------------------------------------------------------------------------------
+|                                                     ListSubscriptionsByTopic                                                      |
++-------+------------------------------+--------------------------------------------------------------------------------------------+
+|  email|  a***@gmail.com |  arn:aws:sns:us-east-1:003399066603:ecoraee-alarmas:d1a8132a-0796-4c78-9520-deefcdeb8921   |
++-------+------------------------------+--------------------------------------------------------------------------------------------+
+
+# Una SubscriptionArn distinta de PendingConfirmation significa que el correo confirmó la suscripción.

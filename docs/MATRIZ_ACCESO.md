@@ -24,6 +24,7 @@ Roles: **ADM** administrador, **GEN** generador, **OPE** operador de acopio, **T
 | Asignar destino (transferencia) | ✘ | ✘ | ✘ | ✘ | ✔ | ✘ | ✘ |
 | Registrar tratamiento | ✘ | ✘ | ✘ | ✘ | ✘ | ✔² | ✘ |
 | Ver evidencias | ✘ | ✘ | ✔⁴ | ✔⁴ | ✔ | ✔²⁴ | ✔²⁴ |
+| Ver la foto del equipo (JPG o PNG, nivel Interno) | ✔⁵ | ✔¹⁵ | ✔ | ✔ | ✔ | ✔²⁵ | ✔²⁵ |
 | Subir evidencias | ✘ | ✘ | ✔ | ✔ | ✔ | ✔² | ✔² |
 | Indicadores y alertas | ✔ | ✘ | ✔ | ✔ | ✔ | ✘ | ✘ |
 | Calcular indicadores | ✘ | ✘ | ✘ | ✘ | ✔ | ✘ | ✘ |
@@ -35,6 +36,7 @@ Roles: **ADM** administrador, **GEN** generador, **OPE** operador de acopio, **T
 2. Las entidades externas solo ven lo asignado a su organización (`test_acceso_por_organizacion`).
 3. El operador registra a nombre de un generador (registro asistido, `test_operador_registra_a_nombre_del_generador`).
 4. RN-07: las evidencias restringidas solo las ven el coordinador y quien las subió.
+5. Recomendación del docente: la foto del equipo es la única evidencia que ve todo el que puede ver ese equipo, también quien lo entregó, el administrador y la entidad externa a la que se asignó. Las actas y certificados (PDF) y lo Restringido siguen con RN-07 (`test_la_foto_del_equipo_la_ven_todos_los_que_ven_el_equipo`).
 
 Separación de funciones: el coordinador que autoriza una transferencia no puede confirmarla él mismo (`test_separacion_de_funciones`). El administrador no opera equipos (`test_admin_no_opera`).
 

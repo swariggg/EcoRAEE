@@ -1,0 +1,33 @@
+# CP-13 · Alarmas de CloudWatch de EcoRAEE (las 8 que avisan al tema SNS ecoraee-alarmas)
+# Fecha: 2026-12-15T14:47:58Z (UTC) | Cuenta 003399066603 | us-east-1 | usuario IAM ecoraee-deploy
+# Comando: aws cloudwatch describe-alarms --alarm-name-prefix ecoraee- --query MetricAlarms[].[AlarmName,Namespace,MetricName,ComparisonOperator,Threshold,Period,EvaluationPeriods,StateValue,AlarmActions[0]] --output table
+
+--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+|                                                                                                     DescribeAlarms                                                                                                     |
++---------------------------------+---------------------+-------------------------------------+--------------------------------+---------------+------+----+------+------------------------------------------------------+
+|  ecoraee-analitica-no-sano      |  AWS/ApplicationELB |  UnHealthyHostCount                 |  GreaterThanOrEqualToThreshold |  1.0          |  60  |  3 |  OK  |  arn:aws:sns:us-east-1:003399066603:ecoraee-alarmas  |
+|  ecoraee-api-errores-5xx        |  AWS/ApplicationELB |  HTTPCode_Target_5XX_Count          |  GreaterThanOrEqualToThreshold |  5.0          |  300 |  1 |  OK  |  arn:aws:sns:us-east-1:003399066603:ecoraee-alarmas  |
+|  ecoraee-eventos-cola-de-errores|  AWS/SQS            |  ApproximateNumberOfMessagesVisible |  GreaterThanOrEqualToThreshold |  1.0          |  60  |  1 |  OK  |  arn:aws:sns:us-east-1:003399066603:ecoraee-alarmas  |
+|  ecoraee-evidencias-no-sano     |  AWS/ApplicationELB |  UnHealthyHostCount                 |  GreaterThanOrEqualToThreshold |  1.0          |  60  |  3 |  OK  |  arn:aws:sns:us-east-1:003399066603:ecoraee-alarmas  |
+|  ecoraee-identidad-no-sano      |  AWS/ApplicationELB |  UnHealthyHostCount                 |  GreaterThanOrEqualToThreshold |  1.0          |  60  |  3 |  OK  |  arn:aws:sns:us-east-1:003399066603:ecoraee-alarmas  |
+|  ecoraee-operacion-no-sano      |  AWS/ApplicationELB |  UnHealthyHostCount                 |  GreaterThanOrEqualToThreshold |  1.0          |  60  |  3 |  OK  |  arn:aws:sns:us-east-1:003399066603:ecoraee-alarmas  |
+|  ecoraee-rds-cpu-alta           |  AWS/RDS            |  CPUUtilization                     |  GreaterThanThreshold          |  80.0         |  300 |  2 |  OK  |  arn:aws:sns:us-east-1:003399066603:ecoraee-alarmas  |
+|  ecoraee-rds-poco-espacio       |  AWS/RDS            |  FreeStorageSpace                   |  LessThanThreshold             |  2147483648.0 |  300 |  1 |  OK  |  arn:aws:sns:us-east-1:003399066603:ecoraee-alarmas  |
++---------------------------------+---------------------+-------------------------------------+--------------------------------+---------------+------+----+------+------------------------------------------------------+
+
+# Además existen 10 alarmas TargetTracking-* creadas por el autoescalado de ECS (CPU 60% y reserva del grupo de capacidad); esas no avisan por correo, accionan el escalado:
+---------------------------------------------------------------------------------------------------------------------------------------------------------
+|                                                                    DescribeAlarms                                                                     |
++-----------------------------------------------------------------------------------------------------+------------------------------+--------+---------+
+|  TargetTracking-ecoraee-ecs-asg-AlarmHigh-da7d973c-77df-4325-ab32-2ed2b454b2c5                      |  CapacityProviderReservation |  100.0 |  OK     |
+|  TargetTracking-ecoraee-ecs-asg-AlarmLow-2966d088-ee12-4909-b459-5195be1fb0bc                       |  CapacityProviderReservation |  100.0 |  OK     |
+|  TargetTracking-service/ecoraee/ecoraee-analitica-fg-AlarmHigh-e3cf8b61-a785-4cef-9c12-014e2c272268 |  CPUUtilization              |  60.0  |  OK     |
+|  TargetTracking-service/ecoraee/ecoraee-analitica-fg-AlarmLow-a57ba1a2-6e52-478b-b9d9-588fae9bc3e2  |  CPUUtilization              |  54.0  |  ALARM  |
+|  TargetTracking-service/ecoraee/ecoraee-evidencias-AlarmHigh-dcda2a79-97cd-4311-8c3e-20ca217fb426   |  CPUUtilization              |  60.0  |  OK     |
+|  TargetTracking-service/ecoraee/ecoraee-evidencias-AlarmLow-18f7ed5b-b5cc-4323-943b-c5bfa88d7add    |  CPUUtilization              |  54.0  |  ALARM  |
+|  TargetTracking-service/ecoraee/ecoraee-identidad-AlarmHigh-f11e2ad6-020c-41c2-a6db-7a7264800380    |  CPUUtilization              |  60.0  |  OK     |
+|  TargetTracking-service/ecoraee/ecoraee-identidad-AlarmLow-8cfa49c8-a649-4520-8fd3-1a16a0476bd9     |  CPUUtilization              |  54.0  |  ALARM  |
+|  TargetTracking-service/ecoraee/ecoraee-operacion-AlarmHigh-28d98a14-ea4f-4644-9443-488f8ea05905    |  CPUUtilization              |  60.0  |  OK     |
+|  TargetTracking-service/ecoraee/ecoraee-operacion-AlarmLow-5dc72936-64bc-4f3a-b41b-a76d3167f834     |  CPUUtilization              |  54.0  |  ALARM  |
++-----------------------------------------------------------------------------------------------------+------------------------------+--------+---------+
+# Nota: el estado ALARM en las alarmas AlarmLow es normal: indica CPU baja y permite reducir tareas, no es una falla.

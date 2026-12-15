@@ -1,0 +1,30 @@
+%% D1. Roadmap de transformación de EcoRAEE Cloud (AEI-03 v2.0, Grupo 4)
+%% Fechas reales del cierre: despliegue en AWS el 13 de diciembre y ajustes hasta el 15; defensa el 17.
+%% Editar en https://mermaid.live o en cualquier visor de Mermaid.
+gantt
+    title Hoja de ruta de EcoRAEE Cloud: del 9 al 17 de diciembre de 2026
+    dateFormat YYYY-MM-DD
+    axisFormat %d %b
+    tickInterval 1day
+    todayMarker off
+
+    section Fase 1. Preparación
+    INI-01 Procedimiento y comité (ARB)                  :ini01, 2026-12-09, 2d
+    INI-04 Catálogos técnicos y evidencias               :ini04, 2026-12-09, 2d
+    Revisión del comité 1                                :milestone, h1, 2026-12-11, 0d
+
+    section Fase 2. Implementación
+    INI-05 API separada en 5 servicios (local)           :ini05, 2026-12-11, 2d
+    INI-03 Datos de prueba en SQL Server y PostgreSQL    :ini03, 2026-12-11, 2d
+    INI-02 Flujo máximo con datos de la base             :ini02, 2026-12-11, 2d
+    INI-07 Plantilla ECS, SQS, CloudTrail y réplica      :ini07a, 2026-12-11, 2d
+    Revisión del comité 2 (SC-01 PostgreSQL en AWS)      :milestone, h2, 2026-12-13, 0d
+
+    section Fase 3. Consolidación
+    INI-07 Despliegue en AWS (ECS + RDS PostgreSQL)      :crit, ini07b, 2026-12-13, 1d
+    Esquema por servicio y Fargate híbrido               :crit, ini07c, 2026-12-14, 1d
+    Reglas RN-09 y RN-10 y retención de 5 años           :crit, ini07d, 2026-12-15, 1d
+    Caché de 60 s y página de error (SC-06, SC-07)       :crit, ini07e, 2026-12-15, 1d
+    Revisión del comité 3 (acta ARB-03)                  :milestone, h3, 2026-12-16, 0d
+    Pruebas en la nube y evidencias (CP-10 y CP-13)      :ev, 2026-12-16, 1d
+    Defensa                                              :milestone, h4, 2026-12-17, 0d

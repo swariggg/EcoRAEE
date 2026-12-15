@@ -1,0 +1,79 @@
+# CP-10 · RDS ecoraee-postgres no es pública y su SG solo admite 5432 desde el SG de los servicios ECS
+# Fecha: 2026-12-15T14:47:25Z (UTC) | Cuenta 003399066603 | us-east-1 | usuario IAM ecoraee-deploy
+# Comando: aws rds describe-db-instances --db-instance-identifier ecoraee-postgres --query DBInstances[0].[DBInstanceIdentifier,PubliclyAccessible,StorageEncrypted,MultiAZ,AvailabilityZone,VpcSecurityGroups] --output json ; aws ec2 describe-security-groups --group-ids sg-050b320ae827de681 sg-02c1649e7eaa65de7 --query SecurityGroups[].[GroupId,GroupName,IpPermissions] --output json
+
+[
+    "ecoraee-postgres",
+    false,
+    true,
+    false,
+    "us-east-1a",
+    [
+        {
+            "VpcSecurityGroupId": "sg-050b320ae827de681",
+            "Status": "active"
+        }
+    ]
+]
+
+[
+    [
+        "sg-050b320ae827de681",
+        "SG-DB",
+        [
+            {
+                "IpProtocol": "tcp",
+                "FromPort": 5432,
+                "ToPort": 5432,
+                "UserIdGroupPairs": [
+                    {
+                        "Description": "PostgreSQL desde los servicios",
+                        "UserId": "003399066603",
+                        "GroupId": "sg-02c1649e7eaa65de7"
+                    }
+                ],
+                "IpRanges": [],
+                "Ipv6Ranges": [],
+                "PrefixListIds": []
+            }
+        ]
+    ],
+    [
+        "sg-02c1649e7eaa65de7",
+        "SG-ECS",
+        [
+            {
+                "IpProtocol": "tcp",
+                "FromPort": 32768,
+                "ToPort": 65535,
+                "UserIdGroupPairs": [
+                    {
+                        "Description": "Servicios en EC2 desde el ALB",
+                        "UserId": "003399066603",
+                        "GroupId": "sg-0e6e643a81a142d73"
+                    }
+                ],
+                "IpRanges": [],
+                "Ipv6Ranges": [],
+                "PrefixListIds": []
+            },
+            {
+                "IpProtocol": "tcp",
+                "FromPort": 8000,
+                "ToPort": 8000,
+                "UserIdGroupPairs": [
+                    {
+                        "Description": "Servicios en Fargate desde el ALB",
+                        "UserId": "003399066603",
+                        "GroupId": "sg-0e6e643a81a142d73"
+                    }
+                ],
+                "IpRanges": [],
+                "Ipv6Ranges": [],
+                "PrefixListIds": []
+            }
+        ]
+    ]
+]
+
+# Resultado: PubliclyAccessible=false. SG-DB (sg-050b320ae827de681) solo permite TCP 5432 desde sg-02c1649e7eaa65de7 (servicios ECS).

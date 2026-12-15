@@ -1,0 +1,68 @@
+# CP-10 · Grupo de seguridad del ALB (SG-ALB): entrada solo desde la prefix list de CloudFront pl-3b927c52
+# Fecha: 2026-12-15T14:47:20Z (UTC) | Cuenta 003399066603 | us-east-1 | usuario IAM ecoraee-deploy
+# Comando: aws ec2 describe-security-groups --group-ids sg-0e6e643a81a142d73 --output json
+
+{
+    "SecurityGroups": [
+        {
+            "GroupId": "sg-0e6e643a81a142d73",
+            "IpPermissionsEgress": [
+                {
+                    "IpProtocol": "-1",
+                    "UserIdGroupPairs": [],
+                    "IpRanges": [
+                        {
+                            "CidrIp": "0.0.0.0/0"
+                        }
+                    ],
+                    "Ipv6Ranges": [],
+                    "PrefixListIds": []
+                }
+            ],
+            "Tags": [
+                {
+                    "Key": "aws:cloudformation:stack-name",
+                    "Value": "ecoraee"
+                },
+                {
+                    "Key": "Project",
+                    "Value": "EcoRAEE"
+                },
+                {
+                    "Key": "aws:cloudformation:logical-id",
+                    "Value": "AlbSecurityGroup"
+                },
+                {
+                    "Key": "aws:cloudformation:stack-id",
+                    "Value": "arn:aws:cloudformation:us-east-1:003399066603:stack/ecoraee/35bb9220-f6b3-11f1-af25-0affcf775125"
+                }
+            ],
+            "VpcId": "vpc-090f6d4382cd9f965",
+            "SecurityGroupArn": "arn:aws:ec2:us-east-1:003399066603:security-group/sg-0e6e643a81a142d73",
+            "OwnerId": "003399066603",
+            "GroupName": "SG-ALB",
+            "Description": "Entrada HTTP al balanceador (solo CloudFront si se da la lista de prefijos)",
+            "IpPermissions": [
+                {
+                    "IpProtocol": "tcp",
+                    "FromPort": 80,
+                    "ToPort": 80,
+                    "UserIdGroupPairs": [],
+                    "IpRanges": [],
+                    "Ipv6Ranges": [],
+                    "PrefixListIds": [
+                        {
+                            "Description": "HTTP solo desde CloudFront",
+                            "PrefixListId": "pl-3b927c52"
+                        }
+                    ]
+                }
+            ]
+        }
+    ]
+}
+
+# Prefix list:
+pl-3b927c52	com.amazonaws.global.cloudfront.origin-facing
+
+# Resultado: la única regla de entrada es TCP 80 con origen pl-3b927c52 (com.amazonaws.global.cloudfront.origin-facing). No hay 0.0.0.0/0.

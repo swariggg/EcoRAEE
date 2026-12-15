@@ -1,0 +1,146 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI" xmlns:dc="http://www.omg.org/spec/DD/20100524/DC" xmlns:di="http://www.omg.org/spec/DD/20100524/DI" id="Def_EcoRAEE_TOBE" targetNamespace="http://ecoraee.uide/bpmn" exporter="EcoRAEE Cloud AEI-02" exporterVersion="1.0">
+  <bpmn:collaboration id="Colab"><bpmn:participant id="P_ECO" name="Campus Sostenible · EcoRAEE Cloud (TO-BE actualizado, 15-dic-2026)" processRef="Proc_TOBE"/></bpmn:collaboration>
+  <bpmn:process id="Proc_TOBE" name="Recepción, evaluación técnica y gestión de inventario (TO-BE)" isExecutable="false">
+    <bpmn:laneSet id="LS">
+      <bpmn:lane id="L_GEN" name="Generador">
+        <bpmn:flowNodeRef>S</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>A1</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>A15</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>E</bpmn:flowNodeRef>
+      </bpmn:lane>
+      <bpmn:lane id="L_SYS" name="EcoRAEE Cloud (automático)"><bpmn:flowNodeRef>V</bpmn:flowNodeRef><bpmn:flowNodeRef>G4</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>A2</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>A5</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>G1</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>A7</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>A10</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>A14</bpmn:flowNodeRef>
+      </bpmn:lane>
+      <bpmn:lane id="L_OPE" name="Operador de acopio">
+        <bpmn:flowNodeRef>A3</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>A4</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>A6</bpmn:flowNodeRef>
+      </bpmn:lane>
+      <bpmn:lane id="L_TEC" name="Técnico evaluador"><bpmn:flowNodeRef>A16</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>A8</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>A9</bpmn:flowNodeRef>
+      </bpmn:lane>
+      <bpmn:lane id="L_COO" name="Coordinador logístico">
+        <bpmn:flowNodeRef>G2</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>A11</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>A12</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>G3</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>A13</bpmn:flowNodeRef>
+      </bpmn:lane>
+    </bpmn:laneSet>
+    <bpmn:startEvent id="S" name="Equipo en desuso"><bpmn:outgoing>F1</bpmn:outgoing></bpmn:startEvent>
+    <bpmn:userTask id="A1" name="Registrar solicitud y equipos en el portal"><bpmn:incoming>F1</bpmn:incoming><bpmn:outgoing>F2</bpmn:outgoing></bpmn:userTask>
+    <bpmn:serviceTask id="A2" name="Generar código QR y estado Registrado"><bpmn:incoming>F2</bpmn:incoming><bpmn:outgoing>F3</bpmn:outgoing></bpmn:serviceTask>
+    <bpmn:userTask id="A3" name="Programar la recolección"><bpmn:incoming>F3</bpmn:incoming><bpmn:outgoing>F4</bpmn:outgoing></bpmn:userTask>
+    <bpmn:userTask id="A4" name="Recibir lote y escanear código QR"><bpmn:incoming>F4</bpmn:incoming><bpmn:incoming>F8</bpmn:incoming><bpmn:outgoing>F5</bpmn:outgoing></bpmn:userTask>
+    <bpmn:serviceTask id="A5" name="Validar capacidad del centro (RN-06)"><bpmn:incoming>F5</bpmn:incoming><bpmn:outgoing>F6</bpmn:outgoing></bpmn:serviceTask>
+    <bpmn:exclusiveGateway id="G1" name="¿Centro con capacidad?"><bpmn:incoming>F6</bpmn:incoming><bpmn:outgoing>F7</bpmn:outgoing><bpmn:outgoing>F9</bpmn:outgoing></bpmn:exclusiveGateway>
+    <bpmn:userTask id="A6" name="Elegir otro centro o reprogramar"><bpmn:incoming>F7</bpmn:incoming><bpmn:outgoing>F8</bpmn:outgoing></bpmn:userTask>
+    <bpmn:serviceTask id="A7" name="Actualizar inventario: estado Recolectado"><bpmn:incoming>F9</bpmn:incoming><bpmn:outgoing>F10</bpmn:outgoing></bpmn:serviceTask>
+    <bpmn:userTask id="A8" name="Evaluar equipo con catálogo estándar"><bpmn:incoming>F10</bpmn:incoming><bpmn:outgoing>F11</bpmn:outgoing></bpmn:userTask>
+    <bpmn:userTask id="A9" name="Adjuntar evidencia fotográfica"><bpmn:incoming>F11</bpmn:incoming><bpmn:outgoing>F12</bpmn:outgoing></bpmn:userTask>
+    <bpmn:serviceTask id="A10" name="Registrar evaluación: estado Evaluado e historial"><bpmn:incoming>F12</bpmn:incoming><bpmn:outgoing>F13</bpmn:outgoing></bpmn:serviceTask>
+    <bpmn:exclusiveGateway id="G2" name="¿Clasificación?"><bpmn:incoming>F13</bpmn:incoming><bpmn:outgoing>F14</bpmn:outgoing><bpmn:outgoing>F15</bpmn:outgoing></bpmn:exclusiveGateway>
+    <bpmn:userTask id="A11" name="Asignar reacondicionador o beneficiario (RN-04)"><bpmn:incoming>F14</bpmn:incoming><bpmn:outgoing>F16</bpmn:outgoing></bpmn:userTask>
+    <bpmn:userTask id="A12" name="Asignar gestor de reciclaje o disposición (RN-04)"><bpmn:incoming>F15</bpmn:incoming><bpmn:outgoing>F17</bpmn:outgoing></bpmn:userTask>
+    <bpmn:exclusiveGateway id="G3" name=""><bpmn:incoming>F16</bpmn:incoming><bpmn:incoming>F17</bpmn:incoming><bpmn:outgoing>F18</bpmn:outgoing></bpmn:exclusiveGateway>
+    <bpmn:userTask id="A13" name="Verificar capacidad de la red (flujo máximo)"><bpmn:incoming>F22</bpmn:incoming><bpmn:outgoing>F19</bpmn:outgoing></bpmn:userTask>
+    <bpmn:serviceTask id="A14" name="Actualizar inventario e indicadores del panel"><bpmn:incoming>F19</bpmn:incoming><bpmn:outgoing>F20</bpmn:outgoing></bpmn:serviceTask>
+    <bpmn:userTask id="A15" name="Consultar estado e historial de su equipo"><bpmn:incoming>F20</bpmn:incoming><bpmn:outgoing>F21</bpmn:outgoing></bpmn:userTask>
+    <bpmn:endEvent id="E" name="Equipo con destino asignado"><bpmn:incoming>F21</bpmn:incoming></bpmn:endEvent>
+    <bpmn:serviceTask id="V" name="Validar requisitos del destino: acta de borrado (RN-09) y licencia ambiental (RN-10)"><bpmn:incoming>F18</bpmn:incoming><bpmn:incoming>F24</bpmn:incoming><bpmn:outgoing>F25</bpmn:outgoing></bpmn:serviceTask>
+    <bpmn:exclusiveGateway id="G4" name="¿Cumple RN-09 y RN-10?"><bpmn:incoming>F25</bpmn:incoming><bpmn:outgoing>F22</bpmn:outgoing><bpmn:outgoing>F23</bpmn:outgoing></bpmn:exclusiveGateway>
+    <bpmn:userTask id="A16" name="Cargar el acta de borrado (RN-09) o pedir al coordinador un gestor con licencia (RN-10)"><bpmn:incoming>F23</bpmn:incoming><bpmn:outgoing>F24</bpmn:outgoing></bpmn:userTask>
+    <bpmn:sequenceFlow id="F25" sourceRef="V" targetRef="G4"/>
+    <bpmn:sequenceFlow id="F22" sourceRef="G4" targetRef="A13" name="Sí"/>
+    <bpmn:sequenceFlow id="F23" sourceRef="G4" targetRef="A16" name="No (409 / 422)"/>
+    <bpmn:sequenceFlow id="F24" sourceRef="A16" targetRef="V"/>
+    <bpmn:textAnnotation id="N1"><bpmn:text>ACTUALIZADO 15-dic-2026 (AEI-03 v2.0): se agregan la validación V, la decisión G4 y la tarea A16 por las reglas RN-09 y RN-10 que salieron de Innovación en la Sociedad.</bpmn:text></bpmn:textAnnotation>
+    <bpmn:association id="AS1" sourceRef="N1" targetRef="V"/>
+    <bpmn:sequenceFlow id="F1" sourceRef="S" targetRef="A1"/>
+    <bpmn:sequenceFlow id="F2" sourceRef="A1" targetRef="A2"/>
+    <bpmn:sequenceFlow id="F3" sourceRef="A2" targetRef="A3"/>
+    <bpmn:sequenceFlow id="F4" sourceRef="A3" targetRef="A4"/>
+    <bpmn:sequenceFlow id="F5" sourceRef="A4" targetRef="A5"/>
+    <bpmn:sequenceFlow id="F6" sourceRef="A5" targetRef="G1"/>
+    <bpmn:sequenceFlow id="F7" sourceRef="G1" targetRef="A6" name="No"/>
+    <bpmn:sequenceFlow id="F8" sourceRef="A6" targetRef="A4"/>
+    <bpmn:sequenceFlow id="F9" sourceRef="G1" targetRef="A7" name="Sí"/>
+    <bpmn:sequenceFlow id="F10" sourceRef="A7" targetRef="A8"/>
+    <bpmn:sequenceFlow id="F11" sourceRef="A8" targetRef="A9"/>
+    <bpmn:sequenceFlow id="F12" sourceRef="A9" targetRef="A10"/>
+    <bpmn:sequenceFlow id="F13" sourceRef="A10" targetRef="G2"/>
+    <bpmn:sequenceFlow id="F14" sourceRef="G2" targetRef="A11" name="Reutilizable o reparable"/>
+    <bpmn:sequenceFlow id="F15" sourceRef="G2" targetRef="A12" name="Reciclable o no recuperable"/>
+    <bpmn:sequenceFlow id="F16" sourceRef="A11" targetRef="G3"/>
+    <bpmn:sequenceFlow id="F17" sourceRef="A12" targetRef="G3"/>
+    <bpmn:sequenceFlow id="F18" sourceRef="G3" targetRef="V"/>
+    <bpmn:sequenceFlow id="F19" sourceRef="A13" targetRef="A14"/>
+    <bpmn:sequenceFlow id="F20" sourceRef="A14" targetRef="A15"/>
+    <bpmn:sequenceFlow id="F21" sourceRef="A15" targetRef="E"/>
+  </bpmn:process>
+  <bpmndi:BPMNDiagram id="Diag"><bpmndi:BPMNPlane id="Plane" bpmnElement="Colab">
+    <bpmndi:BPMNShape id="P_ECO_di" bpmnElement="P_ECO" isHorizontal="true"><dc:Bounds x="40" y="40" width="1860" height="720"/></bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="L_GEN_di" bpmnElement="L_GEN" isHorizontal="true"><dc:Bounds x="70" y="40" width="1830" height="130"/></bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="L_SYS_di" bpmnElement="L_SYS" isHorizontal="true"><dc:Bounds x="70" y="170" width="1830" height="130"/></bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="L_OPE_di" bpmnElement="L_OPE" isHorizontal="true"><dc:Bounds x="70" y="300" width="1830" height="130"/></bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="L_TEC_di" bpmnElement="L_TEC" isHorizontal="true"><dc:Bounds x="70" y="430" width="1830" height="130"/></bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="L_COO_di" bpmnElement="L_COO" isHorizontal="true"><dc:Bounds x="70" y="560" width="1830" height="200"/></bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="S_di" bpmnElement="S"><dc:Bounds x="132" y="87.0" width="36" height="36"/><bpmndi:BPMNLabel><dc:Bounds x="85.0" y="127.0" width="130" height="30"/></bpmndi:BPMNLabel></bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="A1_di" bpmnElement="A1"><dc:Bounds x="245.0" y="65.0" width="140" height="80"/></bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="A2_di" bpmnElement="A2"><dc:Bounds x="245.0" y="195.0" width="140" height="80"/></bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="A3_di" bpmnElement="A3"><dc:Bounds x="245.0" y="325.0" width="140" height="80"/></bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="A4_di" bpmnElement="A4"><dc:Bounds x="410.0" y="325.0" width="140" height="80"/></bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="A5_di" bpmnElement="A5"><dc:Bounds x="410.0" y="195.0" width="140" height="80"/></bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="G1_di" bpmnElement="G1" isMarkerVisible="true"><dc:Bounds x="620" y="210.0" width="50" height="50"/><bpmndi:BPMNLabel><dc:Bounds x="590.0" y="174.0" width="110" height="30"/></bpmndi:BPMNLabel></bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="A6_di" bpmnElement="A6"><dc:Bounds x="575.0" y="325.0" width="140" height="80"/></bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="A7_di" bpmnElement="A7"><dc:Bounds x="740.0" y="195.0" width="140" height="80"/></bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="A8_di" bpmnElement="A8"><dc:Bounds x="740.0" y="455.0" width="140" height="80"/></bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="A9_di" bpmnElement="A9"><dc:Bounds x="905.0" y="455.0" width="140" height="80"/></bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="A10_di" bpmnElement="A10"><dc:Bounds x="905.0" y="195.0" width="140" height="80"/></bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="G2_di" bpmnElement="G2" isMarkerVisible="true"><dc:Bounds x="1115" y="635.0" width="50" height="50"/><bpmndi:BPMNLabel><dc:Bounds x="1003" y="640.0" width="110" height="30"/></bpmndi:BPMNLabel></bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="A11_di" bpmnElement="A11"><dc:Bounds x="1235.0" y="572.0" width="140" height="80"/></bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="A12_di" bpmnElement="A12"><dc:Bounds x="1235.0" y="668.0" width="140" height="80"/></bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="G3_di" bpmnElement="G3" isMarkerVisible="true"><dc:Bounds x="1445" y="635.0" width="50" height="50"/></bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="A13_di" bpmnElement="A13"><dc:Bounds x="1865" y="620.0" width="140" height="80"/></bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="A14_di" bpmnElement="A14"><dc:Bounds x="1865" y="195.0" width="140" height="80"/></bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="A15_di" bpmnElement="A15"><dc:Bounds x="1865" y="65.0" width="140" height="80"/></bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="E_di" bpmnElement="E"><dc:Bounds x="2082" y="87.0" width="36" height="36"/><bpmndi:BPMNLabel><dc:Bounds x="2035" y="127.0" width="130" height="30"/></bpmndi:BPMNLabel></bpmndi:BPMNShape>
+    <bpmndi:BPMNEdge id="F1_di" bpmnElement="F1"><di:waypoint x="168" y="105.0"/><di:waypoint x="245.0" y="105.0"/></bpmndi:BPMNEdge>
+    <bpmndi:BPMNEdge id="F2_di" bpmnElement="F2"><di:waypoint x="315.0" y="145.0"/><di:waypoint x="315.0" y="195.0"/></bpmndi:BPMNEdge>
+    <bpmndi:BPMNEdge id="F3_di" bpmnElement="F3"><di:waypoint x="315.0" y="275.0"/><di:waypoint x="315.0" y="325.0"/></bpmndi:BPMNEdge>
+    <bpmndi:BPMNEdge id="F4_di" bpmnElement="F4"><di:waypoint x="385.0" y="365.0"/><di:waypoint x="410.0" y="365.0"/></bpmndi:BPMNEdge>
+    <bpmndi:BPMNEdge id="F5_di" bpmnElement="F5"><di:waypoint x="480.0" y="325.0"/><di:waypoint x="480.0" y="275.0"/></bpmndi:BPMNEdge>
+    <bpmndi:BPMNEdge id="F6_di" bpmnElement="F6"><di:waypoint x="550.0" y="235.0"/><di:waypoint x="620" y="235.0"/></bpmndi:BPMNEdge>
+    <bpmndi:BPMNEdge id="F7_di" bpmnElement="F7"><di:waypoint x="645.0" y="260.0"/><di:waypoint x="645.0" y="325.0"/><bpmndi:BPMNLabel><dc:Bounds x="615.0" y="270.0" width="24" height="14"/></bpmndi:BPMNLabel></bpmndi:BPMNEdge>
+    <bpmndi:BPMNEdge id="F8_di" bpmnElement="F8"><di:waypoint x="575.0" y="365.0"/><di:waypoint x="550.0" y="365.0"/></bpmndi:BPMNEdge>
+    <bpmndi:BPMNEdge id="F9_di" bpmnElement="F9"><di:waypoint x="670" y="235.0"/><di:waypoint x="740.0" y="235.0"/><bpmndi:BPMNLabel><dc:Bounds x="674" y="213.0" width="24" height="14"/></bpmndi:BPMNLabel></bpmndi:BPMNEdge>
+    <bpmndi:BPMNEdge id="F10_di" bpmnElement="F10"><di:waypoint x="810.0" y="275.0"/><di:waypoint x="810.0" y="455.0"/></bpmndi:BPMNEdge>
+    <bpmndi:BPMNEdge id="F11_di" bpmnElement="F11"><di:waypoint x="880.0" y="495.0"/><di:waypoint x="905.0" y="495.0"/></bpmndi:BPMNEdge>
+    <bpmndi:BPMNEdge id="F12_di" bpmnElement="F12"><di:waypoint x="975.0" y="455.0"/><di:waypoint x="975.0" y="275.0"/></bpmndi:BPMNEdge>
+    <bpmndi:BPMNEdge id="F13_di" bpmnElement="F13"><di:waypoint x="1045.0" y="235.0"/><di:waypoint x="1140.0" y="235.0"/><di:waypoint x="1140.0" y="635.0"/></bpmndi:BPMNEdge>
+    <bpmndi:BPMNEdge id="F14_di" bpmnElement="F14"><di:waypoint x="1165" y="660.0"/><di:waypoint x="1200" y="660.0"/><di:waypoint x="1200" y="612.0"/><di:waypoint x="1235.0" y="612.0"/><bpmndi:BPMNLabel><dc:Bounds x="1025" y="572.0" width="100" height="30"/></bpmndi:BPMNLabel></bpmndi:BPMNEdge>
+    <bpmndi:BPMNEdge id="F15_di" bpmnElement="F15"><di:waypoint x="1140.0" y="685.0"/><di:waypoint x="1140.0" y="708.0"/><di:waypoint x="1235.0" y="708.0"/><bpmndi:BPMNLabel><dc:Bounds x="1020.0" y="714.0" width="100" height="30"/></bpmndi:BPMNLabel></bpmndi:BPMNEdge>
+    <bpmndi:BPMNEdge id="F16_di" bpmnElement="F16"><di:waypoint x="1375.0" y="612.0"/><di:waypoint x="1470.0" y="612.0"/><di:waypoint x="1470.0" y="635.0"/></bpmndi:BPMNEdge>
+    <bpmndi:BPMNEdge id="F17_di" bpmnElement="F17"><di:waypoint x="1375.0" y="708.0"/><di:waypoint x="1470.0" y="708.0"/><di:waypoint x="1470.0" y="685.0"/></bpmndi:BPMNEdge>
+    <bpmndi:BPMNEdge id="F18_di" bpmnElement="F18"><di:waypoint x="1495" y="660"/><di:waypoint x="1520" y="660"/><di:waypoint x="1520" y="235"/><di:waypoint x="1565" y="235"/></bpmndi:BPMNEdge>
+    <bpmndi:BPMNEdge id="F19_di" bpmnElement="F19"><di:waypoint x="1935" y="620.0"/><di:waypoint x="1935" y="275.0"/></bpmndi:BPMNEdge>
+    <bpmndi:BPMNEdge id="F20_di" bpmnElement="F20"><di:waypoint x="1935" y="195.0"/><di:waypoint x="1935" y="145.0"/></bpmndi:BPMNEdge>
+    <bpmndi:BPMNEdge id="F21_di" bpmnElement="F21"><di:waypoint x="2005" y="105.0"/><di:waypoint x="2082" y="105.0"/></bpmndi:BPMNEdge>
+    <bpmndi:BPMNShape id="V_di" bpmnElement="V"><dc:Bounds x="1565" y="195" width="140" height="80"/></bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="G4_di" bpmnElement="G4" isMarkerVisible="true"><dc:Bounds x="1745" y="210" width="50" height="50"/><bpmndi:BPMNLabel><dc:Bounds x="1700" y="175" width="140" height="28"/></bpmndi:BPMNLabel></bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="A16_di" bpmnElement="A16"><dc:Bounds x="1565" y="455" width="140" height="80"/></bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="N1_di" bpmnElement="N1"><dc:Bounds x="1060" y="55" width="430" height="70"/></bpmndi:BPMNShape>
+    <bpmndi:BPMNEdge id="AS1_di" bpmnElement="AS1"><di:waypoint x="1490" y="90"/><di:waypoint x="1600" y="195"/></bpmndi:BPMNEdge>
+    <bpmndi:BPMNEdge id="F25_di" bpmnElement="F25"><di:waypoint x="1705" y="235"/><di:waypoint x="1745" y="235"/></bpmndi:BPMNEdge>
+    <bpmndi:BPMNEdge id="F22_di" bpmnElement="F22"><di:waypoint x="1795" y="235"/><di:waypoint x="1830" y="235"/><di:waypoint x="1830" y="660"/><di:waypoint x="1865" y="660"/><bpmndi:BPMNLabel><dc:Bounds x="1800" y="240" width="20" height="14"/></bpmndi:BPMNLabel></bpmndi:BPMNEdge>
+    <bpmndi:BPMNEdge id="F23_di" bpmnElement="F23"><di:waypoint x="1770" y="260"/><di:waypoint x="1770" y="495"/><di:waypoint x="1705" y="495"/><bpmndi:BPMNLabel><dc:Bounds x="1775" y="380" width="50" height="28"/></bpmndi:BPMNLabel></bpmndi:BPMNEdge>
+    <bpmndi:BPMNEdge id="F24_di" bpmnElement="F24"><di:waypoint x="1635" y="455"/><di:waypoint x="1635" y="275"/></bpmndi:BPMNEdge>
+  </bpmndi:BPMNPlane></bpmndi:BPMNDiagram>
+</bpmn:definitions>

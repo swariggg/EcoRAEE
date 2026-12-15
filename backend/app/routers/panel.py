@@ -2,10 +2,12 @@
 from datetime import date
 from typing import Optional
 
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Query, Response
 
 from ecoraee_comun.db import ejecutar, get_db, todos, uno
 from ecoraee_comun.seguridad import EXTERNOS, INTERNOS, asignado_a_org, requiere, usuario_actual
+
+from .. import cache
 
 router = APIRouter(prefix="/api", tags=["Panel, alertas y auditoría"])
 
@@ -66,8 +68,15 @@ def indicadores(periodo: Optional[str] = None, cn=Depends(get_db), _: dict = Dep
 
 
 @router.get("/indicadores/tablero")
-def tablero(escenario: Optional[str] = None, cn=Depends(get_db), _: dict = Depends(requiere(*INTERNOS))):
-    """Métricas mínimas del PDF 10.2 (RF-INT-05). Solo agregados: no devuelve datos personales (RNF-10)."""
+def tablero(respuesta: Response, escenario: Optional[str] = None, cn=Depends(get_db), _: dict = Depends(requiere(*INTERNOS))):
+    """Métricas mínimas del PDF 10.2 (RF-INT-05). Solo agregados: no devuelve datos personales (RNF-10).
+    Es igual para todos los internos, así que se guarda en la caché corta (app/cache.py)."""
+    t, hit = cache.obtener(f"tablero:{escenario or ''}", lambda: _calcular_tablero(cn, escenario))
+    cache.marcar(respuesta, hit)
+    return t
+
+
+def _calcular_tablero(cn, escenario: Optional[str]) -> dict:
     t = uno(cn, """SELECT COUNT(*) AS total, ISNULL(SUM(peso_kg), 0) AS kg,
         SUM(CASE WHEN estado_actual = 'Cerrado' THEN 1 ELSE 0 END) AS cerrados,
         SUM(CASE WHEN id_centro_actual IS NOT NULL THEN 1 ELSE 0 END) AS en_inventario FROM dispositivo""")

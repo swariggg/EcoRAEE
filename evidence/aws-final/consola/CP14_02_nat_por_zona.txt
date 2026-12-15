@@ -1,0 +1,44 @@
+CP-14 (2/2) - Un NAT Gateway por zona: cada subred privada sale por el NAT de su propia zona
+Cuenta 003399066603 - us-east-1 - pila ecoraee - VPC vpc-090f6d4382cd9f965
+Tomado: 2026-12-15T15:15:52Z
+
+$ aws ec2 describe-nat-gateways --filter Name=vpc-id,Values=vpc-090f6d4382cd9f965
+------------------------------------------------------------------------------------------------------
+|                                         DescribeNatGateways                                        |
++-----------+----------------+-------------------------+----------------+----------------------------+
+|  Estado   |   IpPublica    |           NAT           |    Nombre      |          Subred            |
++-----------+----------------+-------------------------+----------------+----------------------------+
+|  available|  100.29.205.50 |  nat-08bcd426853ca82a3  |  ecoraee-nat-b |  subnet-0be6bfc1e3f8f1f3c  |
+|  available|  54.85.72.197  |  nat-06114ae266125ddf4  |  ecoraee-nat-a |  subnet-040bc5440d91a8d9f  |
++-----------+----------------+-------------------------+----------------+----------------------------+
+
+$ aws ec2 describe-subnets (subredes publicas: zona de cada NAT)
+--------------------------------------------------------------------------------
+|                                DescribeSubnets                               |
++-------------+---------------------+----------------------------+-------------+
+|    CIDR     |       Nombre        |          Subred            |    Zona     |
++-------------+---------------------+----------------------------+-------------+
+|  10.0.1.0/24|  ecoraee-publica-a  |  subnet-040bc5440d91a8d9f  |  us-east-1a |
+|  10.0.2.0/24|  ecoraee-publica-b  |  subnet-0be6bfc1e3f8f1f3c  |  us-east-1b |
++-------------+---------------------+----------------------------+-------------+
+
+$ aws ec2 describe-route-tables (tablas de las subredes privadas AppSubnetA / AppSubnetB)
+--------------------------------------------------------------------------------------------------------
+|                                          DescribeRouteTables                                         |
++----------------------+------------------------+----------------------------+-------------------------+
+|        Nombre        |       Ruta0000         |          Subred            |          Tabla          |
++----------------------+------------------------+----------------------------+-------------------------+
+|  ecoraee-rt-privada-a|  nat-06114ae266125ddf4 |  subnet-004dae062e4d0ec8b  |  rtb-059cd9e7f8301eeb2  |
+|  ecoraee-rt-privada-b|  nat-08bcd426853ca82a3 |  subnet-0685d2e3490bfc78e  |  rtb-0eb7a2c745425493d  |
++----------------------+------------------------+----------------------------+-------------------------+
+------------------------------------------------------------
+|                      DescribeSubnets                     |
++---------------+----------------------------+-------------+
+|     CIDR      |          Subred            |    Zona     |
++---------------+----------------------------+-------------+
+|  10.0.11.0/24 |  subnet-004dae062e4d0ec8b  |  us-east-1a |
+|  10.0.12.0/24 |  subnet-0685d2e3490bfc78e  |  us-east-1b |
++---------------+----------------------------+-------------+
+
+Lectura: AppSubnetA (us-east-1a) -> nat-06114ae266125ddf4 en PublicSubnetA; AppSubnetB (us-east-1b) -> nat-08bcd426853ca82a3 en PublicSubnetB.
+Si cae una zona, la otra conserva su salida a Internet (antes ambas dependian del NAT de la zona A).

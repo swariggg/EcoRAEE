@@ -593,6 +593,35 @@ def test_lista_trae_la_foto_de_evidencia_para_la_tarjeta():
     ficha = c.get("/api/dispositivos/DSP-001", headers=h(COO)).json()
     lista = {d["id_dispositivo"]: d for d in c.get("/api/dispositivos?q=DSP-001", headers=h(COO)).json()}
     assert lista["DSP-001"]["foto_evidencia"] == [e for e in ficha["evidencias"] if e["es_imagen"]][-1]["id_evidencia"]
-    # Quien registra equipos (GEN) no ve evidencias, y el resto de equipos sin foto trae null
-    assert all(d["foto_evidencia"] is None for d in c.get("/api/dispositivos?limite=20", headers=h(GEN)).json())
+    # La foto del equipo la ve también quien lo entregó (GEN), y los equipos sin foto traen null
+    propios = {d["id_dispositivo"]: d for d in c.get("/api/dispositivos?q=DSP-001", headers=h(GEN)).json()}
+    assert propios["DSP-001"]["foto_evidencia"] == lista["DSP-001"]["foto_evidencia"]
     assert "foto_evidencia" in c.get("/api/dispositivos?limite=5", headers=h(COO)).json()[0]
+
+
+def subir_pdf(correo, **origen):
+    pdf = b"%PDF-1.4\n% " + uuid.uuid4().hex.encode() + b"\n%%EOF\n"
+    return c.post("/api/evidencias", headers=h(correo), data={"tipo_documento": "Acta de prueba", **origen},
+                  files={"archivo": ("acta.pdf", io.BytesIO(pdf), "application/pdf")})
+
+
+def test_la_foto_del_equipo_la_ven_todos_los_que_ven_el_equipo():
+    """Recomendación del docente: la foto (JPG/PNG, Interno) es la única evidencia que ve todo el que ve el equipo.
+    Las actas (PDF) y lo Restringido siguen con RN-07."""
+    foto = subir_evidencia(COO, tipo="Foto del equipo", id_movimiento="MOV-001").json()["id_evidencia"]
+    acta = subir_pdf(COO, id_movimiento="MOV-001").json()["id_evidencia"]
+    reservada = c.post("/api/evidencias", headers=h(COO), data={"tipo_documento": "Foto reservada", "nivel_acceso": "Restringido",
+                       "id_movimiento": "MOV-001"}, files={"archivo": ("f.png", io.BytesIO(png_unico()), "image/png")}).json()["id_evidencia"]
+    archivo = lambda quien, ev: c.get(f"/api/evidencias/{ev}/archivo", headers=h(quien)).status_code
+    # Quien entregó el equipo (GEN): ve y abre la foto; no el acta ni la foto restringida
+    ficha = c.get("/api/dispositivos/DSP-001", headers=h(GEN)).json()
+    assert {e["id_evidencia"] for e in ficha["evidencias"]} >= {foto} and not {acta, reservada} & {e["id_evidencia"] for e in ficha["evidencias"]}
+    assert (archivo(GEN, foto), archivo(GEN, acta), archivo(GEN, reservada)) == (200, 403, 403)
+    # Otro generador no ve el equipo, por eso tampoco su foto
+    assert archivo("gen2@ecoraee.test", foto) == 403
+    # Administrador: solo la foto
+    assert (archivo(ADM, foto), archivo(ADM, acta)) == (200, 403)
+    # Entidad externa: la foto solo si el equipo está asignado a su organización (DSP-001 va a ORG-TAL, no a ORG-REC)
+    assert (archivo(TAL, foto), archivo(TAL, acta), archivo(REA, foto)) == (200, 403, 403)
+    # Internos: todo lo Interno; la restringida solo coordinación (RN-07)
+    assert (archivo(TEC, foto), archivo(TEC, acta), archivo(TEC, reservada), archivo(COO2, reservada)) == (200, 200, 403, 200)

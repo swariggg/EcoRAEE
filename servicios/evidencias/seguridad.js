@@ -38,4 +38,10 @@ function puedeVerEvidencia(ev, u) {
   return ev.nivel_acceso === "Interno" || u.id_rol === "COO";
 }
 
-module.exports = { EXTERNOS, OPERAN, SUBEN, ErrorHttp, requiere, puedeVerEvidencia };
+// Igual que es_foto_publica de Python: la foto del equipo (JPG o PNG, nivel Interno) la ve todo el que ve el equipo
+// (recomendación del docente). Actas, certificados y lo Restringido siguen con RN-07.
+function esFotoPublica(ev) {
+  return /\.(jpe?g|png)$/i.test(ev.url_s3 || "") && ev.nivel_acceso === "Interno";
+}
+
+module.exports = { EXTERNOS, OPERAN, SUBEN, ErrorHttp, requiere, usuarioActual, puedeVerEvidencia, esFotoPublica };

@@ -129,6 +129,24 @@ def requiere(*roles: str):
     return _dep
 
 
+EXT_FOTO = (".jpg", ".jpeg", ".png")
+
+
+def es_foto_publica(ev: dict) -> bool:
+    """Foto del equipo (JPG o PNG) con nivel Interno. Por recomendación del docente es la única evidencia que ve todo el que
+    puede ver el equipo (también quien lo entregó, el administrador y la entidad externa a la que se asignó).
+    Las actas y certificados (PDF) y todo lo Restringido siguen con RN-07."""
+    return (ev.get("url_s3") or "").lower().endswith(EXT_FOTO) and ev.get("nivel_acceso") == "Interno"
+
+
+def puede_ver_en_ficha(ev: dict, u: dict) -> bool:
+    """Evidencias que aparecen en la ficha de un equipo que esta persona YA puede ver.
+    Quien entrega equipos (GEN) y el administrador solo ven la foto; los demás, además, lo que permite RN-07."""
+    if u["id_rol"] in ("GEN", "ADM"):
+        return es_foto_publica(ev)
+    return es_foto_publica(ev) or puede_ver_evidencia(ev, u)
+
+
 def puede_ver_evidencia(ev: dict, u: dict) -> bool:
     """RN-07: las evidencias restringidas solo las ven el coordinador, el administrador y quien las subió."""
     if ev["id_usuario_carga"] == u["id_usuario"]:

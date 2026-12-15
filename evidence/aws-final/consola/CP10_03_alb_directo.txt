@@ -1,0 +1,13 @@
+# CP-10 · Acceso directo al ALB desde Internet (sin pasar por CloudFront) queda bloqueado
+# Fecha: 2026-12-15T14:47:31Z (UTC) | Cuenta 003399066603 | us-east-1 | usuario IAM ecoraee-deploy
+# Comando: curl -sS -m 10 -o /dev/null -w '%{http_code}' http://ecoraee-alb-1099429044.us-east-1.elb.amazonaws.com/api/health
+
+Inicio: 14:47:31 UTC
+curl: (28) Connection timed out after 10011 milliseconds
+HTTP 000 en 10.011506s
+Código de salida de curl: 28 (28 = tiempo agotado)
+Fin: 14:47:41 UTC
+
+# Comparación, la misma ruta por CloudFront:
+{"estado":"ok"}
+HTTP 200

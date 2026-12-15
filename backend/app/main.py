@@ -21,6 +21,7 @@ from ecoraee_comun import config
 from ecoraee_comun.db import driver_odbc, get_db, uno
 from ecoraee_comun.errores import registrar_manejadores
 from ecoraee_comun.seguridad import requiere
+from . import cache
 from .servicios import SERVICIOS, TODOS, routers_de
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
@@ -50,6 +51,8 @@ async def cache_y_tiempos(request, call_next):
     """
     inicio = time.perf_counter()
     respuesta = await call_next(request)
+    if request.method in ("POST", "PUT", "PATCH", "DELETE") and respuesta.status_code < 400:
+        cache.limpiar()          # una escritura que terminó bien vacía la caché corta de este proceso
     ms = (time.perf_counter() - inicio) * 1000
     respuesta.headers["Server-Timing"] = f"app;dur={ms:.0f}"
     if ms > 1000:

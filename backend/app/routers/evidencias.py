@@ -9,7 +9,7 @@ from fastapi.responses import Response
 
 from ecoraee_comun import almacen, config
 from ecoraee_comun.db import ejecutar, get_db, siguiente_id, todos, transaccion, uno
-from ecoraee_comun.seguridad import EXTERNOS, OPERAN, puede_ver_evidencia, requiere
+from ecoraee_comun.seguridad import EXTERNOS, OPERAN, asignado_a_org, es_foto_publica, puede_ver_evidencia, requiere, usuario_actual
 
 # El administrador no opera (6.1), por eso no sube evidencias; sí puede consultarlas.
 SUBEN = ("OPE", "TEC", "COO", "REA", "BEN")
@@ -78,13 +78,30 @@ async def subir(archivo: UploadFile = File(...),
     return uno(cn, SQL_EVI + " WHERE ev.id_evidencia = ?", nuevo)
 
 
+def ve_el_equipo(cn, id_dispositivo: str, u: dict) -> bool:
+    """Misma regla que la ficha del equipo: GEN solo los que entregó, REA/BEN solo los asignados a su organización."""
+    if u["id_rol"] == "GEN":
+        return bool(uno(cn, """SELECT 1 AS x FROM dispositivo d JOIN lote l ON l.id_lote = d.id_lote
+                               JOIN solicitud s ON s.id_solicitud = l.id_solicitud
+                               WHERE d.id_dispositivo = ? AND s.id_usuario_generador = ?""", id_dispositivo, u["id_usuario"]))
+    if u["id_rol"] in EXTERNOS:
+        return bool(uno(cn, "SELECT 1 AS x FROM dispositivo d WHERE d.id_dispositivo = ? AND " + asignado_a_org(),
+                        id_dispositivo, u["id_organizacion"]))
+    return True
+
+
 @router.get("/{id}/archivo")
-def descargar(id: str, cn=Depends(get_db), u: dict = Depends(requiere(*OPERAN))):
+def descargar(id: str, cn=Depends(get_db), u: dict = Depends(usuario_actual)):
     ev = uno(cn, SQL_EVI + " WHERE ev.id_evidencia = ?", id)
     if not ev:
         raise HTTPException(404, "Evidencia no encontrada.")
-    if not puede_ver_evidencia(ev, u):
-        raise HTTPException(403, "RN-07: evidencia restringida.")
+    # La foto del equipo (Interno) la ve todo el que ve el equipo (recomendación del docente); el resto sigue RN-07.
+    foto = es_foto_publica(ev) and ve_el_equipo(cn, ev["id_dispositivo"], u)
+    if not foto:
+        if u["id_rol"] not in OPERAN:
+            raise HTTPException(403, "Su rol no tiene permiso para esta acción.")
+        if not puede_ver_evidencia(ev, u):
+            raise HTTPException(403, "RN-07: evidencia restringida.")
     if not almacen.tiene_archivo(ev["url_s3"]):
         raise HTTPException(404, "Esta evidencia es un dato de ejemplo y no tiene archivo cargado.")
     archivo = almacen.leer(ev["url_s3"])
