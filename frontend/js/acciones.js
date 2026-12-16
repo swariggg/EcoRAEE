@@ -1,6 +1,6 @@
 // Acciones del ciclo de vida que se usan desde varias pantallas.
-import { api, API_BASE, catalogo, limpiarCache, sesion } from "./api.js?v=20261215a";
-import { fmt, formulario, opciones, toast } from "./ui.js?v=20261215a";
+import { api, API_BASE, catalogo, limpiarCache, sesion } from "./api.js?v=20261216b";
+import { fmt, formulario, opciones, toast } from "./ui.js?v=20261216b";
 
 export async function evaluar(idDispositivo, alTerminar) {
   const [conds, clas, previas] = await Promise.all([catalogo("/api/catalogos/condiciones"), catalogo("/api/catalogos/clasificaciones"),
@@ -21,6 +21,9 @@ export async function evaluar(idDispositivo, alTerminar) {
       const r = await api.post("/api/evaluaciones", { ...d, id_dispositivo: idDispositivo });
       toast(`Evaluación ${r.id_evaluacion} guardada: ${r.nombre_clasificacion}.`);
       alTerminar?.();
+      // Enseguida se abre la subida de evidencia de esta evaluación (foto, informe o «Acta de borrado de datos», RN-09).
+      // Se puede cancelar y subirla después con el botón «Evidencia» de «Evaluaciones registradas».
+      setTimeout(() => subirEvidencia({ id_evaluacion: r.id_evaluacion }, alTerminar), 0);
     },
   });
 }
@@ -70,7 +73,8 @@ export function subirEvidencia(origen, alTerminar) {
   const [clave, id] = Object.entries(origen)[0];
   const nombre = { id_transferencia: "la transferencia", id_movimiento: "el movimiento", id_evaluacion: "la evaluación" }[clave];
   formulario({
-    titulo: "Subir evidencia", subtitulo: `Respalda ${nombre} ${id}.`, boton: "Subir",
+    titulo: "Subir evidencia", boton: "Subir",
+    subtitulo: `Respalda ${nombre} ${id}.` + (clave === "id_evaluacion" ? " Puede subir varias (foto, informe, acta), una a la vez; si no tiene el archivo ahora, pulse Cancelar." : ""),
     campos: [
       { n: "archivo", l: "Archivo", tipo: "file", req: true, accept: "image/jpeg,image/png,application/pdf", completo: true,
         info: "Foto (JPG o PNG) o acta en PDF, de hasta 5 MB. Se guarda en el almacenamiento privado y la base registra su huella SHA-256 para detectar cambios. Si es una foto, reemplaza el dibujo del equipo en su ficha." },

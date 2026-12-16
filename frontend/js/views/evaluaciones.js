@@ -1,7 +1,7 @@
-import { api, catalogo } from "../api.js?v=20261215a";
-import { evaluar, subirEvidencia } from "../acciones.js?v=20261215a";
-import { icono } from "../ilustraciones.js?v=20261215a";
-import { esc, estado, fmt, formulario, opciones, tabla, toast } from "../ui.js?v=20261215a";
+import { api, catalogo } from "../api.js?v=20261216b";
+import { evaluar, subirEvidencia } from "../acciones.js?v=20261216b";
+import { icono } from "../ilustraciones.js?v=20261216b";
+import { esc, estado, fmt, formulario, opciones, tabla, toast } from "../ui.js?v=20261216b";
 
 export async function render(v, ctx) {
   const esTec = ctx.rol === "TEC";
@@ -22,7 +22,7 @@ export async function render(v, ctx) {
         { t: "Diagnóstico", v: (x) => `${esc(x.diagnostico)}<div class="small muted">${esc(x.tecnico)}</div>` },
         { t: "Equipo hoy", v: (x) => estado(x.estado_actual) }],
         { acciones: (x) => esTec ? `${x.estado_actual === "Evaluado" ? `<button class="btn suave chico" data-editar="${esc(x.id_evaluacion)}">${icono("editar")}Corregir</button>` : ""}
-          <button class="btn suave chico" data-evi="${esc(x.id_evaluacion)}">${icono("subir")}Foto</button>` : "" })}</div>`;
+          <button class="btn suave chico" data-evi="${esc(x.id_evaluacion)}">${icono("subir")}Evidencia</button>` : "" })}</div>`;
   v.querySelectorAll("[data-evaluar]").forEach((b) => b.addEventListener("click", () => evaluar(b.dataset.evaluar, ctx.refrescar)));
   v.querySelectorAll("[data-evi]").forEach((b) => b.addEventListener("click", () => subirEvidencia({ id_evaluacion: b.dataset.evi }, ctx.refrescar)));
   v.querySelectorAll("[data-editar]").forEach((b) => b.addEventListener("click", async () => {

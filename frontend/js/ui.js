@@ -1,7 +1,7 @@
 // Utilidades de interfaz: escapar texto, formatos, insignias, tablas, modales con
 // formularios validados, confirmaciones y notificaciones.
-import { ErrorApi } from "./api.js?v=20261215a";
-import { icono, VACIO } from "./ilustraciones.js?v=20261215a";
+import { ErrorApi } from "./api.js?v=20261216b";
+import { icono, VACIO } from "./ilustraciones.js?v=20261216b";
 
 // Icono (i) con el texto explicativo en un globo flotante (se crea en el body, así ninguna banda lo recorta).
 export const ayuda = (texto, clase = "") => `<span class="info ${clase}" tabindex="0" role="button" aria-label="Información" data-info="${String(texto ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]))}">${icono("info")}</span>`;

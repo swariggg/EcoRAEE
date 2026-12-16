@@ -1,10 +1,10 @@
 // Inicio: portada con carrusel de fondo, cifras del rol que se animan al verse, accesos rápidos y actividad reciente.
-import { api } from "../api.js?v=20261215a";
-import { icono } from "../ilustraciones.js?v=20261215a";
-import { esc, estado, fmt, tabla } from "../ui.js?v=20261215a";
-import { activarPortada, portadaHtml } from "../historia.js?v=20261215a";
-import { activarTooltips, revelar } from "../graficas.js?v=20261215a";
-import { activarDashboards, cargarAdmin, dashboardsHtml } from "./panel_admin.js?v=20261215a";
+import { api } from "../api.js?v=20261216b";
+import { icono } from "../ilustraciones.js?v=20261216b";
+import { esc, estado, fmt, tabla } from "../ui.js?v=20261216b";
+import { activarPortada, portadaHtml } from "../historia.js?v=20261216b";
+import { activarTooltips, revelar } from "../graficas.js?v=20261216b";
+import { activarDashboards, cargarAdmin, dashboardsHtml } from "./panel_admin.js?v=20261216b";
 
 // Botones de la portada según lo que cada rol hace más seguido.
 const PORTADA = {

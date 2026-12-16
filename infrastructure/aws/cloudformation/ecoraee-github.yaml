@@ -1,0 +1,105 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Description: >-
+  EcoRAEE - CI/CD. Rol que GitHub Actions asume con OIDC (sin claves guardadas en GitHub) para publicar
+  las imágenes en ECR, reiniciar los servicios de ECS y subir el frontend. Solo lo puede usar la rama main
+  del repositorio indicado. Desplegar en us-east-1, después de la pila "ecoraee".
+
+Parameters:
+  Repositorio:
+    Type: String
+    Default: swariggg/ecoraee
+    Description: Repositorio de GitHub (dueño/nombre) que puede usar el rol.
+  Rama:
+    Type: String
+    Default: main
+    Description: Única rama que puede desplegar.
+  CrearProveedorOIDC:
+    Type: String
+    AllowedValues: ["true", "false"]
+    Default: "true"
+    Description: "false si la cuenta ya tiene el proveedor token.actions.githubusercontent.com (IAM > Identity providers)."
+
+Conditions:
+  CrearProveedor: !Equals [!Ref CrearProveedorOIDC, "true"]
+
+Resources:
+  # Proveedor de identidad: AWS confía en los tokens que firma GitHub Actions. Uno por cuenta.
+  ProveedorGitHub:
+    Type: AWS::IAM::OIDCProvider
+    Condition: CrearProveedor
+    Properties:
+      Url: https://token.actions.githubusercontent.com
+      ClientIdList: [sts.amazonaws.com]
+      ThumbprintList: [6938fd4d98bab03faadb97b34396831e3780aea1]
+      Tags: [{ Key: Project, Value: EcoRAEE }]
+
+  # Política administrada por el cliente, con mínimo privilegio: solo los 5 repositorios de ECR,
+  # los servicios del clúster "ecoraee", el bucket del frontend y la invalidación de CloudFront.
+  PoliticaDespliegue:
+    Type: AWS::IAM::ManagedPolicy
+    Properties:
+      ManagedPolicyName: EcoRAEE-CICD-Despliegue
+      Description: GitHub Actions publica imágenes en ECR, reinicia servicios de ECS y sube el frontend.
+      PolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Sid: IniciarSesionEnECR            # esta acción no admite recurso concreto
+            Effect: Allow
+            Action: ecr:GetAuthorizationToken
+            Resource: "*"
+          - Sid: SubirImagenes
+            Effect: Allow
+            Action:
+              - ecr:BatchCheckLayerAvailability
+              - ecr:BatchGetImage
+              - ecr:GetDownloadUrlForLayer
+              - ecr:InitiateLayerUpload
+              - ecr:UploadLayerPart
+              - ecr:CompleteLayerUpload
+              - ecr:PutImage
+            Resource: !Sub arn:aws:ecr:${AWS::Region}:${AWS::AccountId}:repository/ecoraee-*
+          - Sid: ReiniciarServicios
+            Effect: Allow
+            Action: [ecs:UpdateService, ecs:DescribeServices]
+            Resource: !Sub arn:aws:ecs:${AWS::Region}:${AWS::AccountId}:service/ecoraee/*
+          - Sid: SubirFrontend
+            Effect: Allow
+            Action: [s3:ListBucket]
+            Resource: !Sub arn:aws:s3:::ecoraee-frontend-${AWS::AccountId}
+          - Sid: SubirFrontendObjetos
+            Effect: Allow
+            Action: [s3:PutObject, s3:DeleteObject]
+            Resource: !Sub arn:aws:s3:::ecoraee-frontend-${AWS::AccountId}/*
+          - Sid: LeerSalidasDeLaPila         # para encontrar la distribución de CloudFront
+            Effect: Allow
+            Action: cloudformation:DescribeStacks
+            Resource: !Sub arn:aws:cloudformation:${AWS::Region}:${AWS::AccountId}:stack/ecoraee/*
+          - Sid: RefrescarCloudFront
+            Effect: Allow
+            Action: cloudfront:CreateInvalidation
+            Resource: !Sub arn:aws:cloudfront::${AWS::AccountId}:distribution/*
+
+  RolGitHub:
+    Type: AWS::IAM::Role
+    Properties:
+      RoleName: ecoraee-github-despliegue
+      Description: Lo asume GitHub Actions (OIDC) al hacer push a main. Sin claves de acceso.
+      MaxSessionDuration: 3600
+      ManagedPolicyArns: [!Ref PoliticaDespliegue]
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal:
+              Federated: !Sub arn:aws:iam::${AWS::AccountId}:oidc-provider/token.actions.githubusercontent.com
+            Action: sts:AssumeRoleWithWebIdentity
+            Condition:
+              StringEquals:
+                token.actions.githubusercontent.com:aud: sts.amazonaws.com
+                token.actions.githubusercontent.com:sub: !Sub repo:${Repositorio}:ref:refs/heads/${Rama}
+      Tags: [{ Key: Project, Value: EcoRAEE }]
+
+Outputs:
+  RolArn:
+    Description: Copiar este valor a GitHub > Settings > Secrets and variables > Actions > Variables, con el nombre AWS_ROLE_ARN.
+    Value: !GetAtt RolGitHub.Arn
