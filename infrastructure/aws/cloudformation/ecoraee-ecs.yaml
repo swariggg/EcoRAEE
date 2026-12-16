@@ -1,8 +1,8 @@
 AWSTemplateFormatVersion: "2010-09-09"
 Description: >-
-  EcoRAEE Cloud - arquitectura final en AWS. VPC en 2 zonas (4 subredes, un NAT); ALB con reglas por ruta hacia 4 microservicios
+  EcoRAEE Cloud - arquitectura final en AWS. VPC en 2 zonas (4 subredes, un NAT por zona); ALB con reglas por ruta hacia 4 microservicios
   (identidad, operacion, evidencias, analitica) que corren en Amazon ECS sobre EC2 (Auto Scaling + capacity provider);
-  servicio de eventos (SNS -> SQS -> Node.js -> SNS); RDS PostgreSQL; imagenes en ECR; frontend en S3 detras de CloudFront
+  servicio de eventos (SNS -> SQS -> Node.js -> SNS); RDS PostgreSQL Multi-AZ; imagenes en ECR; frontend en S3 detras de CloudFront
   (y /api/* al ALB); bucket de evidencias con KMS, clases de almacenamiento y replicacion a otra region; CloudTrail;
   secretos por servicio en Secrets Manager; grupos y politicas IAM; logs, alarmas, panel de CloudWatch y presupuesto.
   Al crear la pila marque CAPABILITY_NAMED_IAM. Primera vez: DesiredTasks=0, subir las imagenes a ECR y actualizar con DesiredTasks=1.
@@ -13,9 +13,9 @@ Metadata:
       - Label: { default: "Servicios (ECS)" }
         Parameters: [ClusterInstanceType, MinSize, DesiredCapacity, MaxSize, DesiredTasks, ImageTag]
       - Label: { default: "Base de datos" }
-        Parameters: [DbInstanceClass, EncryptDatabase, BackupRetentionDays]
+        Parameters: [DbInstanceClass, DbMultiAZ, EncryptDatabase, BackupRetentionDays]
       - Label: { default: "Red y replicacion" }
-        Parameters: [CloudFrontPrefixListId, ReplicaBucketArn, ReplicaKmsKeyArn]
+        Parameters: [NatPorZona, CloudFrontPrefixListId, ReplicaBucketArn, ReplicaKmsKeyArn]
       - Label: { default: "Avisos y costos" }
         Parameters: [AvisosEmail, BudgetEmail, MonthlyBudgetUSD]
 
@@ -52,6 +52,11 @@ Parameters:
     Type: String
     Default: db.t3.micro
     AllowedValues: [db.t3.micro, db.t3.small]
+  DbMultiAZ:
+    Type: String
+    Default: "true"
+    AllowedValues: ["true", "false"]
+    Description: Base en dos zonas (Multi-AZ). AWS mantiene una copia en espera en la zona B y cambia a ella sola si cae la zona A. Cuesta cerca del doble de RDS.
   EncryptDatabase:
     Type: String
     Default: "true"
@@ -63,6 +68,11 @@ Parameters:
     MinValue: 0
     MaxValue: 35
     Description: Dias de copias automaticas de RDS. El plan gratuito de AWS solo permite 1.
+  NatPorZona:
+    Type: String
+    Default: "true"
+    AllowedValues: ["true", "false"]
+    Description: Un NAT Gateway por zona (A y B). Si cae una zona, la otra sigue saliendo a internet. Cada NAT cuesta cerca de 1 USD por dia.
   CloudFrontPrefixListId:
     Type: String
     Default: ""
@@ -98,6 +108,8 @@ Conditions:
   TareasActivas: !Not [!Equals [!Ref DesiredTasks, 0]]
   ConPresupuesto: !Not [!Equals [!Ref BudgetEmail, ""]]
   CifrarBase: !Equals [!Ref EncryptDatabase, "true"]
+  BaseMultiAZ: !Equals [!Ref DbMultiAZ, "true"]
+  DosNat: !Equals [!Ref NatPorZona, "true"]
   ConAvisos: !Not [!Equals [!Ref AvisosEmail, ""]]
   SoloCloudFront: !Not [!Equals [!Ref CloudFrontPrefixListId, ""]]
   AbiertoAInternet: !Equals [!Ref CloudFrontPrefixListId, ""]
@@ -186,7 +198,8 @@ Resources:
     Type: AWS::EC2::SubnetRouteTableAssociation
     Properties: { SubnetId: !Ref PublicSubnetB, RouteTableId: !Ref PublicRouteTableB }
 
-  # Un solo NAT Gateway (en la publica A) para ahorrar: las 2 subredes privadas salen por el.
+  # Un NAT Gateway por zona (NatPorZona=true): cada subred privada sale por el NAT de su zona.
+  # Con NatPorZona=false queda un solo NAT (zona A) para ahorrar y la subred B tambien sale por el.
   NatEipA:
     Type: AWS::EC2::EIP
     DependsOn: IgwAttachment
@@ -199,6 +212,20 @@ Resources:
       AllocationId: !GetAtt NatEipA.AllocationId
       SubnetId: !Ref PublicSubnetA
       Tags: [{ Key: Name, Value: ecoraee-nat-a }, { Key: Project, Value: EcoRAEE }]
+  NatEipB:
+    Type: AWS::EC2::EIP
+    Condition: DosNat
+    DependsOn: IgwAttachment
+    Properties:
+      Domain: vpc
+      Tags: [{ Key: Name, Value: ecoraee-nat-b }, { Key: Project, Value: EcoRAEE }]
+  NatGatewayB:
+    Type: AWS::EC2::NatGateway
+    Condition: DosNat
+    Properties:
+      AllocationId: !GetAtt NatEipB.AllocationId
+      SubnetId: !Ref PublicSubnetB
+      Tags: [{ Key: Name, Value: ecoraee-nat-b }, { Key: Project, Value: EcoRAEE }]
 
   AppRouteTableA:
     Type: AWS::EC2::RouteTable
@@ -224,7 +251,7 @@ Resources:
     Properties:
       RouteTableId: !Ref AppRouteTableB
       DestinationCidrBlock: 0.0.0.0/0
-      NatGatewayId: !Ref NatGatewayA
+      NatGatewayId: !If [DosNat, !Ref NatGatewayB, !Ref NatGatewayA]
   AppSubnetBRoutes:
     Type: AWS::EC2::SubnetRouteTableAssociation
     Properties: { SubnetId: !Ref AppSubnetB, RouteTableId: !Ref AppRouteTableB }
@@ -392,7 +419,7 @@ Resources:
   DbSubnetGroup:
     Type: AWS::RDS::DBSubnetGroup
     Properties:
-      DBSubnetGroupDescription: Las 2 subredes privadas (RDS exige 2 zonas; la base vive en la zona A)
+      DBSubnetGroupDescription: Las 2 subredes privadas (principal en una zona y copia en espera en la otra si DbMultiAZ=true)
       SubnetIds: [!Ref AppSubnetA, !Ref AppSubnetB]
       Tags: [{ Key: Project, Value: EcoRAEE }]
   Database:
@@ -409,8 +436,8 @@ Resources:
       StorageType: gp3
       StorageEncrypted: !If [CifrarBase, true, false]
       KmsKeyId: !If [CifrarBase, !Ref ProjectKey, !Ref AWS::NoValue]
-      MultiAZ: false
-      AvailabilityZone: !Select [0, !GetAZs ""]
+      MultiAZ: !If [BaseMultiAZ, true, false]
+      AvailabilityZone: !If [BaseMultiAZ, !Ref AWS::NoValue, !Select [0, !GetAZs ""]]
       PubliclyAccessible: false
       DBSubnetGroupName: !Ref DbSubnetGroup
       VPCSecurityGroups: [!Ref DbSecurityGroup]
@@ -456,6 +483,9 @@ Resources:
             Transitions:
               - { StorageClass: STANDARD_IA, TransitionInDays: 30 }
               - { StorageClass: GLACIER_IR, TransitionInDays: 90 }
+            # Plazo de conservación (aviso de privacidad, riesgo R-IN-04): 5 años y luego se borran.
+            # Glacier solo abarata el guardado; el borrado a los 5 años lo hace ExpirationInDays.
+            ExpirationInDays: 1825
             NoncurrentVersionExpiration: { NoncurrentDays: 365 }
             AbortIncompleteMultipartUpload: { DaysAfterInitiation: 7 }
       ReplicationConfiguration: !If
@@ -627,6 +657,10 @@ Resources:
           Compress: true
           CachePolicyId: 658327ea-f89d-4fab-a63d-7e88639e58f6          # Managed-CachingOptimized
           ResponseHeadersPolicyId: 67f7725c-6f97-4210-82d7-5512b31e9d03 # Managed-SecurityHeadersPolicy
+          # Página "Estás perdido" solo para la interfaz: /api/* no pasa por esta función y sus 403/404 siguen siendo JSON.
+          FunctionAssociations:
+            - EventType: viewer-request
+              FunctionARN: !GetAtt PaginaErrorFunction.FunctionMetadata.FunctionARN
         CacheBehaviors:
           - PathPattern: /api/*
             TargetOriginId: api-alb
@@ -635,6 +669,25 @@ Resources:
             CachePolicyId: 4135ea2d-6df8-44a3-9df3-4b5a84be39ad          # Managed-CachingDisabled
             OriginRequestPolicyId: b689b0a8-53d0-40ab-baf2-68738e2966ac  # Managed-AllViewerExceptHostHeader
       Tags: [{ Key: Project, Value: EcoRAEE }]
+  # Una página de error de CloudFront (CustomErrorResponses) vale para TODA la distribución y taparía los 403/404 de la API.
+  # Esta función corre solo en el comportamiento por defecto (S3): una ruta que no es de la interfaz se cambia por /error.html.
+  PaginaErrorFunction:
+    Type: AWS::CloudFront::Function
+    Properties:
+      Name: ecoraee-pagina-error
+      AutoPublish: true
+      FunctionConfig:
+        Comment: EcoRAEE - rutas desconocidas de la interfaz muestran error.html
+        Runtime: cloudfront-js-2.0
+      FunctionCode: |
+        var PAGINAS = ['/', '/index.html', '/login.html', '/privacidad.html', '/error.html'];
+        var CARPETAS = ['/css/', '/js/', '/assets/'];
+        function handler(event) {
+          var r = event.request;
+          var conocida = PAGINAS.indexOf(r.uri) !== -1 || CARPETAS.some(function (c) { return r.uri.indexOf(c) === 0; });
+          if (!conocida) { r.uri = '/error.html'; }
+          return r;
+        }
   FrontendBucketPolicy:
     Type: AWS::S3::BucketPolicy
     Properties:

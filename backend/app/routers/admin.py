@@ -99,6 +99,12 @@ FROM destino de JOIN tipo_destino td ON td.id_tipo_destino = de.id_tipo_destino
 LEFT JOIN organizacion o ON o.id_organizacion = de.id_organizacion"""
 
 
+def _exigir_licencia(d: Destino) -> None:
+    """RN-10: un gestor de reciclaje o un sitio de disposición final se registra con su licencia ambiental."""
+    if d.id_tipo_destino in ("TD-GES", "TD-DIS") and not (d.certificacion_ambiental or "").strip():
+        raise HTTPException(422, "RN-10: un gestor de reciclaje o un sitio de disposición final necesita su licencia ambiental.")
+
+
 @router.get("/destinos")
 def listar_destinos(cn=Depends(get_db), _: dict = Depends(requiere("ADM", "COO"))):
     return todos(cn, SQL_DESTINOS + " ORDER BY de.nombre_entidad")
@@ -106,6 +112,7 @@ def listar_destinos(cn=Depends(get_db), _: dict = Depends(requiere("ADM", "COO")
 
 @router.post("/destinos", status_code=201)
 def crear_destino(d: Destino, cn=Depends(get_db), _: dict = Depends(requiere("ADM"))):
+    _exigir_licencia(d)
     nuevo = siguiente_id(cn, "destino", "id_destino", "D-")
     ejecutar(cn, """INSERT INTO destino (id_destino, id_tipo_destino, id_organizacion, nombre_entidad,
                     ruc_identificacion, certificacion_ambiental) VALUES (?, ?, ?, ?, ?, ?)""",
@@ -116,6 +123,7 @@ def crear_destino(d: Destino, cn=Depends(get_db), _: dict = Depends(requiere("AD
 
 @router.put("/destinos/{id}")
 def actualizar_destino(id: str, d: Destino, cn=Depends(get_db), _: dict = Depends(requiere("ADM"))):
+    _exigir_licencia(d)
     n = ejecutar(cn, """UPDATE destino SET id_tipo_destino = ?, id_organizacion = ?, nombre_entidad = ?,
                         ruc_identificacion = ?, certificacion_ambiental = ? WHERE id_destino = ?""",
                  d.id_tipo_destino, d.id_organizacion or None, d.nombre_entidad.strip(), d.ruc_identificacion,

@@ -46,7 +46,7 @@ def exportar(cn):
 if __name__ == "__main__":
     with conectar() as cn:
         rutas = exportar(cn)
-    rutas.insert(0, CARPETA / "dataset" / "red_pequena.csv")
+    rutas.insert(0, CARPETA / "dataset" / "red a mano.csv")
     texto = "\n\n".join(informe(r.stem, leer_red(r)) for r in rutas)
     (CARPETA / "resultados" / "resultados.txt").write_text(texto + "\n", encoding="utf-8")
     print(texto)

@@ -1,8 +1,8 @@
-import { api, catalogo } from "../api.js?v=20261214a";
-import { archivoEvidencia, asignarDestino, evaluar, mover, subirEvidencia, verEvidencia } from "../acciones.js?v=20261214a";
-import { icono, iconoCategoria } from "../ilustraciones.js?v=20261214a";
-import { confirmar, esc, estado, fmt, formulario, mostrarError, tabla, toast, vacio } from "../ui.js?v=20261214a";
-import { CAMPOS_DISP, enlazarMarcas, enlazarPeso, unidadesPeso } from "./solicitudes.js?v=20261214a";
+import { api, catalogo } from "../api.js?v=20261216b";
+import { archivoEvidencia, asignarDestino, evaluar, mover, subirEvidencia, verEvidencia } from "../acciones.js?v=20261216b";
+import { icono, iconoCategoria } from "../ilustraciones.js?v=20261216b";
+import { confirmar, esc, estado, fmt, formulario, mostrarError, tabla, toast, vacio } from "../ui.js?v=20261216b";
+import { CAMPOS_DISP, enlazarMarcas, enlazarPeso, unidadesPeso } from "./solicitudes.js?v=20261216b";
 
 const ESTADOS = ["Registrado", "Recolectado", "Evaluado", "Reacondicionamiento", "Asignado", "Reciclaje", "Valorizado", "Disposicion", "Cerrado"];
 const POR_PAGINA = 120;
@@ -85,8 +85,7 @@ function ponerFotos(raiz) {
 const TONO = { Reutilizable: "c1", Reparable: "c1", Reciclable: "c2", "No recuperable": "c3" };
 function tarjetas(filas) {
   if (!filas.length) return vacio("No hay equipos con estos filtros.");
-  return `<div class="rejilla-disp escalon">${filas.map((d, i) => `<a class="disp" href="#/dispositivos/${encodeURIComponent(d.id_dispositivo)}" style="--i:${i}"
-      aria-label="${esc(`${d.id_dispositivo}, ${d.nombre_categoria}, ${d.estado_actual}`)}">
+  return `<div class="rejilla-disp escalon">${filas.map((d, i) => `<a class="disp" href="#/dispositivos/${encodeURIComponent(d.id_dispositivo)}" style="--i:${i}">
       <div class="arte ${TONO[d.clasificacion] || "c1"}"${d.foto_evidencia ? ` data-foto="${esc(d.foto_evidencia)}" data-alt="${esc(`Foto de ${d.nombre_categoria} ${d.id_dispositivo}`)}"` : ""}>${iconoCategoria(d.nombre_categoria)}${estado(d.estado_actual)}</div>
       <div class="cuerpo">
         <div class="cod"><b>${esc(d.id_dispositivo)}</b><span class="mono">${esc(d.codigo_qr || "")}</span></div>

@@ -1,0 +1,195 @@
+# CI/CD de EcoRAEE Cloud.
+# Cada push a main: 1) corre las pruebas con una base SQL Server de prueba, 2) construye y sube a ECR
+# solo las imágenes de los servicios que cambiaron, 3) ECS los reemplaza sin cortar el servicio, 4) si cambió
+# frontend/, lo sube a S3 y refresca CloudFront. Si una prueba falla, no se despliega nada.
+# AWS se usa con el rol ecoraee-github-despliegue (OIDC, sin claves): ver infrastructure/aws/cloudformation/ecoraee-github.yaml.
+# También se puede lanzar a mano (Actions > CI/CD EcoRAEE > Run workflow), y entonces despliega todo.
+name: CI/CD EcoRAEE
+
+on:
+  push:
+    branches: [main]
+    paths-ignore: ["docs/**", "evidence/**", "database/entregas/**", "innovation/**", "math/**", "**/*.md", "**/*.drawio"]
+  workflow_dispatch:
+
+concurrency:                 # dos push seguidos: el segundo espera, no se pisan
+  group: despliegue-main
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+env:
+  AWS_REGION: us-east-1
+  CLUSTER: ecoraee
+
+jobs:
+  pruebas:
+    name: Pruebas
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    services:
+      sqlserver:              # base de prueba que solo vive durante este trabajo
+        image: mcr.microsoft.com/mssql/server:2022-latest
+        env:
+          ACCEPT_EULA: "Y"
+          MSSQL_PID: Express
+          MSSQL_SA_PASSWORD: Prueba_CI_2026!
+        ports: ["1433:1433"]
+    env:
+      DB_ENGINE: sqlserver
+      DB_SERVER: localhost
+      DB_TRUSTED: "no"
+      DB_USER: sa
+      DB_PASSWORD: Prueba_CI_2026!
+      JWT_SECRET: clave-solo-para-las-pruebas-de-ci-0123456789
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Instalar el driver ODBC 18 y sqlcmd
+        run: |
+          if ! dpkg -s msodbcsql18 >/dev/null 2>&1 || [ ! -x /opt/mssql-tools18/bin/sqlcmd ]; then
+            curl -sSL -o /tmp/ms.deb https://packages.microsoft.com/config/ubuntu/24.04/packages-microsoft-prod.deb
+            sudo dpkg -i /tmp/ms.deb
+            sudo apt-get update -q
+            sudo ACCEPT_EULA=Y apt-get install -y -q msodbcsql18 mssql-tools18 unixodbc-dev
+          fi
+          echo "/opt/mssql-tools18/bin" >> "$GITHUB_PATH"
+
+      - name: Cargar la base (01_DDL, 02_DML, 12_usuarios_demo)
+        run: |
+          for i in $(seq 1 30); do
+            sqlcmd -S localhost -U sa -P "$DB_PASSWORD" -C -Q "SELECT 1" >/dev/null 2>&1 && break
+            echo "Esperando a SQL Server..."; sleep 3
+          done
+          for f in 01_DDL 02_DML 12_usuarios_demo; do
+            echo "== $f"
+            sqlcmd -S localhost -U sa -P "$DB_PASSWORD" -C -I -f 65001 -b -i "database/$f.sql" > /dev/null
+          done
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: backend/requirements.txt
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Instalar dependencias
+        run: |
+          cd backend && pip install -r requirements.txt
+          cd ../servicios/evidencias && npm ci
+          cd ../eventos && npm ci
+
+      - name: Pruebas de Python (API, matriz de acceso, contratos, caché)
+        working-directory: backend
+        run: python -m pytest -q
+
+      - name: Pruebas de Node (evidencias y eventos)
+        run: |
+          cd servicios/evidencias && npm test
+          cd ../eventos && npm test
+
+  cambios:
+    name: Qué cambió
+    needs: pruebas
+    runs-on: ubuntu-24.04
+    outputs:
+      servicios: ${{ steps.calcular.outputs.servicios }}
+      frontend: ${{ steps.calcular.outputs.frontend }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - id: calcular
+        env:
+          ANTES: ${{ github.event.before }}
+          EVENTO: ${{ github.event_name }}
+        run: |
+          todos='["identidad","operacion","evidencias","analitica","eventos"]'
+          if [ "$EVENTO" != "push" ] || [ -z "$ANTES" ] || ! git cat-file -e "$ANTES" 2>/dev/null; then
+            echo "servicios=$todos" >> "$GITHUB_OUTPUT"; echo "frontend=true" >> "$GITHUB_OUTPUT"; exit 0
+          fi
+          archivos=$(git diff --name-only "$ANTES" "$GITHUB_SHA")
+          echo "$archivos"
+          lista=""
+          agregar() { lista="$lista\"$1\","; }
+          comun=$(echo "$archivos" | grep -E '^(backend/app/|backend/requirements\.txt|librerias/|Dockerfile)' || true)
+          for s in identidad operacion analitica; do
+            if [ -n "$comun" ] || echo "$archivos" | grep -q "^servicios/$s/"; then agregar "$s"; fi
+          done
+          for s in evidencias eventos; do
+            if echo "$archivos" | grep -q "^servicios/$s/"; then agregar "$s"; fi
+          done
+          echo "servicios=[${lista%,}]" >> "$GITHUB_OUTPUT"
+          if echo "$archivos" | grep -q '^frontend/'; then echo "frontend=true" >> "$GITHUB_OUTPUT"; else echo "frontend=false" >> "$GITHUB_OUTPUT"; fi
+
+  servicios:
+    name: Desplegar ${{ matrix.servicio }}
+    needs: cambios
+    if: needs.cambios.outputs.servicios != '[]'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      id-token: write        # para pedir el token OIDC con el que se asume el rol
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        servicio: ${{ fromJSON(needs.cambios.outputs.servicios) }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      - id: ecr
+        uses: aws-actions/amazon-ecr-login@v2
+
+      - name: Construir y subir la imagen
+        env:
+          REGISTRO: ${{ steps.ecr.outputs.registry }}
+          S: ${{ matrix.servicio }}
+        run: |
+          imagen="$REGISTRO/ecoraee-$S"
+          if [ -f "servicios/$S/package.json" ]; then
+            docker build -t "$imagen:latest" -t "$imagen:$GITHUB_SHA" "servicios/$S"          # Node.js: contexto en su carpeta
+          else
+            docker build -f "servicios/$S/Dockerfile" -t "$imagen:latest" -t "$imagen:$GITHUB_SHA" .   # Python: contexto en la raíz
+          fi
+          docker push "$imagen:$GITHUB_SHA"
+          docker push "$imagen:latest"
+
+      - name: Reiniciar el servicio en ECS y esperar a que quede estable
+        env:
+          S: ${{ matrix.servicio }}
+        run: |
+          case "$S" in analitica|eventos) nombre="ecoraee-$S-fg" ;; *) nombre="ecoraee-$S" ;; esac
+          aws ecs update-service --cluster "$CLUSTER" --service "$nombre" --force-new-deployment --query "service.serviceName" --output text
+          aws ecs wait services-stable --cluster "$CLUSTER" --services "$nombre"
+          echo "$nombre quedó estable con la imagen $GITHUB_SHA"
+
+  frontend:
+    name: Desplegar frontend
+    needs: cambios
+    if: needs.cambios.outputs.frontend == 'true'
+    runs-on: ubuntu-24.04
+    permissions:
+      id-token: write
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+      - name: Subir a S3 y refrescar CloudFront
+        run: |
+          cuenta=$(aws sts get-caller-identity --query Account --output text)
+          aws s3 sync frontend "s3://ecoraee-frontend-$cuenta" --delete
+          dist=$(aws cloudformation describe-stacks --stack-name ecoraee --query "Stacks[0].Outputs[?OutputKey=='DistributionId'].OutputValue" --output text)
+          aws cloudfront create-invalidation --distribution-id "$dist" --paths "/*" --query "Invalidation.Status" --output text

@@ -1,7 +1,7 @@
 // Aplicación de una sola página: menú por rol, barra superior y rutas (#/ruta/id).
-import { api, cerrarSesion, sesion } from "./api.js?v=20261214a";
-import { icono, LOGO, NOMBRE } from "./ilustraciones.js?v=20261214a";
-import { ayuda, esc, esqueleto, fmt, mostrarError } from "./ui.js?v=20261214a";
+import { api, cerrarSesion, sesion } from "./api.js?v=20261216b";
+import { icono, LOGO, NOMBRE } from "./ilustraciones.js?v=20261216b";
+import { ayuda, esc, esqueleto, fmt, mostrarError } from "./ui.js?v=20261216b";
 
 const s = sesion();
 if (!s?.token) location.href = "login.html";
@@ -28,21 +28,21 @@ const MENU = [
   ["auditoria", "Auditoría", "auditoria", ["ADM"], "Administración"],
 ];
 const VISTAS = {
-  panel: () => import("./views/panel.js?v=20261214a"),
-  solicitudes: () => import("./views/solicitudes.js?v=20261214a"),
-  dispositivos: () => import("./views/dispositivos.js?v=20261214a"),
-  evaluaciones: () => import("./views/evaluaciones.js?v=20261214a"),
-  movimientos: () => import("./views/movimientos.js?v=20261214a"),
-  transferencias: () => import("./views/transferencias.js?v=20261214a"),
-  evidencias: () => import("./views/evidencias.js?v=20261214a"),
-  indicadores: () => import("./views/indicadores.js?v=20261214a"),
-  red: () => import("./views/red.js?v=20261214a"),
-  centros: () => import("./views/centros.js?v=20261214a"),
-  destinos: () => import("./views/destinos.js?v=20261214a"),
-  catalogos: () => import("./views/catalogos.js?v=20261214a"),
-  usuarios: () => import("./views/usuarios.js?v=20261214a"),
-  auditoria: () => import("./views/auditoria.js?v=20261214a"),
-  alertas: () => import("./views/alertas.js?v=20261214a"),
+  panel: () => import("./views/panel.js?v=20261216b"),
+  solicitudes: () => import("./views/solicitudes.js?v=20261216b"),
+  dispositivos: () => import("./views/dispositivos.js?v=20261216b"),
+  evaluaciones: () => import("./views/evaluaciones.js?v=20261216b"),
+  movimientos: () => import("./views/movimientos.js?v=20261216b"),
+  transferencias: () => import("./views/transferencias.js?v=20261216b"),
+  evidencias: () => import("./views/evidencias.js?v=20261216b"),
+  indicadores: () => import("./views/indicadores.js?v=20261216b"),
+  red: () => import("./views/red.js?v=20261216b"),
+  centros: () => import("./views/centros.js?v=20261216b"),
+  destinos: () => import("./views/destinos.js?v=20261216b"),
+  catalogos: () => import("./views/catalogos.js?v=20261216b"),
+  usuarios: () => import("./views/usuarios.js?v=20261216b"),
+  auditoria: () => import("./views/auditoria.js?v=20261216b"),
+  alertas: () => import("./views/alertas.js?v=20261216b"),
 };
 const puede = (roles) => !roles || roles.includes(rol);
 
@@ -151,7 +151,11 @@ export async function refrescarContadores() {
     poner("movimientos", p.movimientos_abiertos);
     poner("transferencias", p.transferencias_abiertas);
     const a = document.getElementById("n-alertas");
-    if (a) { a.textContent = p.alertas_abiertas; a.hidden = !p.alertas_abiertas; }
+    if (a) {
+      a.textContent = p.alertas_abiertas; a.hidden = !p.alertas_abiertas;
+      // El nombre que lee el lector de pantalla incluye el número visible (WCAG 2.5.3)
+      a.parentElement.setAttribute("aria-label", p.alertas_abiertas ? `${p.alertas_abiertas} alertas abiertas` : "Alertas");
+    }
   } catch { /* el panel mostrará el error */ }
 }
 

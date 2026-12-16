@@ -1,0 +1,46 @@
+CP-14 (1/2) - RDS ecoraee-postgres en Multi-AZ (principal en una zona, copia en espera sincronica en la otra)
+Cuenta 003399066603 - us-east-1 - usuario IAM ecoraee-deploy
+Tomado: 2026-12-15T15:24:25Z
+Antes del cambio: snapshot manual ecoraee-antes-multiaz-20261215-1005 (MultiAZ=False, us-east-1a).
+
+$ aws rds describe-db-instances --db-instance-identifier ecoraee-postgres
+{
+    "Instancia": "ecoraee-postgres",
+    "Estado": "available",
+    "MultiAZ": true,
+    "AvailabilityZone": "us-east-1a",
+    "SecondaryAvailabilityZone": null,
+    "Clase": "db.t3.micro",
+    "Motor": "postgres",
+    "Version": "16.13",
+    "Publica": false,
+    "Cifrada": true,
+    "SubnetGroup": "ecoraee-dbsubnetgroup-p6iem2xdx31g",
+    "Pendiente": {}
+}
+
+$ aws rds describe-db-snapshots --db-snapshot-identifier ecoraee-antes-multiaz-20261215-1005
+{
+    "Snapshot": "ecoraee-antes-multiaz-20261215-1005",
+    "Estado": "available",
+    "Creado": "2026-12-15T15:05:43.427000+00:00",
+    "Tipo": "manual"
+}
+
+$ aws rds describe-events --source-identifier ecoraee-postgres --source-type db-instance --duration 60
+2026-12-15T15:05:40.810000+00:00	Backing up DB instance
+2026-12-15T15:10:13.612000+00:00	Finished DB Instance backup
+2026-12-15T15:15:34.478000+00:00	Applying modification to convert to a Multi-AZ DB Instance
+2026-12-15T15:22:59.379000+00:00	Finished applying modification to convert to a Multi-AZ DB Instance
+
+--- Relectura 2026-12-15T15:26:02Z (la zona secundaria aparece unos minutos despues de terminar la conversion) ---
+{
+    "Estado": "available",
+    "MultiAZ": true,
+    "AvailabilityZone": "us-east-1a",
+    "SecondaryAvailabilityZone": "us-east-1b"
+}
+
+Comprobacion de la app tras el cambio: GET https://d2h9oqjy7ja23k.cloudfront.net/api/health -> 200
+Servicios ECS: operacion, evidencias, identidad, analitica-fg, eventos-fg -> ACTIVE, 1/1 tareas, despliegue COMPLETED
+Nota: Multi-AZ se activo con 'aws rds modify-db-instance --multi-az --apply-immediately' (no reemplaza la instancia). En la pila el parametro DbMultiAZ quedo en false porque CloudFormation marcaba la base con Replacement=Conditional.

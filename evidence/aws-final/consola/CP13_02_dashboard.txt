@@ -1,0 +1,37 @@
+# CP-13 · Panel (dashboard) de CloudWatch 'ecoraee'
+# Fecha: 2026-12-15T14:48:03Z (UTC) | Cuenta 003399066603 | us-east-1 | usuario IAM ecoraee-deploy
+# Comando: aws cloudwatch list-dashboards ; aws cloudwatch get-dashboard --dashboard-name ecoraee (resumido)
+
+---------------------------------------------------------------------------
+|                             ListDashboards                              |
++-------------------------------------------------------------------------+
+||                           DashboardEntries                            ||
+|+---------------+-------------------------------------------------------+|
+||  DashboardArn |  arn:aws:cloudwatch::003399066603:dashboard/ecoraee   ||
+||  DashboardName|  ecoraee                                              ||
+||  LastModified |  2026-12-13T17:59:01-05:00                            ||
+||  Size         |  2201                                                 ||
+|+---------------+-------------------------------------------------------+|
+
+# Widgets del panel ecoraee (título, tipo y métricas):
+1. [metric] Peticiones y errores 5xx (ALB)
+     - AWS/ApplicationELB / RequestCount / LoadBalancer / app/ecoraee-alb/c94d3c8a580ab7f5
+     - . / HTTPCode_Target_5XX_Count / . / .
+2. [metric] Tiempo de respuesta (s)
+     - AWS/ApplicationELB / TargetResponseTime / LoadBalancer / app/ecoraee-alb/c94d3c8a580ab7f5
+3. [metric] CPU por servicio (ECS)
+     - AWS/ECS / CPUUtilization / ClusterName / ecoraee / ServiceName / ecoraee-identidad
+     - ... / ecoraee-operacion
+     - ... / ecoraee-evidencias
+     - ... / ecoraee-analitica-fg
+4. [metric] Memoria por servicio (ECS)
+     - AWS/ECS / MemoryUtilization / ClusterName / ecoraee / ServiceName / ecoraee-identidad
+     - ... / ecoraee-operacion
+     - ... / ecoraee-evidencias
+     - ... / ecoraee-analitica-fg
+5. [metric] Base de datos (RDS)
+     - AWS/RDS / CPUUtilization / DBInstanceIdentifier / ecoraee-postgres
+     - . / DatabaseConnections / . / .
+6. [metric] Cola de eventos (SQS)
+     - AWS/SQS / ApproximateNumberOfMessagesVisible / QueueName / ecoraee-eventos
+     - . / . / . / ecoraee-eventos-dlq

@@ -1,6 +1,6 @@
-import { api, ErrorApi, guardarSesion, sesion } from "./api.js?v=20261214a";
-import { icono, LOGO, NOMBRE } from "./ilustraciones.js?v=20261214a";
-import { FOTOS } from "./historia.js?v=20261214a";
+import { api, ErrorApi, guardarSesion, sesion } from "./api.js?v=20261216b";
+import { icono, LOGO, NOMBRE } from "./ilustraciones.js?v=20261216b";
+import { FOTOS } from "./historia.js?v=20261216b";
 
 if (sesion()?.token) location.href = "index.html";
 
@@ -23,7 +23,7 @@ ver.onclick = () => {
 };
 
 document.getElementById("olvido").onclick = () => {
-  mostrarError("Por seguridad, la contraseña la restablece el administrador del sistema (Usuarios > Editar).", "info");
+  mostrarError("Por seguridad, la contraseña la restablece el administrador del sistema (Usuarios > Editar).", "nota");
 };
 function mostrarError(texto, tipo = "error") {
   const caja = document.getElementById("error");

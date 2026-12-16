@@ -17,7 +17,7 @@ DATASET = CARPETA / "dataset"
 
 def test_red_pequena_coincide_con_calculo_manual():
     """CP-07: los tres caminos de la tabla de la sección 5.2 y el total de 14 kg."""
-    r = resolver(leer_red(DATASET / "red_pequena.csv"))
+    r = resolver(leer_red(DATASET / "red a mano.csv"))
     assert [c["nodos"] for c in r["caminos"]] == [["S", "A", "T"], ["S", "A", "L", "T"], ["S", "B", "L", "T"]]
     assert [c["aumento"] for c in r["caminos"]] == [5, 4, 5]
     assert r["total"] == 14
@@ -25,7 +25,7 @@ def test_red_pequena_coincide_con_calculo_manual():
 
 def test_red_pequena_corte_minimo():
     """CP-08: el corte 8 de la tabla, X = {S, A, B, L}, con A->T y L->T."""
-    r = resolver(leer_red(DATASET / "red_pequena.csv"))
+    r = resolver(leer_red(DATASET / "red a mano.csv"))
     assert r["corte"] == {("A", "T"), ("L", "T")}
     assert r["capacidad_corte"] == 14
 

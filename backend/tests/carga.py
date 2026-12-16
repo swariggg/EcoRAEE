@@ -1,19 +1,20 @@
 """Prueba de carga controlada (RNF-01): mide tiempos de respuesta de las operaciones principales.
 
-Uso, con la API encendida en http://localhost:8000:
+Uso, con la API encendida en http://localhost:8000 (o la URL de ECORAEE_URL, por ejemplo el sitio de CloudFront):
     python tests/carga.py            # 200 pedidos por operación, 5 a la vez
     python tests/carga.py 500 10     # 500 pedidos, 10 a la vez
 
 Solo hace lecturas, así que no cambia los datos. Muestra p50, p95, p99 y la tasa de errores.
 """
 import json
+import os
 import statistics
 import sys
 import time
 import urllib.request
 from concurrent.futures import ThreadPoolExecutor
 
-BASE = "http://localhost:8000"
+BASE = os.environ.get("ECORAEE_URL", "http://localhost:8000").rstrip("/")
 OBJETIVO_P95_MS = 500  # objetivo del equipo para operaciones de lectura
 OPERACIONES = ["/api/panel", "/api/dispositivos?limite=121",   # la lista pide 120 por vez (RNF-05)
                "/api/dispositivos/DSP-001", "/api/solicitudes",

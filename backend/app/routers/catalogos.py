@@ -3,11 +3,13 @@ organizaciones) y consulta de los catálogos fijos (roles, clasificaciones,
 tipos de destino y la relación de compatibilidad)."""
 from typing import Literal, Optional
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Response
 from pydantic import BaseModel, Field, create_model
 
 from ecoraee_comun.db import ejecutar, get_db, siguiente_id, todos, transaccion, uno
 from ecoraee_comun.seguridad import requiere, usuario_actual
+
+from .. import cache
 
 router = APIRouter(prefix="/api/catalogos", tags=["Catálogos"])
 
@@ -59,7 +61,16 @@ def indice(_: dict = Depends(usuario_actual)):
 
 
 @router.get("/{nombre}")
-def listar(nombre: str, cn=Depends(get_db), _: dict = Depends(usuario_actual)):
+def listar(nombre: str, respuesta: Response, cn=Depends(get_db), _: dict = Depends(usuario_actual)):
+    """Igual para todos los roles: se guarda en la caché corta (app/cache.py)."""
+    if nombre not in SOLO_LECTURA:
+        _conf(nombre)
+    filas, hit = cache.obtener(f"catalogo:{nombre}", lambda: _leer_catalogo(cn, nombre))
+    cache.marcar(respuesta, hit)
+    return filas
+
+
+def _leer_catalogo(cn, nombre: str) -> list[dict]:
     if nombre in SOLO_LECTURA:
         return todos(cn, SOLO_LECTURA[nombre])
     c = _conf(nombre)

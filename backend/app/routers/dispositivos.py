@@ -8,7 +8,7 @@ from ecoraee_comun import almacen
 from .. import eventos
 from ecoraee_comun.db import donde, ejecutar, get_db, todos, uno
 from ..equipos import UNIDADES_PESO, DispositivoNuevo, validar_marca
-from ecoraee_comun.seguridad import EXTERNOS, INTERNOS, asignado_a_org, puede_ver_evidencia, requiere, usuario_actual
+from ecoraee_comun.seguridad import EXTERNOS, INTERNOS, asignado_a_org, puede_ver_en_ficha, requiere, usuario_actual
 
 router = APIRouter(prefix="/api/dispositivos", tags=["Dispositivos y trazabilidad"])
 
@@ -48,11 +48,11 @@ def obtener(cn, id: str, u: dict) -> dict:
 
 def _poner_fotos(cn, filas: list, u: dict) -> None:
     """Agrega foto_evidencia (id de la última foto JPG o PNG subida como evidencia) a cada equipo de la lista, para que la tarjeta
-    muestre la foto real en lugar del dibujo. Solo si esa persona podría abrir la evidencia (RN-07, RNF-10) y el archivo existe.
-    Igual que en la ficha, quien registra equipos (GEN) no ve evidencias."""
+    muestre la foto real en lugar del dibujo. La lista ya trae solo los equipos que esta persona puede ver, y la foto Interno
+    la ve cualquiera de ellos (recomendación del docente); una foto Restringida sigue la regla RN-07."""
     for f in filas:
         f["foto_evidencia"] = None
-    if u["id_rol"] == "GEN" or not filas:
+    if not filas:
         return
     ids = {f["id_dispositivo"] for f in filas}
     imagenes = todos(cn, """SELECT x.id_dispositivo, ev.id_evidencia, ev.nivel_acceso, ev.id_usuario_carga, ev.url_s3, dd.id_organizacion AS org_destino
@@ -66,7 +66,7 @@ def _poner_fotos(cn, filas: list, u: dict) -> None:
                             ORDER BY ev.fecha_carga""")
     por_equipo = {}
     for ev in imagenes:
-        if ev["id_dispositivo"] in ids and puede_ver_evidencia(ev, u):
+        if ev["id_dispositivo"] in ids and puede_ver_en_ficha(ev, u):
             por_equipo.setdefault(ev["id_dispositivo"], []).append(ev)
     for f in filas:
         for ev in reversed(por_equipo.get(f["id_dispositivo"], [])):      # la más reciente primero
@@ -157,25 +157,25 @@ def ver(id: str, cn=Depends(get_db), u: dict = Depends(usuario_actual)):
                                        LEFT JOIN tratamiento tr ON tr.id_transferencia = t.id_transferencia
                                        WHERE t.id_dispositivo = ?""" + (" AND de.id_organizacion = ?" if u["id_rol"] in EXTERNOS else "")
                                     + " ORDER BY t.fecha_transferencia", i, *([u["id_organizacion"]] if u["id_rol"] in EXTERNOS else []))
-    if u["id_rol"] != "GEN":
-        d["evidencias"] = todos(cn, """SELECT ev.id_evidencia, ev.tipo_documento, ev.nivel_acceso, ev.fecha_carga,
-                                             ev.id_transferencia, ev.id_evaluacion, ev.id_movimiento, ev.url_s3,
-                                             ev.id_usuario_carga, dd.id_organizacion AS org_destino
-                                      FROM evidencia ev
-                                      LEFT JOIN transferencia tt ON tt.id_transferencia = ev.id_transferencia
-                                      LEFT JOIN destino dd ON dd.id_destino = tt.id_destino
-                                      WHERE ev.id_evaluacion IN (SELECT id_evaluacion FROM evaluacion WHERE id_dispositivo = ?)
-                                         OR ev.id_movimiento IN (SELECT id_movimiento FROM movimiento WHERE id_dispositivo = ?)
-                                         OR ev.id_transferencia IN (SELECT id_transferencia FROM transferencia WHERE id_dispositivo = ?)
-                                      ORDER BY ev.fecha_carga""", i, i, i)
-        # RN-07 y RNF-10: la ficha lista solo las evidencias que esta persona podría abrir.
-        d["evidencias"] = [ev for ev in d["evidencias"] if puede_ver_evidencia(ev, u)]
-        for ev in d["evidencias"]:
-            ev.pop("id_usuario_carga"); ev.pop("org_destino")
-            # El tipo de archivo sale de la extensión guardada: solo una foto reemplaza el dibujo del equipo en la ficha.
-            url = ev.pop("url_s3")
-            ev["archivo_local"] = almacen.tiene_archivo(url)
-            ev["es_imagen"] = url.lower().endswith((".jpg", ".jpeg", ".png"))
+    # Todos los roles reciben evidencias, cada uno solo las que puede ver (puede_ver_en_ficha).
+    d["evidencias"] = todos(cn, """SELECT ev.id_evidencia, ev.tipo_documento, ev.nivel_acceso, ev.fecha_carga,
+                                         ev.id_transferencia, ev.id_evaluacion, ev.id_movimiento, ev.url_s3,
+                                         ev.id_usuario_carga, dd.id_organizacion AS org_destino
+                                  FROM evidencia ev
+                                  LEFT JOIN transferencia tt ON tt.id_transferencia = ev.id_transferencia
+                                  LEFT JOIN destino dd ON dd.id_destino = tt.id_destino
+                                  WHERE ev.id_evaluacion IN (SELECT id_evaluacion FROM evaluacion WHERE id_dispositivo = ?)
+                                     OR ev.id_movimiento IN (SELECT id_movimiento FROM movimiento WHERE id_dispositivo = ?)
+                                     OR ev.id_transferencia IN (SELECT id_transferencia FROM transferencia WHERE id_dispositivo = ?)
+                                  ORDER BY ev.fecha_carga""", i, i, i)
+    # RN-07 y RNF-10: la ficha lista solo las evidencias que esta persona podría abrir (la foto Interno la ven todos).
+    d["evidencias"] = [ev for ev in d["evidencias"] if puede_ver_en_ficha(ev, u)]
+    for ev in d["evidencias"]:
+        ev.pop("id_usuario_carga"); ev.pop("org_destino")
+        # El tipo de archivo sale de la extensión guardada: solo una foto reemplaza el dibujo del equipo en la ficha.
+        url = ev.pop("url_s3")
+        ev["archivo_local"] = almacen.tiene_archivo(url)
+        ev["es_imagen"] = url.lower().endswith((".jpg", ".jpeg", ".png"))
     return d
 
 

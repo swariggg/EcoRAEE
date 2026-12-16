@@ -4,7 +4,7 @@ const Fastify = require("fastify");
 const config = require("./config");
 const db = require("./db");
 const almacen = require("./almacen");
-const { EXTERNOS, OPERAN, SUBEN, ErrorHttp, requiere, puedeVerEvidencia } = require("./seguridad");
+const { EXTERNOS, OPERAN, SUBEN, ErrorHttp, requiere, usuarioActual, puedeVerEvidencia, esFotoPublica } = require("./seguridad");
 
 const FIRMAS = [[Buffer.from([0xff, 0xd8, 0xff]), "image/jpeg"], [Buffer.from([0x89, 0x50, 0x4e, 0x47]), "image/png"], [Buffer.from("%PDF"), "application/pdf"]];
 const MAX = config.MAX_MB * 1024 * 1024;
@@ -19,6 +19,19 @@ LEFT JOIN transferencia t ON t.id_transferencia = ev.id_transferencia
 LEFT JOIN evaluacion e ON e.id_evaluacion = ev.id_evaluacion
 LEFT JOIN movimiento m ON m.id_movimiento = ev.id_movimiento
 LEFT JOIN destino de ON de.id_destino = t.id_destino`;
+
+// Misma regla que la ficha del equipo: GEN solo los que entregó, REA/BEN solo los asignados a su organización.
+async function veElEquipo(idDispositivo, u) {
+  if (u.id_rol === "GEN") {
+    return !!(await db.uno(`SELECT 1 AS x FROM dispositivo d JOIN lote l ON l.id_lote = d.id_lote
+      JOIN solicitud s ON s.id_solicitud = l.id_solicitud WHERE d.id_dispositivo = ? AND s.id_usuario_generador = ?`, idDispositivo, u.id_usuario));
+  }
+  if (EXTERNOS.includes(u.id_rol)) {
+    return !!(await db.uno(`SELECT 1 AS x FROM transferencia tx JOIN destino dx ON dx.id_destino = tx.id_destino
+      WHERE tx.id_dispositivo = ? AND dx.id_organizacion = ?`, idDispositivo, u.id_organizacion));
+  }
+  return true;
+}
 
 // Igual que traducir_error_sql de Python (solo los casos que esta tabla puede producir).
 function traducirPg(e) {
@@ -134,10 +147,15 @@ function construir() {
   });
 
   app.get("/api/evidencias/:id/archivo", async (req, rep) => {
-    const u = await requiere(req, OPERAN);
+    const u = await usuarioActual(req);
     const ev = await db.uno(`${SQL_EVI} WHERE ev.id_evidencia = ?`, req.params.id);
     if (!ev) throw new ErrorHttp(404, "Evidencia no encontrada.");
-    if (!puedeVerEvidencia(ev, u)) throw new ErrorHttp(403, "RN-07: evidencia restringida.");
+    // La foto del equipo (Interno) la ve todo el que ve el equipo; el resto sigue RN-07 (igual que el router de Python).
+    const foto = esFotoPublica(ev) && await veElEquipo(ev.id_dispositivo, u);
+    if (!foto) {
+      if (!OPERAN.includes(u.id_rol)) throw new ErrorHttp(403, "Su rol no tiene permiso para esta acción.");
+      if (!puedeVerEvidencia(ev, u)) throw new ErrorHttp(403, "RN-07: evidencia restringida.");
+    }
     if (!almacen.tieneArchivo(ev.url_s3)) throw new ErrorHttp(404, "Esta evidencia es un dato de ejemplo y no tiene archivo cargado.");
     const a = await almacen.leer(ev.url_s3);
     if (!a) throw new ErrorHttp(404, "No se encontró el archivo.");

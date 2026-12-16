@@ -1,6 +1,6 @@
-import { api, catalogo } from "../api.js?v=20261214a";
-import { icono } from "../ilustraciones.js?v=20261214a";
-import { confirmar, enlazarTabla, esc, estado, fmt, formulario, mostrarError, opciones, tabla, toast, validar } from "../ui.js?v=20261214a";
+import { api, catalogo } from "../api.js?v=20261216b";
+import { icono } from "../ilustraciones.js?v=20261216b";
+import { confirmar, enlazarTabla, esc, estado, fmt, formulario, mostrarError, opciones, tabla, toast, validar } from "../ui.js?v=20261216b";
 
 // Unidades de peso: se piden a la API (GET /api/dispositivos/unidades-peso). La conversión que vale
 // es la del backend; aquí el factor solo sirve para mostrar el equivalente en kg mientras se escribe.
@@ -187,7 +187,7 @@ async function detalle(v, ctx) {
       <div class="kpi t3"><span class="et">Peso total</span><span class="val">${fmt.num(s.peso_total_kg, 2)}<small>kg</small></span></div>
       <div class="kpi t4"><span class="et">${textoModalidad(s.modalidad)}</span><span class="val" style="font-size:18px">${s.modalidad !== "Recoleccion" ? "La trae el generador" : s.fecha_realizada ? `Realizada ${fmt.fecha(s.fecha_realizada)}` : s.fecha_programada ? `Programada ${fmt.fechaHora(s.fecha_programada)}` : "Sin programar"}</span></div>
     </div>
-    ${s.recepcion ? `<div class="aviso info">${icono("check")}<span>Recibida el ${fmt.fechaHora(s.recepcion.fecha_recepcion)} por ${esc(s.recepcion.operador)}: ${s.recepcion.cantidad_recibida} equipos.</span></div>` : ""}
+    ${s.recepcion ? `<div class="aviso nota">${icono("check")}<span>Recibida el ${fmt.fechaHora(s.recepcion.fecha_recepcion)} por ${esc(s.recepcion.operador)}: ${s.recepcion.cantidad_recibida} equipos.</span></div>` : ""}
     <div class="tarjeta"><div class="tarjeta-cab"><div><h3>Lotes</h3><div class="sub">Una entrega puede llegar en uno o varios lotes</div></div>
       ${pendiente && dueno ? `<button class="btn suave chico" data-a="lote">${icono("mas")}Nuevo lote</button>` : ""}</div>
       ${tabla(s.lotes, [{ t: "Lote", v: (l) => `<b>${esc(l.codigo_lote)}</b> <span class="muted small">${esc(l.id_lote)}</span>` },

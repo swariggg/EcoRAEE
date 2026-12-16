@@ -1,0 +1,19 @@
+{
+ "login": [],
+ "privacidad": [],
+ "coo1:panel": [],
+ "coo1:dispositivos": [],
+ "coo1:solicitudes": [],
+ "coo1:transferencias": [],
+ "coo1:evidencias": [],
+ "coo1:indicadores": [],
+ "coo1:red": [],
+ "coo1:alertas": [],
+ "admin:panel": [],
+ "admin:usuarios": [],
+ "admin:destinos": [],
+ "admin:catalogos": [],
+ "admin:centros": [],
+ "admin:auditoria": [],
+ "tec1:evaluaciones": []
+}

@@ -1,6 +1,6 @@
-import { api } from "../api.js?v=20261214a";
-import { icono } from "../ilustraciones.js?v=20261214a";
-import { confirmar, esc, fmt, formulario, mostrarError, tabla, toast } from "../ui.js?v=20261214a";
+import { api } from "../api.js?v=20261216b";
+import { icono } from "../ilustraciones.js?v=20261216b";
+import { confirmar, esc, fmt, formulario, mostrarError, tabla, toast } from "../ui.js?v=20261216b";
 
 // Capas por camino más largo desde la fuente (la red es un DAG): fuente a la izquierda, sumidero a la derecha.
 function capas(aristas, fuente, sumidero) {

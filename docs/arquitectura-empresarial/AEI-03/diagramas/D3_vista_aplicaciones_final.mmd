@@ -1,0 +1,36 @@
+%% D3. Vista de aplicaciones TO-BE final (AEI-03 v2.0): módulos M1 a M8 repartidos en 5 servicios
+flowchart LR
+  U["Usuarios (7 roles)<br/>navegador o celular"] --> WEB["Interfaz web<br/>HTML, CSS y JavaScript<br/>(S3 + CloudFront)"]
+  WEB -- "HTTPS /api/* (JSON + JWT)" --> GW["Puerta de entrada<br/>CloudFront → ALB<br/>(reparte por ruta)"]
+  subgraph ID["Servicio identidad · Python"]
+    M8["M8 Administración y seguridad<br/>sesión, usuarios, roles"]
+    CAT["Catálogos, centros y destinos"]
+  end
+  subgraph OP["Servicio operación · Python"]
+    M1["M1 Solicitudes y recepción"]
+    M2["M2 Evaluación técnica"]
+    M3["M3 Inventario y trazabilidad"]
+    M4["M4 Logística y destinos<br/>(RN-09 acta, RN-10 licencia)"]
+  end
+  subgraph EVI["Servicio evidencias · Node.js"]
+    M5["M5 Evidencias"]
+  end
+  subgraph AN["Servicio analítica · Python (Fargate)"]
+    M6["M6 Red y flujo máximo"]
+    M7["M7 Indicadores, alertas y auditoría"]
+  end
+  subgraph EVT["Servicio eventos · Node.js (Fargate)"]
+    AV["Avisos por correo"]
+  end
+  GW --> ID & OP & EVI & AN
+  OP -- "evento v1 (SNS → SQS)" --> EVT
+  ID --> S1[("esquema identidad")]
+  OP --> S2[("esquema operación")]
+  EVI --> S3[("esquema evidencias")]
+  AN --> S4[("esquema analítica")]
+  EVI --> B[("S3 evidencias<br/>+ réplica us-west-2")]
+  S1 & S2 & S3 & S4 -.-> BD[("Una base compartida<br/>SQL Server local · PostgreSQL 16 en AWS<br/>reglas RN-01 a RN-10")]
+  classDef svc fill:#EAF2FB,stroke:#002D72,color:#111
+  classDef dato fill:#fff,stroke:#002D72,color:#111
+  class ID,OP,EVI,AN,EVT svc
+  class S1,S2,S3,S4,B,BD dato
