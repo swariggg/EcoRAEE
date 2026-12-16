@@ -1,5 +1,6 @@
 ﻿<#
- Actualiza EcoRAEE en AWS después de cambiar código (el push a Git NO despliega solo).
+ Despliegue MANUAL de EcoRAEE en AWS (plan B). Lo normal es el CI/CD: cada push a main despliega solo (ver docs/CI_CD.md).
+ Este script sirve si GitHub Actions falla o para publicar sin hacer push.
  Uso, desde la raíz del repositorio y con sesión de AWS iniciada (aws sts get-caller-identity):
    .\infrastructure\aws\actualizar.ps1 -Servicio operacion          # reconstruye, sube a ECR y reinicia ese servicio
    .\infrastructure\aws\actualizar.ps1 -Servicio identidad,analitica

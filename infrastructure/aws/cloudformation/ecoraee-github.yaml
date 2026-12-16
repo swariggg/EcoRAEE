@@ -7,8 +7,8 @@ Description: >-
 Parameters:
   Repositorio:
     Type: String
-    Default: swariggg/ecoraee
-    Description: Repositorio de GitHub (dueño/nombre) que puede usar el rol.
+    Default: swariggg@209639458/EcoRAEE@1443711116   # así lo firma GitHub hoy: dueño@id/repositorio@id (con mayúsculas)
+    Description: "Repositorio que puede usar el rol, tal como aparece en el sub del token de GitHub (CloudTrail > AssumeRoleWithWebIdentity > userName): dueño@id/nombre@id."
   Rama:
     Type: String
     Default: main

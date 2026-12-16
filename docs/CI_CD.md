@@ -17,7 +17,7 @@ Los cambios solo de documentación (`docs/`, `evidence/`, `*.md`, `*.drawio`) no
 
 GitHub no guarda claves de AWS. Usa **OIDC**: en cada ejecución GitHub firma un token, y AWS lo cambia por credenciales temporales (1 hora) del rol `ecoraee-github-despliegue`, que se crea con `infrastructure/aws/cloudformation/ecoraee-github.yaml`.
 
-- El rol solo lo puede asumir la rama `main` de `swariggg/ecoraee`.
+- El rol solo lo puede asumir la rama `main` del repositorio. GitHub firma el token con el nombre y el id del dueño y del repositorio (`repo:swariggg@209639458/EcoRAEE@1443711116:ref:refs/heads/main`), así que ni un repositorio con el mismo nombre creado después podría usarlo. AWS compara ese texto letra por letra.
 - Su política `EcoRAEE-CICD-Despliegue` (administrada por el cliente) solo permite subir imágenes a los repositorios `ecoraee-*` de ECR, reiniciar servicios del clúster `ecoraee`, escribir en el bucket del frontend, leer las salidas de la pila `ecoraee` e invalidar CloudFront. No puede tocar RDS, IAM, la VPC ni los secretos.
 
 ## Puesta en marcha (una sola vez)
