@@ -299,7 +299,8 @@ Resources:
     Type: AWS::EC2::SecurityGroup
     Properties:
       GroupName: SG-ECS
-      GroupDescription: Tareas Fargate de los servicios solo desde el balanceador (puerto 8000)
+      GroupDescription: Contenedores de los servicios solo desde el balanceador (puertos dinamicos del modo bridge)
+      # La descripcion no se cambia: en AWS cambiarla obliga a reemplazar el grupo y el nombre SG-ECS ya existe.
       VpcId: !Ref Vpc
       SecurityGroupIngress:
         - { IpProtocol: tcp, FromPort: 8000, ToPort: 8000, SourceSecurityGroupId: !Ref AlbSecurityGroup, Description: Servicios en Fargate desde el ALB }
