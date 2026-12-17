@@ -168,7 +168,7 @@ jobs:
         env:
           S: ${{ matrix.servicio }}
         run: |
-          case "$S" in analitica|eventos) nombre="ecoraee-$S-fg" ;; *) nombre="ecoraee-$S" ;; esac
+          nombre="ecoraee-$S-fg"  # todos los servicios corren en Fargate
           aws ecs update-service --cluster "$CLUSTER" --service "$nombre" --force-new-deployment --query "service.serviceName" --output text
           aws ecs wait services-stable --cluster "$CLUSTER" --services "$nombre"
           echo "$nombre quedó estable con la imagen $GITHUB_SHA"

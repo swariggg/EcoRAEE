@@ -1,7 +1,7 @@
 AWSTemplateFormatVersion: "2010-09-09"
 Description: >-
   EcoRAEE Cloud - arquitectura final en AWS. VPC en 2 zonas (4 subredes, un NAT por zona); ALB con reglas por ruta hacia 4 microservicios
-  (identidad, operacion, evidencias, analitica) que corren en Amazon ECS sobre EC2 (Auto Scaling + capacity provider);
+  (identidad, operacion, evidencias, analitica) que corren en Amazon ECS con AWS Fargate (sin instancias que administrar);
   servicio de eventos (SNS -> SQS -> Node.js -> SNS); RDS PostgreSQL Multi-AZ; imagenes en ECR; frontend en S3 detras de CloudFront
   (y /api/* al ALB); bucket de evidencias con KMS, clases de almacenamiento y replicacion a otra region; CloudTrail;
   secretos por servicio en Secrets Manager; grupos y politicas IAM; logs, alarmas, panel de CloudWatch y presupuesto.
@@ -24,16 +24,19 @@ Parameters:
     Type: String
     Default: t3.small
     AllowedValues: [t3.small, t3.medium]
-    Description: Tamano de las EC2 del cluster ECS (t3.small = 2 GB; cada servicio reserva 128 a 384 MB).
+    Description: Tamano de las EC2 opcionales del grupo de Auto Scaling (solo para cargar la base; los servicios corren en Fargate).
   MinSize:
     Type: Number
-    Default: 1
+    Default: 0
     MinValue: 0
+    Description: Minimo de EC2 del grupo de Auto Scaling. 0 = sin instancias (todos los servicios corren en Fargate).
   DesiredCapacity:
     Type: Number
-    Default: 2
+    Default: 0
     MinValue: 0
-    Description: EC2 encendidas al crear la pila. Ponga 0 (junto con DesiredTasks=0) para apagar todo el computo y ahorrar.
+    Description: >-
+      EC2 encendidas. Ninguna tarea las usa (todo corre en Fargate); el grupo queda en 0 y solo se sube a 1 para cargar la base
+      por Session Manager (cargar_postgres.sh) o para mostrarlo en la defensa.
   MaxSize:
     Type: Number
     Default: 3
@@ -297,9 +300,9 @@ Resources:
     Properties:
       GroupName: SG-ECS
       GroupDescription: Contenedores de los servicios solo desde el balanceador (puertos dinamicos del modo bridge)
+      # La descripcion no se cambia: en AWS cambiarla obliga a reemplazar el grupo y el nombre SG-ECS ya existe.
       VpcId: !Ref Vpc
       SecurityGroupIngress:
-        - { IpProtocol: tcp, FromPort: 32768, ToPort: 65535, SourceSecurityGroupId: !Ref AlbSecurityGroup, Description: Servicios en EC2 desde el ALB }
         - { IpProtocol: tcp, FromPort: 8000, ToPort: 8000, SourceSecurityGroupId: !Ref AlbSecurityGroup, Description: Servicios en Fargate desde el ALB }
       Tags: [{ Key: Project, Value: EcoRAEE }]
   DbSecurityGroup:
@@ -1140,7 +1143,7 @@ Resources:
       RetentionInDays: 30
       Tags: [{ Key: Project, Value: EcoRAEE }]
 
-  # ------------------------------------------------------------------ ECS sobre EC2: cluster, Auto Scaling Group y capacity provider
+  # ------------------------------------------------------------------ ECS: cluster con Fargate por defecto; Auto Scaling Group de EC2 opcional (en 0) para cargar la base
   Cluster:
     Type: AWS::ECS::Cluster
     Properties:
@@ -1202,7 +1205,7 @@ Resources:
     Properties:
       Cluster: !Ref Cluster
       CapacityProviders: [!Ref CapacityProvider, FARGATE]
-      DefaultCapacityProviderStrategy: [{ CapacityProvider: !Ref CapacityProvider, Weight: 1 }]
+      DefaultCapacityProviderStrategy: [{ CapacityProvider: FARGATE, Weight: 1 }]
 
   # ------------------------------------------------------------------ Balanceador: reglas por ruta, una por servicio
   LoadBalancer:
@@ -1218,11 +1221,11 @@ Resources:
   TgIdentidad:
     Type: AWS::ElasticLoadBalancingV2::TargetGroup
     Properties:
-      Name: ecoraee-identidad
+      Name: ecoraee-identidad-fg
       VpcId: !Ref Vpc
       Protocol: HTTP
       Port: 8000
-      TargetType: instance
+      TargetType: ip
       HealthCheckPath: /api/health
       HealthCheckIntervalSeconds: 30
       HealthyThresholdCount: 2
@@ -1233,11 +1236,11 @@ Resources:
   TgOperacion:
     Type: AWS::ElasticLoadBalancingV2::TargetGroup
     Properties:
-      Name: ecoraee-operacion
+      Name: ecoraee-operacion-fg
       VpcId: !Ref Vpc
       Protocol: HTTP
       Port: 8000
-      TargetType: instance
+      TargetType: ip
       HealthCheckPath: /api/health
       HealthCheckIntervalSeconds: 30
       HealthyThresholdCount: 2
@@ -1248,11 +1251,11 @@ Resources:
   TgEvidencias:
     Type: AWS::ElasticLoadBalancingV2::TargetGroup
     Properties:
-      Name: ecoraee-evidencias
+      Name: ecoraee-evidencias-fg
       VpcId: !Ref Vpc
       Protocol: HTTP
       Port: 8000
-      TargetType: instance
+      TargetType: ip
       HealthCheckPath: /api/health
       HealthCheckIntervalSeconds: 30
       HealthyThresholdCount: 2
@@ -1332,16 +1335,16 @@ Resources:
     Type: AWS::ECS::TaskDefinition
     Properties:
       Family: ecoraee-identidad
-      NetworkMode: bridge
-      RequiresCompatibilities: [EC2]
+      NetworkMode: awsvpc
+      RequiresCompatibilities: [FARGATE]
+      Cpu: "256"
+      Memory: "512"
       ExecutionRoleArn: !GetAtt ExecutionRole.Arn
       ContainerDefinitions:
         - Name: identidad
           Image: !Sub "${AWS::AccountId}.dkr.ecr.${AWS::Region}.amazonaws.com/ecoraee-identidad:${ImageTag}"
           Essential: true
-          MemoryReservation: 256
-          Memory: 512
-          PortMappings: [{ ContainerPort: 8000, HostPort: 0, Protocol: tcp }]
+          PortMappings: [{ ContainerPort: 8000, Protocol: tcp }]
           Environment:
             - { Name: DB_ENGINE, Value: postgres }
             - { Name: DB_SERVER, Value: !GetAtt Database.Endpoint.Address }
@@ -1366,17 +1369,17 @@ Resources:
     Type: AWS::ECS::TaskDefinition
     Properties:
       Family: ecoraee-operacion
-      NetworkMode: bridge
-      RequiresCompatibilities: [EC2]
+      NetworkMode: awsvpc
+      RequiresCompatibilities: [FARGATE]
+      Cpu: "256"
+      Memory: "512"
       ExecutionRoleArn: !GetAtt ExecutionRole.Arn
       TaskRoleArn: !GetAtt TaskRoleOperacion.Arn
       ContainerDefinitions:
         - Name: operacion
           Image: !Sub "${AWS::AccountId}.dkr.ecr.${AWS::Region}.amazonaws.com/ecoraee-operacion:${ImageTag}"
           Essential: true
-          MemoryReservation: 256
-          Memory: 512
-          PortMappings: [{ ContainerPort: 8000, HostPort: 0, Protocol: tcp }]
+          PortMappings: [{ ContainerPort: 8000, Protocol: tcp }]
           Environment:
             - { Name: DB_ENGINE, Value: postgres }
             - { Name: DB_SERVER, Value: !GetAtt Database.Endpoint.Address }
@@ -1403,17 +1406,17 @@ Resources:
     Type: AWS::ECS::TaskDefinition
     Properties:
       Family: ecoraee-evidencias
-      NetworkMode: bridge
-      RequiresCompatibilities: [EC2]
+      NetworkMode: awsvpc
+      RequiresCompatibilities: [FARGATE]
+      Cpu: "256"
+      Memory: "512"
       ExecutionRoleArn: !GetAtt ExecutionRole.Arn
       TaskRoleArn: !GetAtt TaskRoleEvidencias.Arn
       ContainerDefinitions:
         - Name: evidencias
           Image: !Sub "${AWS::AccountId}.dkr.ecr.${AWS::Region}.amazonaws.com/ecoraee-evidencias:${ImageTag}"
           Essential: true
-          MemoryReservation: 192
-          Memory: 384
-          PortMappings: [{ ContainerPort: 8000, HostPort: 0, Protocol: tcp }]
+          PortMappings: [{ ContainerPort: 8000, Protocol: tcp }]
           Environment:
             - { Name: DB_ENGINE, Value: postgres }
             - { Name: DB_SERVER, Value: !GetAtt Database.Endpoint.Address }
@@ -1499,11 +1502,16 @@ Resources:
     Type: AWS::ECS::Service
     DependsOn: [ClusterCapacity, HttpListener, ReglaIdentidad10, ReglaIdentidad11]
     Properties:
-      ServiceName: ecoraee-identidad
+      ServiceName: ecoraee-identidad-fg
       Cluster: !Ref Cluster
       TaskDefinition: !Ref TaskIdentidad
       DesiredCount: !Ref DesiredTasks
-      CapacityProviderStrategy: [{ CapacityProvider: !Ref CapacityProvider, Weight: 1 }]
+      CapacityProviderStrategy: [{ CapacityProvider: FARGATE, Weight: 1 }]
+      NetworkConfiguration:
+        AwsvpcConfiguration:
+          Subnets: [!Ref AppSubnetA, !Ref AppSubnetB]
+          SecurityGroups: [!Ref EcsSecurityGroup]
+          AssignPublicIp: DISABLED
       DeploymentConfiguration:
         MinimumHealthyPercent: 50
         MaximumPercent: 200
@@ -1516,11 +1524,16 @@ Resources:
     Type: AWS::ECS::Service
     DependsOn: [ClusterCapacity, HttpListener, ReglaOperacion20, ReglaOperacion21]
     Properties:
-      ServiceName: ecoraee-operacion
+      ServiceName: ecoraee-operacion-fg
       Cluster: !Ref Cluster
       TaskDefinition: !Ref TaskOperacion
       DesiredCount: !Ref DesiredTasks
-      CapacityProviderStrategy: [{ CapacityProvider: !Ref CapacityProvider, Weight: 1 }]
+      CapacityProviderStrategy: [{ CapacityProvider: FARGATE, Weight: 1 }]
+      NetworkConfiguration:
+        AwsvpcConfiguration:
+          Subnets: [!Ref AppSubnetA, !Ref AppSubnetB]
+          SecurityGroups: [!Ref EcsSecurityGroup]
+          AssignPublicIp: DISABLED
       DeploymentConfiguration:
         MinimumHealthyPercent: 50
         MaximumPercent: 200
@@ -1533,11 +1546,16 @@ Resources:
     Type: AWS::ECS::Service
     DependsOn: [ClusterCapacity, HttpListener, ReglaEvidencias30]
     Properties:
-      ServiceName: ecoraee-evidencias
+      ServiceName: ecoraee-evidencias-fg
       Cluster: !Ref Cluster
       TaskDefinition: !Ref TaskEvidencias
       DesiredCount: !Ref DesiredTasks
-      CapacityProviderStrategy: [{ CapacityProvider: !Ref CapacityProvider, Weight: 1 }]
+      CapacityProviderStrategy: [{ CapacityProvider: FARGATE, Weight: 1 }]
+      NetworkConfiguration:
+        AwsvpcConfiguration:
+          Subnets: [!Ref AppSubnetA, !Ref AppSubnetB]
+          SecurityGroups: [!Ref EcsSecurityGroup]
+          AssignPublicIp: DISABLED
       DeploymentConfiguration:
         MinimumHealthyPercent: 50
         MaximumPercent: 200
@@ -1811,8 +1829,8 @@ Resources:
         {"widgets":[
           {"type":"metric","x":0,"y":0,"width":12,"height":6,"properties":{"title":"Peticiones y errores 5xx (ALB)","region":"${AWS::Region}","stat":"Sum","period":60,"metrics":[["AWS/ApplicationELB","RequestCount","LoadBalancer","${LoadBalancer.LoadBalancerFullName}"],[".","HTTPCode_Target_5XX_Count",".","."]]}},
           {"type":"metric","x":12,"y":0,"width":12,"height":6,"properties":{"title":"Tiempo de respuesta (s)","region":"${AWS::Region}","stat":"Average","period":60,"metrics":[["AWS/ApplicationELB","TargetResponseTime","LoadBalancer","${LoadBalancer.LoadBalancerFullName}"]]}},
-          {"type":"metric","x":0,"y":6,"width":12,"height":6,"properties":{"title":"CPU por servicio (ECS)","region":"${AWS::Region}","stat":"Average","period":60,"metrics":[["AWS/ECS","CPUUtilization","ClusterName","${Cluster}","ServiceName","ecoraee-identidad"],["...","ecoraee-operacion"],["...","ecoraee-evidencias"],["...","ecoraee-analitica-fg"]]}},
-          {"type":"metric","x":12,"y":6,"width":12,"height":6,"properties":{"title":"Memoria por servicio (ECS)","region":"${AWS::Region}","stat":"Average","period":60,"metrics":[["AWS/ECS","MemoryUtilization","ClusterName","${Cluster}","ServiceName","ecoraee-identidad"],["...","ecoraee-operacion"],["...","ecoraee-evidencias"],["...","ecoraee-analitica-fg"]]}},
+          {"type":"metric","x":0,"y":6,"width":12,"height":6,"properties":{"title":"CPU por servicio (ECS)","region":"${AWS::Region}","stat":"Average","period":60,"metrics":[["AWS/ECS","CPUUtilization","ClusterName","${Cluster}","ServiceName","ecoraee-identidad-fg"],["...","ecoraee-operacion-fg"],["...","ecoraee-evidencias-fg"],["...","ecoraee-analitica-fg"]]}},
+          {"type":"metric","x":12,"y":6,"width":12,"height":6,"properties":{"title":"Memoria por servicio (ECS)","region":"${AWS::Region}","stat":"Average","period":60,"metrics":[["AWS/ECS","MemoryUtilization","ClusterName","${Cluster}","ServiceName","ecoraee-identidad-fg"],["...","ecoraee-operacion-fg"],["...","ecoraee-evidencias-fg"],["...","ecoraee-analitica-fg"]]}},
           {"type":"metric","x":0,"y":12,"width":12,"height":6,"properties":{"title":"Base de datos (RDS)","region":"${AWS::Region}","stat":"Average","period":300,"metrics":[["AWS/RDS","CPUUtilization","DBInstanceIdentifier","${Database}"],[".","DatabaseConnections",".","."]]}},
           {"type":"metric","x":12,"y":12,"width":12,"height":6,"properties":{"title":"Cola de eventos (SQS)","region":"${AWS::Region}","stat":"Maximum","period":60,"metrics":[["AWS/SQS","ApproximateNumberOfMessagesVisible","QueueName","${EventosQueue.QueueName}"],[".",".",".","${EventosDlq.QueueName}"]]}}
         ]}
