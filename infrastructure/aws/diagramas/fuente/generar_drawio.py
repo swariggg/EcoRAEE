@@ -49,8 +49,11 @@ vertex("Arquitectura final en AWS · EcoRAEE (todos los microservicios en AWS Fa
 vertex("Región us-east-1 (N. Virginia)", GROUP.format(gr="group_region", stroke="#00A4A6", fill="none", font="#147EBA")
        + "dashed=1;", 40, 110, 2230, 1500)
 vertex("VPC 10.0.0.0/16", GROUP.format(gr="group_vpc2", stroke=PURPLE, fill="none", font=PURPLE), 300, 150, 1450, 880)
-vertex("Subredes públicas (zona a · zona b)", GROUP.format(gr="group_public_subnet", stroke=GREEN, fill="#F2F6E8", font="#248814"),
-       330, 200, 320, 800)
+# Dos subredes públicas, una por zona (PublicSubnetA/B en ecoraee-ecs.yaml), cada una con su NAT Gateway.
+vertex("Subred pública a<br>10.0.1.0/24", GROUP.format(gr="group_public_subnet", stroke=GREEN, fill="#F2F6E8", font="#248814")
+       + "fontSize=12;", 320, 200, 165, 800)
+vertex("Subred pública b<br>10.0.2.0/24", GROUP.format(gr="group_public_subnet", stroke=GREEN, fill="#F2F6E8", font="#248814")
+       + "fontSize=12;", 495, 200, 165, 800)
 vertex("Subredes privadas de aplicación (zona a · zona b)",
        GROUP.format(gr="group_private_subnet", stroke="#00A4A6", fill="#E6F6F7", font="#147EBA"), 690, 200, 1030, 470)
 cluster = vertex("Clúster Amazon ECS · ecoraee — capacity provider FARGATE por defecto (0,25 vCPU · 512 MB por tarea, 1 a 3 tareas por servicio)",
@@ -66,8 +69,8 @@ vertex("Región us-west-2 (Oregón)", GROUP.format(gr="group_region", stroke="#0
 users = shape("Usuarios<br>(navegador)", "users", "#232F3E", 80, 640, 64, 64)
 cf = icon("Amazon CloudFront<br>HTTPS · /api/* sin caché", "cloudfront", PURPLE, 80, 420)
 s3f = icon("S3 frontend<br>(privado, OAC)<br>HTML · JS · CSS", "s3", GREEN, 80, 180)
-igw = shape("Internet<br>Gateway", "internet_gateway", PURPLE, 458, 240, 64, 64)
-alb = icon("Application Load Balancer<br>reglas por ruta<br>(solo acepta tráfico de CloudFront)", "elastic_load_balancing",
+igw = shape("Internet<br>Gateway", "internet_gateway", PURPLE, 458, 118, 64, 64)  # en el borde de la VPC
+alb = icon("Application Load Balancer<br>en las 2 subredes públicas<br>reglas por ruta", "elastic_load_balancing",
            PURPLE, 458, 440)
 nat_a = shape("NAT Gateway<br>zona a", "nat_gateway", PURPLE, 375, 780, 64, 64)
 nat_b = shape("NAT Gateway<br>zona b", "nat_gateway", PURPLE, 540, 780, 64, 64)
@@ -101,8 +104,8 @@ vertex("Grupo EC2 ecoraee-ecs-asg en 0 instancias: ningún servicio lo usa (solo
 # salida a internet por NAT
 edge(svc["identidad"], nat_b, "salida a internet por el NAT<br>de su zona (ECR, Secrets Manager)", pts=[(735, 362), (735, 812)],
      dashed=True, color=PURPLE, extra="exitX=0;exitY=0.5;entryX=1;entryY=0.5;")
-edge(nat_a, igw, "", pts=[(407, 272)], dashed=True, color=PURPLE, extra="exitX=0.5;exitY=0;entryX=0;entryY=0.5;")
-edge(nat_b, igw, "", pts=[(572, 272)], dashed=True, color=PURPLE, extra="exitX=0.5;exitY=0;entryX=1;entryY=0.5;")
+edge(nat_a, igw, "", pts=[(407, 150)], dashed=True, color=PURPLE, extra="exitX=0.5;exitY=0;entryX=0;entryY=0.5;")
+edge(nat_b, igw, "", pts=[(572, 150)], dashed=True, color=PURPLE, extra="exitX=0.5;exitY=0;entryX=1;entryY=0.5;")
 
 # ---------------------------------------------------------------- datos
 rds = icon("<b>Amazon RDS PostgreSQL 16</b><br>db.t3.micro · Multi-AZ (principal zona a, espera zona b)<br>cifrado con KMS · copias automáticas 1 día", "rds", MAGENTA, 1000, 790)
