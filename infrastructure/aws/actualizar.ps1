@@ -29,8 +29,8 @@ if ($Servicio.Count) {
   foreach ($s in $Servicio) {
     if ($todos -notcontains $s) { throw "Servicio desconocido: $s" }
     $imagen = "$registro/ecoraee-${s}:latest"
-    # analitica y eventos corren en Fargate y sus servicios se llaman ecoraee-<nombre>-fg; los demás van en EC2.
-    $nombreServicio = if (@("analitica", "eventos") -contains $s) { "ecoraee-$s-fg" } else { "ecoraee-$s" }
+    # Todos los servicios corren en Fargate y se llaman ecoraee-<nombre>-fg.
+    $nombreServicio = "ecoraee-$s-fg"
     if (Test-Path "servicios/$s/package.json") { docker build -t $imagen "servicios/$s" }
     else { docker build -f "servicios/$s/Dockerfile" -t $imagen . }
     if ($LASTEXITCODE) { throw "Falló la construcción de $s" }
